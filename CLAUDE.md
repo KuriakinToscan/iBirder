@@ -127,9 +127,11 @@ inclusive com Chrome headless).
   de tamanho fixo (miniatura quadrada com a foto inteira, selo da situação, nome do arquivo + espécie/situação).
   Ativar a foto já aberta emite `PainelFila.atual_ativada` e não reabre. `tests/conftest.py` desvia o QSettings do painel
   para um .ini temporário.
-- Foco (`ui/layouts/foco.py`): `PalcoFoto` (QGraphicsView) espelha o card da foto pelo sinal `ImageCardWidget.imagem_alterada`
-  sem substituí-lo; resultado ("pílula") e fila são colunas ao lado do palco (não cobrem a foto); atalhos em `Sobreposicao`,
-  ficha numa `Gaveta`.
+- Foco (`ui/layouts/foco.py`, revisto em 28/11/2026): `PalcoFoto` (QGraphicsView) espelha o card da foto pelo sinal
+  `ImageCardWidget.imagem_alterada`; o card fica guardado num widget escondido (não aparece duas vezes). Nada flutua sobre
+  a foto: coluna da direita = identificação (`_RolagemNatural`) + `QStackedWidget` (candidatas | ficha em abas); com a
+  ficha aberta a coluna vai a 36% da largura (520 a 760 px). Fila à esquerda; abaixo de 1500 px começa recolhida no botão
+  "Fila" (F alterna). Só a lista de atalhos (`Sobreposicao`, pedida pela pessoa) fica sobre o palco.
   Animações: `definir_animacoes`/`animacoes_ativas` (config `"animacoes"`).
 - Controles de layout (`_Controle*`, QObject filho da raiz): ligar sinais do estado/fila (que sobrevivem ao layout) a
   MÉTODOS, nunca a lambdas; `JanelaPrincipal._desligar_controles` apaga os controles antes de montar o layout novo.

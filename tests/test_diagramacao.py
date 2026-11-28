@@ -134,6 +134,31 @@ def test_foco_resultado_nao_cobre_a_foto(app, largura, altura):
     raiz.close()
 
 
+@pytest.mark.parametrize("largura,altura", TAMANHOS + ((2560, 1500),))
+def test_foco_ficha_aberta_nao_cobre_a_foto(app, largura, altura):
+    """A ficha do Foco é a coluna da direita (não uma gaveta por cima do palco)."""
+    from ui import estado_identificacao as ei
+    estado = ei.EstadoIdentificacao()
+    paineis = _paineis()
+    raiz = LAYOUTS["foco"].montar(paineis, estado)
+    raiz.resize(largura, altura)
+    raiz.show()
+    estado.foto_aberta("x.jpg")
+    controle = raiz.controle_foco
+    controle.abrir_ficha()
+    QApplication.processEvents()
+    palco = _retangulo_na_raiz(controle.palco, raiz)
+    coluna = _retangulo_na_raiz(controle.pilula, raiz)
+    assert controle.ficha_aberta() and controle.pilula.isVisible()
+    assert not palco.intersects(coluna)
+    assert coluna.right() <= raiz.width() and palco.width() >= 300
+    # Nenhum widget visível da raiz por cima do palco (antes a Gaveta ficava ali)
+    for filho in controle.palco.findChildren(QWidget):
+        if filho.isVisible() and filho.parent() is controle.palco and filho is not controle.palco.viewport():
+            assert filho.objectName() == "foco_atalhos" or not filho.isVisible()
+    raiz.close()
+
+
 @pytest.mark.parametrize("largura,altura", TAMANHOS)
 def test_ficha_compacta_fotos_e_botoes_visiveis(app, largura, altura):
     paineis = _paineis()
