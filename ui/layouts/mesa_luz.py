@@ -26,7 +26,7 @@ pendente. O inspetor abre uma seção por vez; "Outras sugestões" abre a cada f
 """
 
 import shiboken6
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
@@ -36,7 +36,8 @@ from ui.layouts.base import Layout, Paineis
 from ui.widgets.componentes_layout import GrupoSecoes, PortaFoto, SecaoRecolhivel
 
 LARGURA_INSPETOR = 380
-LARGURA_REFERENCIA = 250  # mínimo do card de imagem (ImageCard)
+LARGURA_REFERENCIA = 250  # coluna da referência (lado máximo do card)
+LADO_MINIMO_REFERENCIA = 150  # janela baixa: a referência encolhe até aqui
 
 
 def _coluna(*widgets, espaco=StyleManager.SPACING_SM):
@@ -57,8 +58,11 @@ class _ControleMesaLuz(QObject):
     def __init__(self, raiz, p: Paineis, estado, secao_sugestoes, porta):
         super().__init__(raiz)
         self.p = p
+        self.raiz = raiz
         self.secao_sugestoes = secao_sugestoes
         porta.receber(p.foto)
+        # Miniaturas da tira maiores em janela alta (monitor grande); 88 px em notebook
+        raiz.installEventFilter(self)
         lista = getattr(p.fila, "lista", None)
         if lista is not None:
             # A tira encolhe sem pasta e volta ao tamanho cheio quando a pasta carrega
@@ -73,6 +77,17 @@ class _ControleMesaLuz(QObject):
             atalho.activated.connect(lambda passo=passo: self.navegar(passo))
         if estado is not None:
             estado.etapa_alterada.connect(self._ao_mudar_etapa)
+
+    def eventFilter(self, objeto, evento):
+        if objeto is self.raiz and evento.type() == QEvent.Resize:
+            self.ajustar_lado_tira()
+        return False
+
+    def ajustar_lado_tira(self):
+        fila = self.p.fila
+        if fila is not None and shiboken6.isValid(fila) and hasattr(fila, "definir_lado_tira"):
+            from ui.widgets.painel_fila import lado_tira_para
+            fila.definir_lado_tira(lado_tira_para(self.raiz.height()))
 
     def ajustar_tira(self, *_args):
         """Sem fotos na fila, a tira fica só com a barra (PainelFila.ajustar_tira_vazia)."""
@@ -125,7 +140,12 @@ class LayoutMesaLuz(Layout):
         layout_lateral = QVBoxLayout(lateral)
         layout_lateral.setContentsMargins(0, 0, 0, 0)
         layout_lateral.setSpacing(StyleManager.SPACING_SM)
-        layout_lateral.addWidget(p.referencia)
+        # A referência também é quadrada: fica numa PortaFoto, que encolhe com a janela baixa
+        # (a tira da fila ocupa a parte de baixo) em vez de esticar a janela
+        porta_referencia = PortaFoto(alinhamento="centro", lado_minimo=LADO_MINIMO_REFERENCIA)
+        porta_referencia.setMaximumHeight(LARGURA_REFERENCIA)
+        porta_referencia.receber(p.referencia)
+        layout_lateral.addWidget(porta_referencia, 1)
         layout_lateral.addWidget(p.btn_fonte)
         layout_lateral.addStretch()
         layout_lateral.addWidget(p.btn_lens)

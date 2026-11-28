@@ -150,8 +150,9 @@ class CartaoCandidata(QFrame):
             self.lbl_credito.hide()
         layout.addWidget(textos, 1)
 
-        self.btn_esta = QPushButton("✓  É esta" if principal else "É esta")
-        self.btn_esta.setProperty("class", "primario" if principal else "secundario")
+        self.btn_esta = QPushButton()
+        self.destacada = None
+        self.definir_destaque(principal)
         self.btn_esta.setCursor(Qt.PointingHandCursor)
         self.btn_esta.setToolTip(f"Confirmar {nome}")
         self.btn_esta.clicked.connect(lambda: self.escolhida.emit(self.nome))
@@ -217,6 +218,21 @@ class CartaoCandidata(QFrame):
                 self.lbl_foto.setFixedHeight(altura)
         self._redesenhar_foto()
         self._encaixar_nome()
+
+    def definir_destaque(self, destacada):
+        """
+        Destaque da espécie em conferência (borda e "✓ É esta" no botão principal): a sugestão
+        da IA, ou a espécie da busca manual quando ela é uma das candidatas.
+        """
+        if destacada == self.destacada:
+            return
+        self.destacada = destacada
+        self.btn_esta.setText("✓  É esta" if destacada else "É esta")
+        self.btn_esta.setProperty("class", "primario" if destacada else "secundario")
+        self.setProperty("principal", "true" if destacada else "false")
+        for widget in (self, self.btn_esta):
+            widget.style().unpolish(widget)
+            widget.style().polish(widget)
 
     def marcar_escolhida(self, escolhida):
         valor = "true" if escolhida else "false"
@@ -310,11 +326,15 @@ class PainelCartoes(QFrame):
                 self._mostrar_aviso("A IA não sugeriu espécies. Digite o nome científico.")
 
     def _marcar_escolhida(self):
-        atual = self._estado.nome_cientifico if self._estado is not None else None
+        estado = self._estado
+        atual = estado.nome_cientifico if estado is not None else None
         atual = ei._especie(atual) if atual else None
+        manual = bool(estado is not None and estado.manual)
         for cartao in self.cartoes:
-            cartao.marcar_escolhida(atual is not None and ei._especie(cartao.nome) == atual
-                                    and bool(self._estado.confirmada or self._estado.manual))
+            mesma = atual is not None and ei._especie(cartao.nome) == atual
+            cartao.marcar_escolhida(mesma and bool(estado.confirmada or estado.manual))
+            # Busca manual de outra espécie: a sugestão da IA deixa de estar em destaque
+            cartao.definir_destaque(mesma if (manual or atual is not None) else cartao.principal)
 
     # --- Cartões ---
 

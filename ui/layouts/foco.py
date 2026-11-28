@@ -3,23 +3,25 @@
 #  Licença GNU GPL v3 (veja main.py)
 
 """
-Layout "Foco" (proposta 4 do redesenho, v1.6): a foto ocupa a janela e o resto flutua
-sobre ela. Pensado para o teclado.
+Layout "Foco" (proposta 4 do redesenho, v1.6; revisto em 28/11/2026): a foto grande no
+centro e nada por cima dela. Pensado para o teclado.
 
     [cabeçalho]
-    +--------+-------------------------------------------+-------------+
-    | [fila] |                              [? Atalhos]  | resultado   |
-    |        |     sua foto (zoom: roda, + - 0)          | (nome,      |
-    |        |                            +-- ficha --+  |  certeza)   |
-    |        |                            | referência |  |             |
-    |        |                            | abas      |  | Ficha Gravar|
-    +--------+-------------------------------------------+-------------+
+    +--------+--------------------------------------+------------------+
+    | [fila] |                         [? Atalhos]  | identificação    |
+    |        |     sua foto (zoom: roda, + - 0)     | candidatas       |
+    |        |                                      |   ou a ficha     |
+    |        |                                      | Ficha ›  Gravar  |
+    +--------+--------------------------------------+------------------+
 
-- Palco: `PalcoFoto` espelha o card da foto em tamanho grande; o card fica na ficha.
-- Resultado ("pílula", coluna à direita): identificação, "Ficha" e "Gravar". Fica ao lado
-  da foto, sem cobri-la (antes flutuava por cima e tampava metade da foto).
-- Ficha (Gaveta à direita do palco): sua foto e a referência, candidatas, buscas e abas.
-- Fila (coluna à esquerda), mostrada quando há pasta aberta (tecla F).
+- Palco: `PalcoFoto` espelha o card da foto em tamanho grande. O card fica guardado (fora
+  de vista) neste layout: a foto já está no palco e não precisa aparecer duas vezes.
+- Coluna da direita: identificação em cima e, embaixo, as candidatas (cartões) ou a ficha
+  da espécie (abas Referência, Sobre, Classificação, Mapa, Sons). Com a ficha aberta, a
+  coluna se alarga (`PROPORCAO_FICHA` da largura) e o palco encolhe, com a foto inteira:
+  antes a ficha era uma gaveta por cima da foto.
+- Fila (coluna à esquerda), com pasta aberta. Em janela estreita (< `LARGURA_FILA_AUTO`)
+  ela começa recolhida num botão "Fila"; a tecla F mostra e esconde.
 
 Atalhos deste layout (a lista aparece com ? ou F1): I abre e fecha a ficha, F mostra a
 fila, Esc fecha a ficha e a lista, ← → trocam de foto, + − 0 dão zoom. Os da janela
@@ -28,19 +30,26 @@ disparam num campo de texto (o campo fica com elas).
 """
 
 import shiboken6
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import QEvent, QObject, QSize, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QStackedWidget,
+                               QTabWidget, QVBoxLayout, QWidget)
 
 from core.style_manager import StyleManager
 from ui import estado_identificacao as ei
 from ui.layouts.base import Layout, Paineis, coluna_rolavel
-from ui.widgets.componentes_layout import Gaveta, Sobreposicao
+from ui.widgets.componentes_layout import ColunaFotos, Sobreposicao
 from ui.widgets.palco_foto import PalcoFoto
 
-LARGURA_FICHA = 600
-LARGURA_PILULA = 380   # coluna do resultado
+LARGURA_COLUNA = 380        # coluna da direita com as candidatas
+PROPORCAO_FICHA = 0.36      # coluna da direita com a ficha aberta (da largura da janela)
+LARGURA_FICHA_MIN = 520
+LARGURA_FICHA_MAX = 760
+ALTURA_IDENTIFICACAO_FICHA = 200  # com a ficha aberta, a identificação fica compacta (rola)...
+PROPORCAO_IDENTIFICACAO_FICHA = 0.25  # ...ou um quarto da altura, em janela alta
 LARGURA_FILA = 260
+LARGURA_FILA_AUTO = 1500    # abaixo disso a fila começa recolhida
+PAGINA_CANDIDATAS, PAGINA_FICHA = 0, 1
 
 ATALHOS = (
     ("Ctrl+O", "abrir uma foto"),
@@ -56,33 +65,63 @@ ATALHOS = (
 )
 
 
-def _coluna(*widgets, espaco=StyleManager.SPACING_SM):
-    coluna = QWidget()
-    layout = QVBoxLayout(coluna)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(espaco)
-    for widget in widgets:
-        if widget is not None:
-            layout.addWidget(widget)
-    layout.addStretch()  # a sobra de altura fica embaixo, sem esticar os painéis
-    return coluna
+class _RolagemNatural(QScrollArea):
+    """
+    Área de rolagem que pede a altura do conteúdo: a identificação aparece inteira quando
+    cabe (as candidatas ficam com o resto) e só rola quando falta espaço ou na ficha aberta.
+    """
+
+    def __init__(self, widget, parent=None):
+        super().__init__(parent)
+        self.setObjectName("area_rolagem")
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        conteudo = QWidget()
+        conteudo.setObjectName("container_rolagem")
+        layout = QVBoxLayout(conteudo)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(widget)
+        self.setWidget(conteudo)
+        conteudo.installEventFilter(self)
+
+    def eventFilter(self, objeto, evento):
+        if objeto is self.widget() and evento.type() == QEvent.LayoutRequest:
+            self.updateGeometry()  # o conteúdo mudou de altura (aviso, candidatas...)
+        return super().eventFilter(objeto, evento)
+
+    def sizeHint(self):
+        conteudo = self.widget()
+        if conteudo is None:
+            return super().sizeHint()
+        largura = self.viewport().width() or conteudo.sizeHint().width()
+        layout = conteudo.layout()
+        altura = layout.heightForWidth(largura) if layout is not None and layout.hasHeightForWidth() else -1
+        return QSize(super().sizeHint().width(), max(altura, conteudo.sizeHint().height()) + 2)
+
+    def minimumSizeHint(self):
+        return QSize(super().minimumSizeHint().width(), 80)
 
 
 class _ControleFoco(QObject):
-    """Atalhos do Foco e o que aparece conforme a etapa."""
+    """Atalhos do Foco, ficha na coluna da direita e o que aparece conforme a etapa."""
 
-    def __init__(self, raiz, p: Paineis, estado, palco, gaveta, pilula, caixa_fila, lista_atalhos,
-                 abas_ficha):
+    def __init__(self, raiz, p: Paineis, estado, palco, coluna, paginas, rolagem_id, btn_ficha,
+                 caixa_fila, btn_fila, lista_atalhos, abas_ficha):
         super().__init__(raiz)
+        self.raiz = raiz
         self.p = p
         self.estado = estado
         self.palco = palco
-        self.gaveta = gaveta
-        self.pilula = pilula
+        self.pilula = coluna  # nome antigo: a coluna do resultado
+        self.paginas = paginas
+        self.rolagem_id = rolagem_id
+        self.btn_ficha = btn_ficha
         self.caixa_fila = caixa_fila
+        self.btn_fila = btn_fila
         self.lista_atalhos = lista_atalhos
         self.abas_ficha = abas_ficha
-        self._fila_escondida = False
+        self._fila_preferida = None  # None: decide pela largura da janela; F fixa a escolha
         atalhos = (
             ("I", self.alternar_ficha),
             ("F", self.alternar_fila),
@@ -98,6 +137,8 @@ class _ControleFoco(QObject):
             atalho.setContext(Qt.WidgetWithChildrenShortcut)
             atalho.activated.connect(acao)
             self.atalhos[tecla] = atalho
+        paginas.currentChanged.connect(self._ao_trocar_pagina)  # também por _mostrar_widget (Ctrl+K)
+        raiz.installEventFilter(self)
         if estado is not None:
             estado.etapa_alterada.connect(self._ao_mudar_etapa)
             # Métodos (não lambdas): as conexões somem junto com o layout; estado e fila continuam
@@ -105,6 +146,7 @@ class _ControleFoco(QObject):
             self._ao_mudar_etapa(estado.etapa)
         else:
             self._ao_mudar_etapa(ei.SEM_FOTO)
+        self._ao_trocar_pagina(paginas.currentIndex())
 
     # --- Etapas ---
 
@@ -114,35 +156,85 @@ class _ControleFoco(QObject):
         return widget is not None and shiboken6.isValid(widget)
 
     def _ao_mudar_etapa(self, etapa):
-        if not (self._vivo(self.pilula) and self._vivo(self.gaveta)):
+        if not (self._vivo(self.pilula) and self._vivo(self.paginas)):
             return
-        # Sem foto, a pílula só atrapalha o palco (que já diz o que fazer)
+        # Sem foto, a coluna só tira espaço do palco (que já diz o que fazer)
         self.pilula.setVisible(etapa != ei.SEM_FOTO)
         if etapa == ei.SEM_FOTO:
-            self.gaveta.fechar()
+            self.fechar_ficha()
         self.atualizar_fila()
 
-    # --- Ações ---
+    def eventFilter(self, objeto, evento):
+        if objeto is self.raiz and evento.type() == QEvent.Resize:
+            self._ajustar_largura_coluna()
+            self.atualizar_fila()
+        return False
+
+    # --- Ficha (na coluna da direita) ---
+
+    def ficha_aberta(self):
+        return self._vivo(self.paginas) and self.paginas.currentIndex() == PAGINA_FICHA
 
     def abrir_ficha(self, *_args):
-        if self._vivo(self.gaveta):
-            self.gaveta.abrir()
+        if self._vivo(self.paginas):
+            self.paginas.setCurrentIndex(PAGINA_FICHA)
+
+    def fechar_ficha(self):
+        if self._vivo(self.paginas):
+            self.paginas.setCurrentIndex(PAGINA_CANDIDATAS)
 
     def alternar_ficha(self):
-        self.gaveta.alternar()
+        if self.ficha_aberta():
+            self.fechar_ficha()
+        else:
+            self.abrir_ficha()
+
+    def _ao_trocar_pagina(self, indice):
+        if not (self._vivo(self.btn_ficha) and self._vivo(self.rolagem_id)):
+            return
+        ficha = indice == PAGINA_FICHA
+        self.btn_ficha.setText("‹  Candidatas" if ficha else "Ficha  ›")
+        self.btn_ficha.setToolTip("Voltar às candidatas (I ou Esc)" if ficha else "Abrir a ficha da espécie (I)")
+        self._ajustar_largura_coluna()
+
+    def largura_coluna(self):
+        if not self.ficha_aberta():
+            return LARGURA_COLUNA
+        return max(LARGURA_FICHA_MIN, min(LARGURA_FICHA_MAX, int(self.raiz.width() * PROPORCAO_FICHA)))
+
+    def _ajustar_largura_coluna(self):
+        if self._vivo(self.pilula):
+            self.pilula.setFixedWidth(self.largura_coluna())
+        if self._vivo(self.rolagem_id):
+            limite = max(ALTURA_IDENTIFICACAO_FICHA, int(self.raiz.height() * PROPORCAO_IDENTIFICACAO_FICHA))
+            self.rolagem_id.setMaximumHeight(limite if self.ficha_aberta() else 16777215)
+
+    # --- Fila ---
 
     def alternar_fila(self):
-        self._fila_escondida = not self._fila_escondida
+        self._fila_preferida = not self._fila_visivel()
         self.atualizar_fila()
 
-    def atualizar_fila(self, *_args):
-        """A fila aparece quando há pasta aberta e a pessoa não a escondeu."""
-        if not self._vivo(self.caixa_fila):
-            return
+    def _tem_pasta(self):
         fila = getattr(self.p.fila, "fila", None)
-        tem_pasta = bool(getattr(fila, "itens", None)) if fila is not None else False
-        visivel = tem_pasta and not self._fila_escondida
+        return bool(getattr(fila, "itens", None)) if fila is not None else False
+
+    def _fila_visivel(self):
+        if not self._tem_pasta():
+            return False
+        if self._fila_preferida is not None:
+            return self._fila_preferida
+        return self.raiz.width() >= LARGURA_FILA_AUTO
+
+    def atualizar_fila(self, *_args):
+        """A fila aparece com pasta aberta; em janela estreita, recolhida no botão "Fila"."""
+        if not (self._vivo(self.caixa_fila) and self._vivo(self.btn_fila)):
+            return
+        visivel = self._fila_visivel()
         self.caixa_fila.setVisible(visivel)
+        self.btn_fila.setVisible(self._tem_pasta() and not visivel)
+
+    # --- Outras ações ---
 
     def alternar_atalhos(self):
         self.lista_atalhos.setVisible(not self.lista_atalhos.isVisible())
@@ -152,8 +244,8 @@ class _ControleFoco(QObject):
     def fechar_sobreposicoes(self):
         if self.lista_atalhos.isVisible():
             self.lista_atalhos.hide()
-        elif self.gaveta.esta_aberta():
-            self.gaveta.fechar()
+        elif self.ficha_aberta():
+            self.fechar_ficha()
             self.palco.setFocus(Qt.ShortcutFocusReason)
 
     def navegar(self, passo):
@@ -166,7 +258,7 @@ class _ControleFoco(QObject):
 class LayoutFoco(Layout):
     id = "foco"
     nome = "Foco"
-    descricao = "A foto ocupa a janela; resultado e ficha flutuam sobre ela. Bom para o teclado."
+    descricao = "A foto grande no centro; identificação e ficha numa coluna ao lado. Bom para o teclado."
     paineis_extras = ("fila", "cartoes")
 
     def montar(self, p: Paineis, estado=None) -> QWidget:
@@ -182,49 +274,41 @@ class LayoutFoco(Layout):
         corpo.setSpacing(StyleManager.SPACING_MD)
         mestre.addLayout(corpo, 1)
 
-        # --- Fila à esquerda (só com pasta aberta) ---
-        caixa_fila = None
+        # --- Fila à esquerda (só com pasta aberta); recolhida num botão em janela estreita ---
+        caixa_fila = QFrame()
+        caixa_fila.setObjectName("sobreposicao")  # mesmo fundo de antes
+        caixa_fila.setFixedWidth(LARGURA_FILA)
+        layout_fila = QVBoxLayout(caixa_fila)
+        layout_fila.setContentsMargins(0, 0, 0, 0)
         if p.fila is not None:
             if hasattr(p.fila, "definir_vista"):
                 p.fila.definir_vista("lista")
-            caixa_fila = QFrame()
-            caixa_fila.setObjectName("sobreposicao")  # mesmo fundo de antes
-            caixa_fila.setFixedWidth(LARGURA_FILA)
-            layout_fila = QVBoxLayout(caixa_fila)
-            layout_fila.setContentsMargins(0, 0, 0, 0)
             layout_fila.addWidget(p.fila)
-            corpo.addWidget(caixa_fila)
+        caixa_fila.hide()
+        corpo.addWidget(caixa_fila)
+        btn_fila = QPushButton("Fila  ›")
+        btn_fila.setObjectName("foco_btn_fila")
+        btn_fila.setCursor(Qt.PointingHandCursor)
+        btn_fila.setToolTip("Mostrar a fila de fotos (F)")
+        btn_fila.hide()
+        corpo.addWidget(btn_fila, 0, Qt.AlignTop)
 
-        # --- Palco ---
-        palco = PalcoFoto()
-        palco.espelhar(p.foto)
-        corpo.addWidget(palco, 1)
-
-        # --- Resultado ("pílula"), numa coluna ao lado da foto ---
-        pilula = QFrame()
-        pilula.setObjectName("foco_pilula")
-        pilula.setFixedWidth(LARGURA_PILULA)
-        layout_pilula = QVBoxLayout(pilula)
-        layout_pilula.setContentsMargins(StyleManager.SPACING_SM, StyleManager.SPACING_SM,
-                                         StyleManager.SPACING_SM, StyleManager.SPACING_SM)
-        layout_pilula.setSpacing(StyleManager.SPACING_SM)
-        layout_pilula.addWidget(coluna_rolavel(p.identificacao, margem=0), 1)
-        btn_ficha = QPushButton("Ficha  ›")
-        btn_ficha.setCursor(Qt.PointingHandCursor)
-        btn_ficha.setToolTip("Abrir a ficha da espécie (I)")
-        layout_pilula.addWidget(btn_ficha)
-        layout_pilula.addWidget(p.btn_gravar)
-        corpo.addWidget(pilula)
-
-        # --- Botão e lista de atalhos ---
-        dica = Sobreposicao(palco, "superior-direita", margem=StyleManager.SPACING_MD)
-        dica.setObjectName("foco_dica")
-        layout_dica = QHBoxLayout(dica)
-        layout_dica.setContentsMargins(2, 2, 2, 2)
+        # --- Palco, com a barra do "? Atalhos" em cima (sem flutuar sobre a foto) ---
+        area_palco = QWidget()
+        layout_area = QVBoxLayout(area_palco)
+        layout_area.setContentsMargins(0, 0, 0, 0)
+        layout_area.setSpacing(StyleManager.SPACING_SM)
+        barra = QHBoxLayout()
+        barra.addStretch()
         btn_atalhos = QPushButton("?  Atalhos")
         btn_atalhos.setCursor(Qt.PointingHandCursor)
         btn_atalhos.setToolTip("Atalhos do teclado (? ou F1)")
-        layout_dica.addWidget(btn_atalhos)
+        barra.addWidget(btn_atalhos)
+        layout_area.addLayout(barra)
+        palco = PalcoFoto()
+        palco.espelhar(p.foto)
+        layout_area.addWidget(palco, 1)
+        corpo.addWidget(area_palco, 1)
 
         lista_atalhos = Sobreposicao(palco, "centro", margem=StyleManager.SPACING_MD)
         lista_atalhos.setObjectName("foco_atalhos")
@@ -242,53 +326,70 @@ class LayoutFoco(Layout):
         layout_lista.addWidget(QLabel("Esc fecha esta lista."))
         lista_atalhos.hide()
 
-        # --- Ficha (gaveta) ---
-        gaveta = Gaveta(palco, largura=LARGURA_FICHA)
-        cabeca = QHBoxLayout()
-        cabeca.setContentsMargins(StyleManager.SPACING_MD, StyleManager.SPACING_SM,
-                                  StyleManager.SPACING_SM, 0)
-        lbl_ficha = QLabel("Ficha da espécie")
-        lbl_ficha.setObjectName("quadro_gaveta_titulo")
-        btn_fechar = QPushButton("Fechar")
-        btn_fechar.setCursor(Qt.PointingHandCursor)
-        btn_fechar.setToolTip("Fechar a ficha (Esc)")
-        cabeca.addWidget(lbl_ficha, 1)
-        cabeca.addWidget(btn_fechar)
-        gaveta.layout_conteudo.addLayout(cabeca)
+        # O card da foto fica guardado fora de vista: o palco já mostra a foto (espelho)
+        guarda = QWidget(raiz)
+        layout_guarda = QVBoxLayout(guarda)
+        layout_guarda.addWidget(p.foto)
+        guarda.hide()
 
-        fotos = QWidget()
-        layout_fotos = QHBoxLayout(fotos)
-        layout_fotos.setContentsMargins(0, 0, 0, 0)
-        layout_fotos.setSpacing(StyleManager.SPACING_SM)
-        layout_fotos.addWidget(_coluna(p.foto, p.btn_lens), 1)
-        layout_fotos.addWidget(_coluna(p.referencia, p.btn_fonte), 1)
+        # --- Coluna da direita: identificação + candidatas ou ficha ---
+        coluna = QFrame()
+        coluna.setObjectName("foco_pilula")
+        coluna.setFixedWidth(LARGURA_COLUNA)
+        layout_coluna = QVBoxLayout(coluna)
+        layout_coluna.setContentsMargins(StyleManager.SPACING_SM, StyleManager.SPACING_SM,
+                                         StyleManager.SPACING_SM, StyleManager.SPACING_SM)
+        layout_coluna.setSpacing(StyleManager.SPACING_SM)
+        rolagem_id = _RolagemNatural(p.identificacao)
+        layout_coluna.addWidget(rolagem_id, 0)
+
+        paginas = QStackedWidget()
+        paginas.setObjectName("foco_paginas")
         if p.cartoes is not None and hasattr(p.cartoes, "definir_orientacao"):
             p.cartoes.definir_orientacao("vertical")
+        paginas.addWidget(coluna_rolavel(p.cartoes, margem=0))  # PAGINA_CANDIDATAS
+
+        ficha = QWidget()
+        layout_ficha = QVBoxLayout(ficha)
+        layout_ficha.setContentsMargins(0, 0, 0, 0)
+        layout_ficha.setSpacing(StyleManager.SPACING_SM)
+        lbl_ficha = QLabel("Ficha da espécie")
+        lbl_ficha.setObjectName("gaveta_titulo")
+        layout_ficha.addWidget(lbl_ficha)
+        botoes_ref = QWidget()
+        layout_botoes_ref = QVBoxLayout(botoes_ref)
+        layout_botoes_ref.setContentsMargins(0, 0, 0, 0)
+        layout_botoes_ref.setSpacing(StyleManager.SPACING_SM)
+        layout_botoes_ref.addWidget(p.btn_fonte)
+        layout_botoes_ref.addWidget(p.btn_lens)
         abas = QTabWidget()
         abas.setObjectName("abas_especie")
-        abas.addTab(coluna_rolavel(fotos, p.cartoes, p.buscas), "Comparar")
-        abas.addTab(coluna_rolavel(p.descricao, p.etimologia), "Sobre")
+        abas.addTab(coluna_rolavel(ColunaFotos([p.referencia], botoes_ref), margem=4), "Referência")
+        abas.addTab(coluna_rolavel(p.descricao, p.etimologia, p.buscas), "Sobre")
         abas.addTab(coluna_rolavel(p.taxonomia, p.conservacao), "Classificação")
         abas.addTab(coluna_rolavel(p.mapa, p.geo), "Mapa")
         abas.addTab(coluna_rolavel(p.sons), "Sons")
-        corpo = QWidget()
-        layout_corpo = QVBoxLayout(corpo)
-        layout_corpo.setContentsMargins(StyleManager.SPACING_MD, 0, StyleManager.SPACING_MD,
-                                        StyleManager.SPACING_MD)
-        layout_corpo.setSpacing(StyleManager.SPACING_SM)
-        layout_corpo.addWidget(abas, 1)
-        rodape = QHBoxLayout()
-        rodape.addWidget(p.btn_nova)
-        rodape.addStretch()
-        rodape.addWidget(p.btn_publicar)
-        layout_corpo.addLayout(rodape)
-        gaveta.layout_conteudo.addWidget(corpo, 1)
+        layout_ficha.addWidget(abas, 1)
+        acoes = QHBoxLayout()
+        acoes.addWidget(p.btn_nova)
+        acoes.addStretch()
+        acoes.addWidget(p.btn_publicar)
+        layout_ficha.addLayout(acoes)
+        paginas.addWidget(ficha)  # PAGINA_FICHA
+        layout_coluna.addWidget(paginas, 1)
 
-        controle = _ControleFoco(raiz, p, estado, palco, gaveta, pilula, caixa_fila, lista_atalhos, abas)
+        btn_ficha = QPushButton("Ficha  ›")
+        btn_ficha.setCursor(Qt.PointingHandCursor)
+        layout_coluna.addWidget(btn_ficha)
+        layout_coluna.addWidget(p.btn_gravar)
+        corpo.addWidget(coluna)
+
+        controle = _ControleFoco(raiz, p, estado, palco, coluna, paginas, rolagem_id, btn_ficha,
+                                 caixa_fila, btn_fila, lista_atalhos, abas)
         btn_ficha.clicked.connect(controle.alternar_ficha)
-        btn_fechar.clicked.connect(gaveta.fechar)
+        btn_fila.clicked.connect(controle.alternar_fila)
         btn_atalhos.clicked.connect(controle.alternar_atalhos)
-        if caixa_fila is not None and hasattr(p.fila, "lista"):
+        if p.fila is not None and hasattr(p.fila, "lista"):
             # A fila aparece quando uma pasta carrega e some quando a lista é esvaziada
             modelo = p.fila.lista.model()
             modelo.rowsInserted.connect(controle.atualizar_fila)

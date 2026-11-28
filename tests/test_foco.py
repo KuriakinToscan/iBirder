@@ -1,4 +1,4 @@
-"""Foco (v1.6): palco espelhando a foto, pílula, ficha em gaveta e uso pelo teclado."""
+"""Foco (v1.6; revisto em 28/11/2026): palco espelhando a foto, ficha na coluna da direita e teclado."""
 import os
 
 import pytest
@@ -39,7 +39,7 @@ def test_foco_pelo_teclado(tmp_path):
     central.show()
     QApplication.processEvents()
     controle = central.controle_foco
-    palco, gaveta = controle.palco, controle.gaveta
+    palco = controle.palco
 
     # Sem foto: palco vazio, sem pílula nem fila
     assert not palco.tem_imagem() and not controle.pilula.isVisible()
@@ -57,11 +57,13 @@ def test_foco_pelo_teclado(tmp_path):
     QTest.keyClick(palco, Qt.Key_0)
     assert palco.escala() == pytest.approx(escala)
 
-    # Pasta: a fila aparece; ← → trocam de foto; F esconde
+    # Pasta: em janela estreita a fila começa recolhida no botão "Fila"; F mostra e esconde
     paineis.fila.carregar_pasta(tmp_path)
     paineis.fila._parar_verificacao()
     QApplication.processEvents()
-    assert controle.caixa_fila.isVisible()
+    assert not controle.caixa_fila.isVisible() and controle.btn_fila.isVisible()
+    controle.btn_fila.click()
+    assert controle.caixa_fila.isVisible() and not controle.btn_fila.isVisible()
     paineis.fila.abrir_vizinha(1)
     atual = paineis.fila.fila.atual
     QTest.keyClick(palco, Qt.Key_Right)
@@ -75,15 +77,19 @@ def test_foco_pelo_teclado(tmp_path):
 
     # Com foto aberta, a pílula aparece; I abre e fecha a ficha; Esc fecha
     assert controle.pilula.isVisible()
+    largura_fechada = controle.pilula.width()
     QTest.keyClick(palco, Qt.Key_I)
-    assert gaveta.esta_aberta() and gaveta.geometry().width() == min(gaveta.largura, palco.width())
+    QApplication.processEvents()
+    assert controle.ficha_aberta() and controle.pilula.width() > largura_fechada
+    assert controle.btn_ficha.text().startswith("‹")
     QTest.keyClick(palco, Qt.Key_Escape)
-    assert not gaveta.esta_aberta()
+    QApplication.processEvents()
+    assert not controle.ficha_aberta() and controle.pilula.width() == largura_fechada
 
     # Num campo de texto, a letra é texto (não abre a ficha)
     campo.setFocus()
     QTest.keyClick(campo, Qt.Key_I)
-    assert campo.text().lower() == "i" and not gaveta.esta_aberta()
+    assert campo.text().lower() == "i" and not controle.ficha_aberta()
 
     # Lista de atalhos: F1 mostra, Esc fecha
     QTest.keyClick(palco, Qt.Key_F1)
@@ -94,9 +100,9 @@ def test_foco_pelo_teclado(tmp_path):
     # Confirmar a espécie abre a ficha; Nova identificação (sem foto) esconde a pílula
     estado.identificacao_concluida({"nome_cientifico": "Turdus rufiventris", "status_msg": "ok"})
     estado.confirmar()
-    assert gaveta.esta_aberta()
+    assert controle.ficha_aberta()
     estado.limpar()
-    assert not gaveta.esta_aberta() and not controle.pilula.isVisible()
+    assert not controle.ficha_aberta() and not controle.pilula.isVisible()
     central.close()
     paineis.fila.encerrar()
     cl.definir_animacoes(True)
