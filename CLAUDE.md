@@ -138,9 +138,12 @@ inclusive com Chrome headless).
 - Mesa de trabalho: `core/fila_fotos.py` (fila sem Qt) e `ui/widgets/painel_fila.py`, que segue o
   `EstadoIdentificacao` (foto aberta, gravada) e pede à janela para abrir a próxima. Não identificar
   em lote: o WikiAves proíbe operações massificadas (termos, item 13.3).
-- Busca de espécies (Ctrl+K): `core/catalogo_especies.py` (eBird embarcado + registradas no Brasil,
-  sem nome popular em português) e `ui/widgets/busca_especies.py`, que também trata o Enter do campo
-  (o Qt entrega o Enter ao campo antes de ativar a sugestão: não ligar `returnPressed` à busca).
+- Busca de espécies (Ctrl+K): `core/catalogo_especies.py` (eBird embarcado + registradas no Brasil, com
+  `nome_popular`/`nomes_alternativos` pt-BR do iNaturalist no `aves_registradas_brasil.csv`) e
+  `ui/widgets/busca_especies.py`, que também trata o Enter do campo (o Qt entrega o Enter ao campo antes
+  de ativar a sugestão: não ligar `returnPressed` à busca). Enter e lupa passam por `buscar_texto` →
+  `resolver_digitado`: nome popular ambíguo/parcial abre a lista, não busca. `resolver_nome` (nuvem) não
+  aceita português. O nome pt embarcado só busca; a ficha usa o do WikiAves.
 
 - Diagramação (revisão de 27/11/2026): Descrição/Etimologia são `TextoAutoAltura` (altura pela largura atual; não
   voltar a `setFixedHeight` calculado no setText). Fotos fora de layout: `PortaFoto`, `ColunaFotos` (várias empilhadas que
