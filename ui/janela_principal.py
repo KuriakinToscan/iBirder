@@ -645,12 +645,13 @@ class JanelaPrincipal(QMainWindow):
         container_busca = QHBoxLayout()
         container_busca.setSpacing(StyleManager.SPACING_SM)
         self.input_especie = QLineEdit()
-        self.input_especie.setPlaceholderText("pesquise ou digite")
+        self.input_especie.setPlaceholderText("nome científico ou popular")
         self.input_especie.setProperty("class", "sci-name-input")
         # Enter busca pela BuscaEspecies (ela distingue Enter no texto de Enter numa sugestão)
-        self.input_especie.setToolTip("Digite parte do nome científico ou do nome em inglês (Ctrl+K)")
+        self.input_especie.setToolTip("Digite parte do nome científico, do nome popular ou do nome em inglês (Ctrl+K)")
         # Sugestões do catálogo embarcado enquanto digita; escolher uma já faz a busca
-        self.busca_especies = BuscaEspecies(self.input_especie, self._realizar_busca_manual)
+        self.busca_especies = BuscaEspecies(self.input_especie, self._realizar_busca_manual,
+                                            avisar=lambda msg: self.status_bar.showMessage(msg, 8000))
         
         self.btn_search = QPushButton()
         self.btn_search.setCursor(Qt.PointingHandCursor)
@@ -659,7 +660,8 @@ class JanelaPrincipal(QMainWindow):
         caminho_lupa = self._obter_caminho_asset("search_loupe.svg")
         if os.path.exists(caminho_lupa): StyleManager.definir_icone(self.btn_search, caminho_lupa)
         else: self.btn_search.setText("🔍")
-        self.btn_search.clicked.connect(self._realizar_busca_manual)
+        # A lupa resolve nome popular/inglês como o Enter (nome ambíguo abre a lista)
+        self.btn_search.clicked.connect(self.busca_especies.buscar_texto)
         
         container_busca.addWidget(self.input_especie)
         container_busca.addWidget(self.btn_search)

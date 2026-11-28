@@ -2,6 +2,12 @@
 
 ## Próxima versão (em desenvolvimento)
 
+### Busca pelo nome popular
+- **Campo Nome Científico (Ctrl+K) aceita o nome popular em português**, além do científico e do inglês, sem acento, caixa ou hífen ("joao de barro", "bem te vi", "barro"). A sugestão mostra `Turdus rufiventris — Sabiá-laranjeira`; quando casa um nome alternativo ou o inglês, ele aparece entre parênteses (`Asio stygius — Mocho-diabo (Coruja-diabo)`).
+- **Ordem**: nome igual, depois as registradas no Brasil, depois "começa com" e, no empate, as mais observadas no Brasil ("sabiá" traz sabiá-laranjeira, sabiá-do-campo, sabiá-barranco, sabiá-poca).
+- **Enter ou lupa sem escolher sugestão**: nome popular ou inglês de uma só espécie vira o nome científico (antes, "bem-te-vi" ou "Great Kiskadee" eram buscados como nome científico e o WikiAves não achava nada). Nome de várias espécies, parcial ou genérico ("sanhaço", "periquito") só abre a lista para escolher.
+- **Dados**: `aves_registradas_brasil.csv` ganhou `nome_popular` e `nomes_alternativos` (iNaturalist, `locale=pt-BR`, lugar Brasil 6878; 1.753 das 1.759 espécies com nome), +~45 KB, gerados por `tools/atualizar_listas_conservacao.py brasil` em 28/11/2026 (a lista mudou 6 espécies por atualização taxonômica do iNaturalist). O nome da ficha continua vindo do WikiAves; o embarcado só serve para buscar. Respostas da nuvem não são casadas com nome em português.
+
 ### Identificação ao menor táxon possível
 - **"Gênero sp." quando a espécie não dá para separar**: sem nuvem, a IA local soma as probabilidades das espécies de cada gênero, família e ordem (`modules/step1_identity/hierarquia.py`) e propõe o menor táxon que atinge o limiar do seu nível. Ex.: três *Sporophila* com 40%, 30% e 22% viram **Sporophila sp.** (92%), com as espécies do gênero como candidatas para quem souber refinar. Espécie segura, ou nenhum táxon seguro, segue como antes (sugestão a conferir ou inconclusiva).
 - **Limiares PROVISÓRIOS**, ainda sem medição com fotos reais: 0,90 para espécie, gênero e família e 0,95 para ordem, temperatura 1,0. Ficam no `config.json` (`ia_limiares_rank`, `ia_temperatura`; `ia_menor_taxon: false` desliga) até a avaliação no `ibirder-teste` indicar os definitivos.
