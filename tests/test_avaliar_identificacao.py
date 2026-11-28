@@ -3,6 +3,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -198,3 +199,73 @@ def test_converter_e_avaliar_litert(tmp_path):
     assert sorted(nome for nome, _ in rankings["litert-int8d"]) == sorted(set(especies) - {"Turdus merula"})
     assert sorted(nome for nome, _ in rankings["litert-mundo"]) == sorted(especies)
     assert modelo.fotos == 1 and all(t > 0 for t in modelo.tempo_s.values()) and modelo.threads == 2
+
+
+# ------------------------------------------------------------------ menor táxon possível
+
+def _taxonomia():
+    from modules.step1_identity.hierarquia import Taxonomia
+    return Taxonomia([("Sporophila caerulescens", "Thraupidae", "Passeriformes"),
+                      ("Sporophila angolensis", "Thraupidae", "Passeriformes"),
+                      ("Thraupis sayaca", "Thraupidae", "Passeriformes"),
+                      ("Turdus rufiventris", "Turdidae", "Passeriformes")])
+
+
+def test_avaliar_hierarquia():
+    ranking = [("Sporophila angolensis", 0.40), ("Thraupis sayaca", 0.35), ("Sporophila caerulescens", 0.25)]
+    hier, log_verdade = av.avaliar_hierarquia(ranking, "Sporophila caerulescens", _taxonomia(), (1.0, 2.0))
+    nivel = hier[1.0]
+    assert nivel["especie"] == ("Sporophila angolensis", pytest.approx(0.40), False)
+    assert nivel["genero"] == ("Sporophila", pytest.approx(0.65), True)
+    assert nivel["genero_top1"] == ("Sporophila", pytest.approx(0.65), True)
+    assert nivel["familia"] == ("Thraupidae", pytest.approx(1.0), True)
+    assert log_verdade[1.0] == pytest.approx(np.log(0.25))
+    # Espécie correta fora das candidatas: sem perda logarítmica, mas o gênero ainda conta
+    hier, log_verdade = av.avaliar_hierarquia(ranking, "Sporophila lineola", _taxonomia(), (1.0,))
+    assert log_verdade is None and hier[1.0]["genero"][2] is True
+
+
+def test_temperatura_calibrada():
+    resultados = [_r("a", 1, 0.9), _r("b", 1, 0.9)]
+    for r, logs in zip(resultados, ({1.0: -1.0, 2.0: -0.5}, {1.0: -2.0, 2.0: -0.7})):
+        r.log_verdade = logs
+    t, perdas = av.temperatura_calibrada(resultados)
+    assert t == 2.0 and perdas[1.0] == pytest.approx(1.5)
+    assert av.temperatura_calibrada([_r("c", 1, 0.9)]) == (1.0, {})
+
+
+def test_calibrar_cascata():
+    # 20 fotos: espécie segura e certa em 10; nas outras 10 só o gênero é seguro (e certo)
+    certas = [{"especie": ("A b", 0.95, True), "genero": ("A", 0.99, True)} for _ in range(10)]
+    genero = [{"especie": ("A c", 0.40, False), "genero": ("A", 0.92, True)} for _ in range(10)]
+    escolhidos, resumo, sobra = av.calibrar_cascata(certas + genero, 0.9, niveis=("especie", "genero"),
+                                                    limiares=[0.3, 0.5, 0.9])
+    assert escolhidos == {"especie": 0.5, "genero": 0.3}
+    assert resumo == [("especie", 10, 10), ("genero", 10, 10)] and sobra == 0
+    # Sem fotos suficientes no nível, ele é pulado
+    escolhidos, resumo, sobra = av.calibrar_cascata(genero[:5], 0.9, niveis=("especie", "genero"),
+                                                    limiares=[0.3, 0.9])
+    assert escolhidos == {"especie": None, "genero": None} and sobra == 5
+
+
+def test_relatorio_com_menor_taxon(tmp_path):
+    tax = _taxonomia()
+    resultados = []
+    for i in range(12):
+        for modo in av.MODOS + ("litert-int8d",):
+            r = _r(f"f{i}", 2, 0.4, modo=modo)
+            r.verdade = "Sporophila caerulescens"
+            if modo == "litert-int8d":
+                ranking = [("Sporophila angolensis", 0.5), ("Sporophila caerulescens", 0.45), ("Turdus rufiventris", 0.05)]
+                r.hier, r.log_verdade = av.avaliar_hierarquia(ranking, r.verdade, tax)
+            resultados.append(r)
+    texto = av.montar_relatorio(resultados, {}, 0.9, 1.0)
+    assert "Menor táxon possível (modo litert-int8d" in texto
+    assert "Cascata com acerto >= 90%" in texto and "gênero do top-1" in texto
+    # Espécie nunca acerta; o gênero acerta sempre e cobre as 12 fotos
+    assert "12 fotos (100.0%)" in texto
+    caminho = tmp_path / "rank.csv"
+    av.gravar_csv_rank(resultados, caminho)
+    linhas = caminho.read_text(encoding="utf-8-sig").splitlines()
+    assert len(linhas) == 13 and linhas[0].startswith("arquivo;especie_correta;modo;temperatura")
+    assert ";Sporophila;Sporophila;" in linhas[1]

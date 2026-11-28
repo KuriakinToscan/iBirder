@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QProgressBar, QPushB
                                QSizePolicy, QStackedWidget, QTabWidget, QVBoxLayout, QWidget)
 
 from core.style_manager import StyleManager
+from modules.step1_identity.hierarquia import rotulo_taxon as _rotulo
 from ui import estado_identificacao as ei
 from ui.layouts.base import Layout, Paineis, coluna_rolavel as _aba
 from ui.widgets.componentes_layout import FotosLadoALado, PortaFoto, RodapeAcoes
@@ -240,7 +241,7 @@ class _ControleTrilha(QObject):
 
     def _nome(self):
         nome = self.estado.nome_cientifico if self.estado is not None else None
-        return f"<i>{nome}</i>" if nome else ""
+        return f"<i>{_rotulo(nome)}</i>" if nome else ""
 
     def _textos(self, pagina):
         """Título e subtítulo de cada página, conforme a etapa."""
@@ -262,6 +263,10 @@ class _ControleTrilha(QObject):
                         "Digite o nome científico (Ctrl+K) ou volte e abra outra foto.")
             if self.estado is not None and self.estado.manual:
                 return (f"Você indicou {nome}. Confere?", "Compare a sua foto com a de referência.")
+            if nome and nome.endswith("sp.</i>"):
+                # Identificação ao menor táxon: o gênero ("Sporophila sp.") já termina em ponto
+                return (f"A IA acha que é {nome} Confere?",
+                        "A espécie não dá para separar com segurança. Se souber, escolha uma candidata ou digite o nome (Ctrl+K).")
             if nome:
                 return (f"A IA acha que é {nome}. Confere?", dica)
             return ("Confira a espécie", dica)

@@ -60,14 +60,36 @@ def _nome_valido(nome):
     return nome
 
 
+def _acima_de_especie(dados):
+    """'Sporophila sp' (gênero), 'Thraupidae' (família) ou 'Passeriformes' (ordem); None se for espécie."""
+    from modules.step1_identity.hierarquia import rank_por_nome
+    nome = _nome_valido(dados.get("nome_cientifico"))
+    if not nome:
+        return None
+    rank = dados.get("rank") or rank_por_nome(nome)
+    if rank == "especie":
+        return None
+    if not dados.get("rank"):
+        # Sem rank gravado, só aceita táxon que a taxonomia embarcada conhece ("Aves" não é gênero)
+        from modules.step1_identity.hierarquia import taxonomia_embarcada
+        if not taxonomia_embarcada().superiores(nome, rank).get("ordem"):
+            return None
+    return f"{nome.split()[0]} sp" if rank == "genero" else nome.split()[0]
+
+
 def nome_comum(dados):
-    """Nome comum (WikiAves; o orquestrador completa com o do iNaturalist); None se não houver."""
-    return _nome_valido(dados.get("nome_comum"))
+    """
+    Nome comum (WikiAves; o orquestrador completa com o do iNaturalist); None se não houver.
+    Identificação acima de espécie não tem nome popular: usa o táxon ('Sporophila sp').
+    """
+    return _nome_valido(dados.get("nome_comum")) or _acima_de_especie(dados)
 
 
 def nome_cientifico(dados):
     nome = _nome_valido(dados.get("nome_cientifico"))
-    return nome if nome and len(nome.split()) >= 2 else None
+    if nome and len(nome.split()) >= 2 and nome.split()[1].lower() not in ("sp", "sp."):
+        return nome
+    return _acima_de_especie(dados)
 
 
 def data_captura(caminho):

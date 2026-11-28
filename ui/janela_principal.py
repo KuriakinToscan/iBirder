@@ -350,9 +350,14 @@ class JanelaPrincipal(QMainWindow):
         self.dados_identificacao_atual.update(dados_etapa_2)
         self.dados_identificacao_atual["nome_cientifico"] = sci_persist
         
-        # UI Update: Nome Comum (v0.8.2)
+        # UI Update: Nome Comum (v0.8.2). Acima de espécie, o táxon no lugar do nome popular
         nc = dados.get("nome_comum", "")
-        if nc and nc.lower() not in ["nome comum não encontrado", "não encontrado"]:
+        if dados.get("rank", "especie") != "especie":
+            from modules.step1_identity.hierarquia import NOMES_RANK
+            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave(
+                "Nome Comum:", f"{dados.get('rotulo_taxon', '')} (nível de {NOMES_RANK[dados['rank']]})"))
+            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", "-"))
+        elif nc and nc.lower() not in ["nome comum não encontrado", "não encontrado"]:
             StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", nc))
         else:
             StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", "Não encontrado"))
@@ -1142,7 +1147,9 @@ class JanelaPrincipal(QMainWindow):
         import re
         sci_clean = re.sub(r'[\(\[].*?[\)\]]', '', texto).strip()
         parts = sci_clean.split()
-        if len(parts) >= 2:
+        if len(parts) >= 2 and parts[1].lower() in ("sp", "sp."):
+            sci_formatted = parts[0].capitalize()  # "Sporophila sp." = o gênero
+        elif len(parts) >= 2:
             sci_formatted = f"{parts[0].capitalize()} {parts[1].lower()}"
         else:
             sci_formatted = sci_clean.capitalize()
@@ -1526,7 +1533,17 @@ class JanelaPrincipal(QMainWindow):
                 self.dados_identificacao_atual["nome_cientifico"] = sci_formatted
             
             aviso = dados.get("aviso_sugestao")
-            if aviso:
+            rank = dados.get("rank", "especie")
+            if aviso and rank != "especie":
+                # Identificação ao menor táxon: gênero (família, ordem) seguro, espécie não
+                from modules.step1_identity.hierarquia import NOMES_RANK
+                html = (f'<div style="font-size: 12px; color: var(--alerta_texto); background: var(--alerta_fundo); padding: 6px;">'
+                        f'⚠ {aviso}</div>')
+                self._mostrar_candidatos(f"<b>Espécies possíveis</b> em {dados.get('rotulo_taxon', sci)} (clique para pesquisar):",
+                                         top_candidates or [], aviso_html=html)
+                self.status_bar.showMessage(f"Identificação no nível de {NOMES_RANK[rank]}: "
+                                            f"{dados.get('rotulo_taxon', sci)}", 15000)
+            elif aviso:
                 # Sugestão só da IA local (sem nuvem para confirmar): mostra as outras candidatas
                 alternativas = (top_candidates or [])[1:]
                 html = (f'<div style="font-size: 12px; color: var(--alerta_texto); background: var(--alerta_fundo); padding: 6px;">'
@@ -1866,8 +1883,15 @@ class JanelaPrincipal(QMainWindow):
         """Helper para centralizar a atualização visual do card de taxonomia."""
         if not hasattr(self, 'lbl_taxonomia_texto'): return
         
+        from modules.step1_identity.hierarquia import rank_por_nome
         nome_ci = self.dados_identificacao_atual.get("nome_cientifico", "")
-        genero = nome_ci.split(" ")[0] if nome_ci and " " in nome_ci else "-"
+        rank = rank_por_nome(nome_ci) if nome_ci else "especie"
+        if nome_ci and rank == "especie":
+            genero = nome_ci.split(" ")[0]
+        elif nome_ci and rank == "genero":
+            genero = f"{nome_ci} (espécie indeterminada)"
+        else:
+            genero = "-"
         
         texto_tax = f"""
         <div style="line-height: 150%;">

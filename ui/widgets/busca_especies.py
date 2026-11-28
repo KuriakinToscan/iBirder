@@ -38,8 +38,11 @@ class BuscaEspecies(QCompleter):
     def _atualizar(self, texto):
         especies = catalogo_especies.buscar(texto)
         self._por_rotulo = {catalogo_especies.rotulo(e): e["nome_cientifico"] for e in especies}
+        # Gênero e família também (identificação ao menor táxon), depois das espécies
+        for taxon in catalogo_especies.buscar_taxons_superiores(texto, limite=2):
+            self._por_rotulo[catalogo_especies.rotulo_taxon_superior(taxon)] = taxon["nome_cientifico"]
         self._modelo.setStringList(list(self._por_rotulo))
-        if especies:
+        if self._por_rotulo:
             self.complete()
         else:
             self.popup().hide()

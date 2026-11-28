@@ -1,0 +1,3 @@
+﻿arquivo;especie_correta;modo;temperatura;especie_correto;especie_proposto;especie_prob;especie_acertou;genero_correto;genero_proposto;genero_prob;genero_acertou;genero_top1_correto;genero_top1_proposto;genero_top1_prob;genero_top1_acertou;familia_correto;familia_proposto;familia_prob;familia_acertou;ordem_correto;ordem_proposto;ordem_prob;ordem_acertou
+f0.jpg;Furnarius rufus;brasil;1,00;Furnarius rufus;Hirundo rustica;0,1667;não;Furnarius;Hirundo;0,1667;não;Furnarius;Hirundo;0,1667;não;Furnariidae;Tyrannidae;0,2667;não;Passeriformes;Passeriformes;0,8667;sim
+f1.jpg;Furnarius rufus;brasil;1,00;Furnarius rufus;Hirundo rustica;0,1875;não;Furnarius;Hirundo;0,1875;não;Furnarius;Hirundo;0,1875;não;Furnariidae;Tyrannidae;0,2500;não;Passeriformes;Passeriformes;0,5625;sim

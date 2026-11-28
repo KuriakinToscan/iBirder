@@ -45,8 +45,9 @@ def foto(tmp_path):
 class ClassificadorFalso:
     """Faz o papel do BioCLIP (sem arquivo de modelo): registra a lista de candidatas pedida."""
 
-    BRASIL = [("Pitangus sulphuratus", 0.6), ("Turdus rufiventris", 0.3), ("Furnarius rufus", 0.1)]
-    MUNDO = [("Turdus merula", 0.7), ("Pitangus sulphuratus", 0.2), ("Erithacus rubecula", 0.1)]
+    # Ordens diferentes: nenhum táxon acima de espécie passa do limiar (identificação ao menor táxon)
+    BRASIL = [("Pitangus sulphuratus", 0.6), ("Vanellus chilensis", 0.3), ("Furnarius rufus", 0.1)]
+    MUNDO = [("Turdus merula", 0.7), ("Vanellus chilensis", 0.2), ("Erithacus rubecula", 0.1)]
 
     def __init__(self):
         self.pedidos = []

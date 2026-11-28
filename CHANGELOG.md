@@ -2,6 +2,20 @@
 
 ## Próxima versão (em desenvolvimento)
 
+### Identificação ao menor táxon possível
+- **"Gênero sp." quando a espécie não dá para separar**: sem nuvem, a IA local soma as probabilidades das espécies de cada gênero, família e ordem (`modules/step1_identity/hierarquia.py`) e propõe o menor táxon que atinge o limiar do seu nível. Ex.: três *Sporophila* com 40%, 30% e 22% viram **Sporophila sp.** (92%), com as espécies do gênero como candidatas para quem souber refinar. Espécie segura, ou nenhum táxon seguro, segue como antes (sugestão a conferir ou inconclusiva).
+- **Limiares PROVISÓRIOS**, ainda sem medição com fotos reais: 0,90 para espécie, gênero e família e 0,95 para ordem, temperatura 1,0. Ficam no `config.json` (`ia_limiares_rank`, `ia_temperatura`; `ia_menor_taxon: false` desliga) até a avaliação no `ibirder-teste` indicar os definitivos.
+- **iNaturalist**: se a melhor espécie vier com menos de 70% e o ancestral comum (`common_ancestor` do `score_image`) for um gênero, família ou ordem de ave com pelo menos 80%, o resultado é esse ancestral (provisórios; `inat_limiar_especie`, `inat_limiar_ancestral`). Antes o app descartava o ancestral.
+- **Etapas 2 a 6 acima de espécie**: sem WikiAves, IUCN, listas MMA/CITES e sons (são de espécie; a categoria de uma espécie nunca passa para o gênero); taxonomia pelo eBird embarcado, geografia da foto e mapa do GBIF do táxon continuam. A busca do iNaturalist (`taxon_service`) procura no rank certo, o que serve a foto de referência e a publicação, que aceita gênero, família ou ordem.
+- **Gravação**: `XMP-dwc:TaxonScientificName` com o táxon, `XMP-dwc:TaxonRank` (species, genus, family, order), `XMP-dwc:IdentificationQualifier` "sp." no gênero (nomes conferidos no ExifTool embarcado), título "Sporophila sp." e `iBirder|Taxonomia|Rank`. Nome do arquivo: `SporophilaSp_aaaammdd`.
+- **Publicação no iNaturalist**: localização ocultada sugerida quando o gênero, a família ou a ordem inclui espécie CR, EN ou VU da Portaria MMA 148/2022 ou do Anexo I da CITES.
+- **Busca (Ctrl+K)** sugere também gêneros e famílias ("Sporophila sp. — gênero (40 espécies)"); "Sporophila sp." digitado vira o gênero.
+- Cartões, Trilha e diálogo de publicação mostram "Sporophila sp." e "Só o gênero".
+
+### Identificação ao menor táxon possível (etapa 1: medição)
+- **Avaliação por nível taxonômico** em `tools/avaliar_identificacao.py`: nos modos `brasil`, `bioclip-misto`, `litert-int8d` e `litert-mundo`, gênero, família e ordem recebem a soma das probabilidades das suas espécies candidatas. O relatório traz a temperatura que melhor calibra as probabilidades (menor perda logarítmica), o acerto de cada nível, a tabela de limiares por nível e a cascata espécie → gênero → família → ordem com a precisão-alvo em cada nível. Compara também "gênero de maior soma" com "gênero da espécie top-1" (McNemar). Novo `tools/avaliacao_por_rank.csv`.
+- Módulo `modules/step1_identity/hierarquia.py` (taxonomia do eBird embarcado, soma por rank, temperatura e decisão), ainda sem uso no app: entra na próxima etapa, com os limiares medidos.
+
 ### Correções de diagramação (layouts)
 - **Descrição e Etimologia não cortam mais o texto**: a altura da caixa segue o texto na largura que ela tem agora (`TextoAutoAltura` em `ui/widgets/componentes_layout.py`); antes era calculada só quando o texto chegava e, se o painel mudava de largura depois (página da Trilha, gaveta, troca de layout), as últimas linhas sumiam.
 - **Sem cards esticados**: no Painel completo, fotos, descrição e conservação ficam no topo da célula e a sobra de altura vai para o fim das colunas (antes o título boiava no meio do card e havia um vazio grande acima da descrição). O mesmo nas colunas da Mesa de luz e do Foco.

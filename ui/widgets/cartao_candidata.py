@@ -63,6 +63,12 @@ class _CarregadorFotos(QThread):
 
 def _info_catalogo(nome):
     """Família, nome em inglês e registro no Brasil, do catálogo embarcado (sem rede)."""
+    from modules.step1_identity.hierarquia import NOMES_RANK, rank_por_nome, taxonomia_embarcada
+    rank = rank_por_nome(nome)
+    if rank != "especie":
+        # Gênero, família ou ordem (identificação ao menor táxon): sem nome popular nem registro próprio
+        familia = taxonomia_embarcada().superiores(nome, rank).get("familia") or ""
+        return (familia if rank == "genero" else ""), f"Só o {NOMES_RANK[rank]}", None
     especie = catalogo_especies.obter(nome) or {}
     return especie.get("familia", ""), especie.get("nome_ingles", ""), bool(especie.get("no_brasil"))
 
@@ -116,11 +122,13 @@ class CartaoCandidata(QFrame):
         self.lbl_comum.setWordWrap(horizontal)
         if not horizontal:
             self.lbl_comum.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.lbl_cientifico = QLabel(f"<i>{nome}</i>")
+        from modules.step1_identity.hierarquia import rotulo_taxon
+        self.lbl_cientifico = QLabel(f"<i>{rotulo_taxon(nome)}</i>")
         self.lbl_cientifico.setObjectName("cartao_cientifico")
         self.lbl_cientifico.setWordWrap(True)
         detalhes = [familia] if familia else []
-        detalhes.append("registrada no Brasil" if no_brasil else "sem registro no Brasil")
+        if no_brasil is not None:  # None = gênero/família/ordem
+            detalhes.append("registrada no Brasil" if no_brasil else "sem registro no Brasil")
         self.lbl_detalhes = QLabel(" · ".join(detalhes))
         self.lbl_detalhes.setObjectName("cartao_detalhes")
         self.lbl_detalhes.setWordWrap(True)

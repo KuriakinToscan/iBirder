@@ -175,6 +175,18 @@ inclusive com Chrome headless).
   do app; espécies conhecidas 60,5% x 59,0%. O MobileNetV2 atual NÃO conhece *Furnarius rufus* nem
   *Turdus rufiventris*: separe as métricas "só espécies conhecidas".
 
+## Identificação ao menor táxon (28/11/2026)
+
+- `modules/step1_identity/hierarquia.py`: soma das probabilidades das espécies por gênero/família/ordem (eBird
+  embarcado), temperatura p^(1/T) e `decidir()` em cascata. Rank pelo nome (`rank_por_nome`: binômio, `-idae`,
+  `-iformes`, senão gênero); o resultado da etapa 1 traz `rank` e `rotulo_taxon` ("Sporophila sp.").
+- **Limiares PROVISÓRIOS** (`LIMIARES_PADRAO`, `TEMPERATURA_PADRAO`, `LIMIAR_INAT_ESPECIE`/`ANCESTRAL` no id_worker),
+  configuráveis no `config.json`. Recalibrar com a seção "Menor táxon possível" do `tools/avaliar_identificacao.py`
+  rodado no `ibirder-teste` (PR #27).
+- Acima de espécie o orquestrador não chama WikiAves, IUCN, conservação nem sons (`_iniciar_etapas_taxon_superior`);
+  nunca herdar categoria de espécie para o gênero. EXIF: `XMP-dwc:TaxonRank` e `XMP-dwc:IdentificationQualifier`
+  (conferidos no ExifTool embarcado). WikiAves aceitar envio só com gênero: não verificado.
+
 ## Testes
 
 - Offline: `python -m pytest tests` (sem rede, sem Chrome).
