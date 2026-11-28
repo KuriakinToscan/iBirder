@@ -17,6 +17,7 @@
 - Módulo `modules/step1_identity/hierarquia.py` (taxonomia do eBird embarcado, soma por rank, temperatura e decisão), ainda sem uso no app: entra na próxima etapa, com os limiares medidos.
 
 ### Correções de diagramação (layouts)
+- **Mesa de luz: sua foto e a referência do mesmo tamanho**: os dois cards ficam lado a lado, quadrados e com o mesmo lado (o maior que cabe), com Abrir fonte e Google Lens embaixo da referência (`ParFotos`). Antes a foto era grande e a referência pequena, com um vazio entre elas.
 - **Descrição e Etimologia não cortam mais o texto**: a altura da caixa segue o texto na largura que ela tem agora (`TextoAutoAltura` em `ui/widgets/componentes_layout.py`); antes era calculada só quando o texto chegava e, se o painel mudava de largura depois (página da Trilha, gaveta, troca de layout), as últimas linhas sumiam.
 - **Sem cards esticados**: no Painel completo, fotos, descrição e conservação ficam no topo da célula e a sobra de altura vai para o fim das colunas (antes o título boiava no meio do card e havia um vazio grande acima da descrição). O mesmo nas colunas da Mesa de luz e do Foco.
 - **Ficha compacta**: as duas fotos e os botões cabem na coluna (`ColunaFotos`); antes a segunda foto saía da tela. Lens e Fonte ficam um embaixo do outro, sem cortar o texto.

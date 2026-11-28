@@ -8,17 +8,18 @@ pasta numa tira embaixo e um inspetor com seções à direita, como num editor d
 
     [cabeçalho]
     +-------------------------+------------+  Identificação (nome, certeza)
-    |                         | referência |  ▾ Outras sugestões (cartões compactos)
-    |        sua foto         | [Fonte]    |  ▸ Sobre a espécie
-    |                         |            |  ▸ Classificação e conservação
-    |                         | [Lens]     |  ▸ Local e mapa
-    +-------------------------+------------+  ▸ Sons
+    |   sua foto   | referência |  ▾ Outras sugestões (cartões compactos)
+    |              |            |  ▸ Sobre a espécie
+    +--------------+------------+  ▸ Classificação e conservação
+    |              | [Fonte]    |  ▸ Local e mapa
+    |              | [Lens]     |  ▸ Sons
+    +--------------+------------+
                                               [Gravar dados na fotografia]
                                               [Publicar]  [Nova identificação]
     Fila | miniatura miniatura miniatura miniatura ...
 
-A referência fica numa coluna ao lado da foto (antes flutuava por cima dela e, em janela
-estreita, cobria a foto). Sem pasta aberta, a tira da fila fica só com a barra de botões.
+Sua foto e a referência são dois cards quadrados do mesmo tamanho, lado a lado (`ParFotos`;
+antes a referência era bem menor que a foto), com Fonte e Lens embaixo da referência. Sem pasta aberta, a tira da fila fica só com a barra de botões.
 
 As setas ← → abrem a foto anterior ou a seguinte da pasta (no campo de texto, continuam
 movendo o cursor). Com "Ir para a próxima ao gravar" (na tira), gravar abre a próxima
@@ -33,11 +34,10 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWi
 from core.style_manager import StyleManager
 from ui import estado_identificacao as ei
 from ui.layouts.base import Layout, Paineis
-from ui.widgets.componentes_layout import GrupoSecoes, PortaFoto, SecaoRecolhivel
+from ui.widgets.componentes_layout import GrupoSecoes, ParFotos, SecaoRecolhivel
 
 LARGURA_INSPETOR = 380
-LARGURA_REFERENCIA = 250  # coluna da referência (lado máximo do card)
-LADO_MINIMO_REFERENCIA = 150  # janela baixa: a referência encolhe até aqui
+LADO_MINIMO_FOTOS = 150  # janela baixa: os dois cards encolhem juntos até aqui
 
 
 def _coluna(*widgets, espaco=StyleManager.SPACING_SM):
@@ -55,12 +55,12 @@ def _coluna(*widgets, espaco=StyleManager.SPACING_SM):
 class _ControleMesaLuz(QObject):
     """Abre "Outras sugestões" a cada resultado e liga as setas à fila."""
 
-    def __init__(self, raiz, p: Paineis, estado, secao_sugestoes, porta):
+    def __init__(self, raiz, p: Paineis, estado, secao_sugestoes, par):
         super().__init__(raiz)
         self.p = p
         self.raiz = raiz
         self.secao_sugestoes = secao_sugestoes
-        porta.receber(p.foto)
+        self.par = par  # sua foto e a referência, do mesmo tamanho
         # Miniaturas da tira maiores em janela alta (monitor grande); 88 px em notebook
         raiz.installEventFilter(self)
         lista = getattr(p.fila, "lista", None)
@@ -132,24 +132,15 @@ class LayoutMesaLuz(Layout):
         layout_palco.setContentsMargins(StyleManager.SPACING_SM, StyleManager.SPACING_SM,
                                         StyleManager.SPACING_SM, StyleManager.SPACING_SM)
         layout_palco.setSpacing(StyleManager.SPACING_MD)
-        porta = PortaFoto(alinhamento="centro")
-        layout_palco.addWidget(porta, 1)
-
-        lateral = QWidget()
-        lateral.setFixedWidth(LARGURA_REFERENCIA)
-        layout_lateral = QVBoxLayout(lateral)
-        layout_lateral.setContentsMargins(0, 0, 0, 0)
-        layout_lateral.setSpacing(StyleManager.SPACING_SM)
-        # A referência também é quadrada: fica numa PortaFoto, que encolhe com a janela baixa
-        # (a tira da fila ocupa a parte de baixo) em vez de esticar a janela
-        porta_referencia = PortaFoto(alinhamento="centro", lado_minimo=LADO_MINIMO_REFERENCIA)
-        porta_referencia.setMaximumHeight(LARGURA_REFERENCIA)
-        porta_referencia.receber(p.referencia)
-        layout_lateral.addWidget(porta_referencia, 1)
-        layout_lateral.addWidget(p.btn_fonte)
-        layout_lateral.addStretch()
-        layout_lateral.addWidget(p.btn_lens)
-        layout_palco.addWidget(lateral, 0)
+        # Sua foto e a referência em cards do mesmo tamanho; Fonte e Lens embaixo da referência
+        botoes_ref = QWidget()
+        layout_botoes = QVBoxLayout(botoes_ref)
+        layout_botoes.setContentsMargins(0, 0, 0, 0)
+        layout_botoes.setSpacing(StyleManager.SPACING_SM)
+        layout_botoes.addWidget(p.btn_fonte)
+        layout_botoes.addWidget(p.btn_lens)
+        par = ParFotos(p.foto, p.referencia, rodape=botoes_ref, lado_minimo=LADO_MINIMO_FOTOS)
+        layout_palco.addWidget(par, 1)
         corpo.addWidget(palco, 1)
 
         # --- Inspetor: identificação, seções e ações ---
@@ -204,7 +195,7 @@ class LayoutMesaLuz(Layout):
                 p.fila.definir_vista("tira")
             mestre.addWidget(p.fila)
 
-        controle = _ControleMesaLuz(raiz, p, estado, secao_sugestoes, porta)
+        controle = _ControleMesaLuz(raiz, p, estado, secao_sugestoes, par)
         raiz.controle_mesa_luz = controle  # para testes
         raiz.secoes_inspetor = secoes
         return raiz
