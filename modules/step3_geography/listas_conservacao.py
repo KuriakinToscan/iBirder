@@ -99,6 +99,36 @@ def descrever_status_nacional(nome, inat_id=None):
     return "Não ameaçada (não consta na lista oficial)"
 
 
+def especies_listadas_no_taxon(nome, rank, categorias=None, anexos_cites=("I",)):
+    """
+    Espécies de um gênero, família ou ordem que constam na lista nacional (nas ``categorias``, ex.:
+    CR, EN, VU) ou em algum dos ``anexos_cites``: [(nome científico, motivo)]. Serve para a
+    identificação acima de espécie, que nunca herda a categoria de uma espécie (só avisa).
+    """
+    from modules.step1_identity.hierarquia import taxonomia_embarcada
+    alvo = _normalizar(nome)
+    taxonomia = taxonomia_embarcada()
+
+    def pertence(cientifico):
+        if rank == "genero":
+            return _normalizar(cientifico).split(" ")[0] == alvo
+        valor = taxonomia.superiores(cientifico, "especie").get(rank)
+        return valor is not None and _normalizar(valor) == alvo
+
+    achadas = []
+    for linha in _ler("lista_nacional_aves_mma2022.csv"):
+        if len(linha["nome_cientifico"].split()) > 2 or (categorias and linha.get("categoria") not in categorias):
+            continue
+        coluna = {"familia": linha.get("familia"), "ordem": linha.get("ordem")}.get(rank)
+        if (coluna and _normalizar(coluna) == alvo) or pertence(linha["nome_cientifico"]) or \
+                (linha.get("nome_inaturalist") and pertence(linha["nome_inaturalist"])):
+            achadas.append((linha["nome_cientifico"], f"{linha['categoria_extenso']} ({linha['categoria']}) na {FONTE_NACIONAL}"))
+    for linha in _ler("cites_aves.csv"):
+        if anexos_cites and any(a in linha["anexo"].split("/") for a in anexos_cites) and pertence(linha["nome_cientifico"]):
+            achadas.append((linha["nome_cientifico"], f"Anexo {linha['anexo']} da CITES"))
+    return achadas
+
+
 # ---------------------------------------------------------------- CITES
 
 def anexo_cites(nome):

@@ -116,6 +116,108 @@ def ranking_por_especie(rotulos, saida, permitidas=None):
 # acima, vira uma sugestão para a pessoa conferir.
 LIMIAR_SUGESTAO = 0.30
 
+
+def limiares_do_config(config):
+    """
+    (limiares por rank, temperatura, ligado) para a identificação ao menor táxon. Os padrões são
+    PROVISÓRIOS (hierarquia.LIMIARES_PADRAO); o config.json pode trocá-los ("ia_limiares_rank":
+    {"especie": 0.9, "genero": 0.9, ...}, "ia_temperatura": 1.0) ou desligar ("ia_menor_taxon": false).
+    """
+    from modules.step1_identity.hierarquia import LIMIARES_PADRAO, RANKS, TEMPERATURA_PADRAO
+    config = config or {}
+    limiares = dict(LIMIARES_PADRAO)
+    personalizados = config.get("ia_limiares_rank")
+    if isinstance(personalizados, dict):
+        for rank in RANKS:
+            if rank in personalizados:
+                valor = personalizados[rank]
+                try:
+                    limiares[rank] = None if valor is None else float(valor)
+                except (TypeError, ValueError):
+                    logging.warning(f"config.json: limiar inválido para {rank}: {valor!r}; usando o padrão.")
+    try:
+        temperatura = float(config.get("ia_temperatura", TEMPERATURA_PADRAO))
+        if temperatura <= 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        logging.warning("config.json: ia_temperatura inválida; usando o padrão.")
+        temperatura = TEMPERATURA_PADRAO
+    return limiares, temperatura, bool(config.get("ia_menor_taxon", True))
+
+
+def resultado_taxon_superior(decisao, ranking, origem, modelo_ia, top3=None):
+    """
+    Resultado da etapa 1 para um táxon acima de espécie (gênero, família, ordem). As candidatas
+    (top3) são as espécies mais prováveis DENTRO do táxon, para a pessoa refinar se puder.
+    """
+    from modules.step1_identity.hierarquia import NOMES_RANK, rotulo_taxon, taxonomia_embarcada
+    taxonomia = taxonomia_embarcada()
+    superiores = taxonomia.superiores(decisao.nome, decisao.rank)
+    if top3 is None:
+        top3 = [{"nome_cientifico": nome, "confianca": conf} for nome, conf in ranking
+                if taxonomia.taxon(nome, decisao.rank) == decisao.nome][:3]
+    nivel = NOMES_RANK[decisao.rank]
+    rotulo = rotulo_taxon(decisao.nome, decisao.rank)
+    return {
+        "nome_cientifico": decisao.nome,
+        "rank": decisao.rank,
+        "rotulo_taxon": rotulo,
+        "nome_comum": "",
+        "familia": superiores.get("familia") or "",
+        "ordem": superiores.get("ordem") or "",
+        "classe": "Aves",
+        "descricao": f"{origem}: identificação no nível de {nivel} ({rotulo}).",
+        "confianca": decisao.probabilidade,
+        "top3": top3,
+        "modelo_ia": modelo_ia,
+        "status_msg": f"Nível de {nivel}",
+        "aviso_sugestao": (f"A foto não permite separar a espécie com segurança: {origem[0].lower() + origem[1:]} indica "
+                           f"{rotulo} ({decisao.probabilidade * 100:.0f}%). Se souber a espécie, escolha uma "
+                           f"das candidatas abaixo ou digite o nome."),
+    }
+
+
+def resultado_local(ranking, config=None):
+    """
+    Resultado da IA local (sem nuvem) a partir do ranking [(espécie, probabilidade)] completo:
+    o menor táxon que atinge o limiar do seu rank (espécie, gênero, família, ordem). Espécie que
+    atinge o limiar, ou nenhum táxon acima dele, segue como antes: sugestão a conferir a partir de
+    LIMIAR_SUGESTAO e inconclusiva abaixo.
+    """
+    from modules.step1_identity.hierarquia import decidir, taxonomia_embarcada
+    top3 = [{"nome_cientifico": nome, "confianca": conf} for nome, conf in ranking[:3]]
+    confianca = top3[0]["confianca"] if top3 else 0.0
+    limiares, temperatura, ligado = limiares_do_config(config)
+    if ligado and ranking:
+        nomes = [nome for nome, _ in ranking]
+        probs = [conf for _, conf in ranking]
+        decisao = decidir(nomes, probs, taxonomia_embarcada(), limiares, temperatura)
+        if decisao is not None and decisao.rank != "especie":
+            logging.info(f"IA local: menor táxon = {decisao.rank} {decisao.nome} ({decisao.probabilidade*100:.1f}%; "
+                         f"limiar provisório {limiares[decisao.rank]}).")
+            return resultado_taxon_superior(decisao, ranking, "A IA local", MODELO_IA)
+    if confianca < LIMIAR_SUGESTAO:
+        return {
+            "nome_cientifico": "Identificação Inconclusiva",
+            "nome_comum": "",
+            "descricao": "A foto pode estar pouco nítida ou a ave está muito distante.",
+            "confianca": confianca,
+            "top3": top3,
+            "status_msg": "Baixa confiança"
+        }
+    return {
+        "nome_cientifico": top3[0]["nome_cientifico"],
+        "rank": "especie",
+        "nome_comum": "",
+        "descricao": "Sugestão da IA local (BioCLIP), sem confirmação da nuvem.",
+        "confianca": confianca,
+        "top3": top3,
+        "modelo_ia": MODELO_IA,
+        "status_msg": "Sugestão local",
+        "aviso_sugestao": ("Sugestão da IA local, sem confirmação da nuvem: confira a espécie "
+                           "(a IA local acerta cerca de metade das fotos)."),
+    }
+
 class LocalIdentificationWorker(QThread):
     """
     Motor de Identificação Local (Etapa 1).
@@ -184,29 +286,11 @@ class LocalIdentificationWorker(QThread):
                     self.finished.emit(resultado_nuvem)
                     return
 
-            if confidence < LIMIAR_SUGESTAO:
+            # Sem nuvem: o menor táxon seguro (espécie, gênero, família, ordem) ou a sugestão local
+            resultado = resultado_local(ranking, config)
+            if resultado.get("status_msg") == "Baixa confiança":
                 logging.warning("Sem nuvem e com confiança local baixa. Retornando identificação Inconclusiva.")
-                self.finished.emit({
-                    "nome_cientifico": "Identificação Inconclusiva",
-                    "nome_comum": "",
-                    "descricao": "A foto pode estar pouco nítida ou a ave está muito distante.",
-                    "confianca": confidence,
-                    "top3": top3_results,
-                    "status_msg": "Baixa confiança"
-                })
-                return
-
-            self.finished.emit({
-                "nome_cientifico": top3_results[0]["nome_cientifico"],
-                "nome_comum": "",
-                "descricao": "Sugestão da IA local (BioCLIP), sem confirmação da nuvem.",
-                "confianca": confidence,
-                "top3": top3_results,
-                "modelo_ia": MODELO_IA,
-                "status_msg": "Sugestão local",
-                "aviso_sugestao": ("Sugestão da IA local, sem confirmação da nuvem: confira a espécie "
-                                   "(a IA local acerta cerca de metade das fotos)."),
-            })
+            self.finished.emit(resultado)
 
         except Exception as e:
             logging.error("Erro fatal na análise de imagem:", exc_info=True)
@@ -271,7 +355,7 @@ class LocalIdentificationWorker(QThread):
         response = requests.post(url, headers=headers, files=files, timeout=15)
 
         if response.status_code == 200:
-            return interpretar_resposta_inat(response.json())
+            return interpretar_resposta_inat(response.json(), carregar_config())
         logging.error(f"Erro iNaturalist API ({response.status_code}): {response.text[:200]}")
         return None
 
@@ -303,12 +387,40 @@ class LocalIdentificationWorker(QThread):
 CONFIANCA_GOOGLE = 0.85
 
 
-def interpretar_resposta_inat(data):
+# PROVISÓRIOS (28/11/2026, sem medição): o ancestral comum do iNaturalist substitui a espécie quando
+# a melhor espécie tem vision_score abaixo de LIMIAR_INAT_ESPECIE e o ancestral tem score de pelo menos
+# LIMIAR_INAT_ANCESTRAL (0-1). Configuráveis no config.json: "inat_limiar_especie", "inat_limiar_ancestral".
+LIMIAR_INAT_ESPECIE = 0.70
+LIMIAR_INAT_ANCESTRAL = 0.80
+
+
+def _ancestral_inat(data, config):
+    """Decisao (gênero, família ou ordem de ave) a partir do common_ancestor do score_image, ou None."""
+    from modules.step1_identity.hierarquia import RANK_DE_INAT, Decisao, taxonomia_embarcada
+    ancestral = (data or {}).get("common_ancestor") or {}
+    taxon = ancestral.get("taxon") or {}
+    rank = RANK_DE_INAT.get(taxon.get("rank"))
+    nome = (taxon.get("name") or "").strip()
+    if rank not in ("genero", "familia", "ordem") or not nome:
+        return None
+    if taxon.get("iconic_taxon_name") != "Aves" and not taxonomia_embarcada().superiores(nome, rank).get("ordem"):
+        logging.debug(f"iNaturalist: ancestral '{nome}' descartado (não é ave conhecida).")
+        return None
+    score = float(ancestral.get("score") or 0) / 100.0
+    minimo = float((config or {}).get("inat_limiar_ancestral", LIMIAR_INAT_ANCESTRAL))
+    if score < minimo:
+        return None
+    return Decisao(rank, nome.capitalize(), score)
+
+
+def interpretar_resposta_inat(data, config=None):
     """
     Resultado da etapa 1 a partir da resposta do score_image do iNaturalist, ou None.
     Só aceita espécie (ou subespécie, reduzida à espécie) de ave: táxon com
     iconic_taxon_name "Aves" ou presente no catálogo eBird embarcado. O top-3 é o real,
     com o vision_score de cada resultado.
+    Se a melhor espécie for incerta (abaixo de LIMIAR_INAT_ESPECIE) e o iNaturalist apontar um
+    ancestral comum seguro (gênero, família ou ordem), o resultado é esse ancestral.
     """
     from core.catalogo_especies import resolver_nome
     candidatos = []
@@ -328,10 +440,20 @@ def interpretar_resposta_inat(data):
             continue  # subespécies da mesma espécie
         candidatos.append({"nome_cientifico": canonico,
                            "confianca": float(resultado.get("vision_score", 0)) / 100.0})
+    limiar_especie = float((config or {}).get("inat_limiar_especie", LIMIAR_INAT_ESPECIE))
+    if (config or {}).get("ia_menor_taxon", True) and (
+            not candidatos or candidatos[0]["confianca"] < limiar_especie):
+        ancestral = _ancestral_inat(data, config)
+        if ancestral is not None:
+            logging.info(f"iNaturalist: espécie incerta; ancestral comum {ancestral.rank} {ancestral.nome} "
+                         f"({ancestral.probabilidade*100:.0f}%).")
+            return resultado_taxon_superior(ancestral, [], "O iNaturalist", "iNaturalist API (Nuvem)",
+                                            top3=candidatos[:3])
     if not candidatos:
         return None
     return {
         "nome_cientifico": candidatos[0]["nome_cientifico"],
+        "rank": "especie",
         "nome_comum": "",
         "descricao": "Identificado na nuvem (iNaturalist API).",
         "confianca": candidatos[0]["confianca"],

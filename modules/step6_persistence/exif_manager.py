@@ -206,8 +206,14 @@ class EXIFManager:
         nome_cientifico = usar("nome_cientifico", dados.get("nome_cientifico"))
         nome_comum = usar("nome_comum", dados.get("nome_comum"))
         nome_ingles = usar("nome_ingles", dados.get("nome_ingles"))
-        genero_bruto = (dados.get("nome_cientifico") or "").split(" ")[0] or None
-        genero = usar("genero", genero_bruto)
+        # Identificação ao menor táxon: gênero, família ou ordem quando a espécie não é determinável
+        from modules.step1_identity.hierarquia import RANK_INAT, rank_por_nome, rotulo_taxon
+        nome_bruto = dados.get("nome_cientifico") or ""
+        rank = dados.get("rank") or (rank_por_nome(nome_bruto) if nome_bruto.strip() else "especie")
+        if rank not in RANK_INAT:
+            rank = "especie"
+        genero_bruto = nome_bruto.split(" ")[0] if rank in ("especie", "genero") else None
+        genero = usar("genero", genero_bruto or None)
         familia = usar("familia", dados.get("familia"))
         ordem = usar("ordem", dados.get("ordem"))
         classe = usar("classe", dados.get("classe"))
@@ -226,7 +232,8 @@ class EXIFManager:
                 endemismo_fmt = "Não endêmico do Brasil"
 
         # 1. Título e Descrição (Sincronia Universal)
-        titulo = f"{nome_comum} ({nome_cientifico})" if nome_comum and nome_cientifico else (nome_comum or nome_cientifico)
+        nome_exibido = rotulo_taxon(nome_cientifico, rank) if nome_cientifico else None
+        titulo = f"{nome_comum} ({nome_exibido})" if nome_comum and nome_exibido else (nome_comum or nome_exibido)
         if titulo:
             cmds.append(f"-XPTitle={titulo}")
             cmds.append(f"-Title={titulo}")
@@ -264,6 +271,12 @@ class EXIFManager:
         # No ExifTool os termos taxonômicos do DwC ficam na estrutura Taxon (TaxonScientificName...).
         # Os nomes antigos (XMP-dwc:ScientificName...) não existem e eram ignorados em silêncio.
         if nome_cientifico: cmds.append(f"-XMP-dwc:TaxonScientificName={nome_cientifico}")
+        if nome_cientifico:
+            # taxonRank (species, genus...) e "sp." no qualificador quando parou no gênero
+            # (nomes conferidos no ExifTool embarcado: XMP-dwc:TaxonRank, XMP-dwc:IdentificationQualifier)
+            cmds.append(f"-XMP-dwc:TaxonRank={RANK_INAT[rank]}")
+            cmds.append(f"-XMP-dwc:IdentificationQualifier={'sp.' if rank == 'genero' else ''}")
+            add_hier("Taxonomia", "Rank", RANK_INAT[rank])
         if genero:          cmds.append(f"-XMP-dwc:TaxonGenus={genero}")
         if familia:         cmds.append(f"-XMP-dwc:TaxonFamily={familia}")
         if ordem:           cmds.append(f"-XMP-dwc:TaxonOrder={ordem}")
@@ -282,7 +295,7 @@ class EXIFManager:
         # 5. Conservação: comentário e subseção hierárquica (só valores conhecidos)
         comentarios = []
         iucn = dados.get("iucn_status")
-        if opcoes.get("iucn_status", True) and self._valido(iucn) and not str(iucn).startswith(("Espécie não", "Não Avaliado / Seguro")):
+        if opcoes.get("iucn_status", True) and self._valido(iucn) and not str(iucn).startswith(("Espécie não", "Não Avaliado / Seguro", "Não se aplica")):
             comentarios.append(f"IUCN: {iucn}")
             add_hier("Conservacao", "IUCN", iucn)
         nacional = dados.get("categoria_icmbio")

@@ -96,6 +96,7 @@ class Orchestrator(QObject):
         self.conservation_worker = None
         
         self.species_cache = {} # Cache de taxonomia e geografia RAM
+        self._rank_atual = "especie"  # especie, genero, familia ou ordem (identificação ao menor táxon)
         
         # Estado Geográfico Armazenado pelo Pipeline
         self.current_lat = None
@@ -258,6 +259,7 @@ class Orchestrator(QObject):
         self.current_lon = None
         self.has_location = False
         self._last_sci_name = None
+        self._rank_atual = "especie"
         
         # Invalidação total de caches para evitar poluição entre diferentes aves (v0.6.9)
         self.species_cache = {}
@@ -282,10 +284,55 @@ class Orchestrator(QObject):
         uma falha no WikiAves interrompia o resto e, sem GPS, a taxonomia nunca rodava.
         Todas compartilham o mesmo taxon do iNaturalist via TaxonService.
         """
+        from modules.step1_identity.hierarquia import rank_por_nome, rotulo_taxon
         self._last_sci_name = sci_name
+        self._rank_atual = rank_por_nome(sci_name)
+        if self.session_logger:
+            # Busca manual depois de um gênero (ou o contrário): o registro passa a valer para o novo táxon
+            self.session_logger.atualizar_ultimo_registro(
+                {"rank": self._rank_atual, "rotulo_taxon": rotulo_taxon(sci_name, self._rank_atual)})
+        if self._rank_atual != "especie":
+            self._iniciar_etapas_taxon_superior(sci_name, self._rank_atual)
+            return
         self.start_step2_biology(sci_name)
         self.start_step3_geography(sci_name)
         self.start_step5_taxonomy(sci_name)
+
+    # Fichas, listas de conservação e sons existem só para espécie
+    NAO_SE_APLICA = "Não se aplica (identificação acima de espécie)"
+
+    def _iniciar_etapas_taxon_superior(self, nome, rank):
+        """
+        Identificação no nível de gênero, família ou ordem: sem WikiAves, IUCN, listas MMA/CITES nem
+        sons (são de espécie; nunca herdar a categoria de uma espécie para o gênero). Ficam a taxonomia
+        (eBird embarcado, sem internet), a geografia da foto e o mapa de distribuição do táxon (GBIF).
+        """
+        from modules.step1_identity.hierarquia import NOMES_RANK, rotulo_taxon, taxonomia_embarcada
+        superiores = taxonomia_embarcada().superiores(nome, rank)
+        rotulo = rotulo_taxon(nome, rank)
+        nivel = NOMES_RANK[rank]
+        logging.info(f"Identificação no nível de {nivel}: {rotulo} (fichas de espécie não se aplicam).")
+        taxonomia = {"classe": "Aves", "ordem": superiores.get("ordem") or "Desconhecida",
+                     "familia": superiores.get("familia") or "Desconhecida", "nome_ingles": "",
+                     "ebird_code": "", "raridade_regional": self.NAO_SE_APLICA, "link_ebird": ""}
+        self.step2_wiki_concluida.emit({
+            "original_scientific_name": nome, "rank": rank, "rotulo_taxon": rotulo,
+            "nome_comum": "", "nome_ingles": "", "etimologia": "", "link_origem": "",
+            "caracteristicas": (f"Identificação no nível de {nivel} ({rotulo}). A ficha do WikiAves, as listas "
+                                f"de conservação e os sons existem só para espécies: se souber a espécie, "
+                                f"escolha uma das candidatas ou digite o nome."),
+            "ordem": taxonomia["ordem"], "familia": taxonomia["familia"],
+        })
+        iucn = {"iucn_status": self.NAO_SE_APLICA}
+        conservacao = {"status_icmbio": self.NAO_SE_APLICA, "status_cites": self.NAO_SE_APLICA,
+                       "categoria_icmbio": None, "endemismo": self.NAO_SE_APLICA,
+                       "ocorrencia_brasil": None, "outras_avaliacoes": [], "is_brazil": True}
+        if self.session_logger:
+            self.session_logger.atualizar_ultimo_registro({**iucn, **conservacao})
+        self.step3_iucn_concluida.emit(iucn)
+        self.step3_conservacao_concluida.emit(conservacao)
+        self.start_step3_geography(nome)
+        self._on_step5_finished(taxonomia)
 
     def get_audio_data_by_id(self, audio_id):
         """Busca os dados completos de um áudio no cache central pelo ID (v1.0.0)."""
@@ -355,11 +402,16 @@ class Orchestrator(QObject):
         logging.info(f"Espécie Identificada: {nome_cientifico} ({conf_valor})")
         
         if self.session_logger:
-            self.session_logger.registrar_identificacao({
+            registro = {
                  "nome_cientifico": nome_cientifico,
                  "status_msg": status_msg,
                  "confianca": conf_valor
-            })
+            }
+            # Gênero, família ou ordem (identificação ao menor táxon): rank e taxonomia local
+            for chave in ("rank", "rotulo_taxon", "familia", "ordem", "classe"):
+                if dados_identificacao.get(chave):
+                    registro[chave] = dados_identificacao[chave]
+            self.session_logger.registrar_identificacao(registro)
 
         # CASCATA LINEAR: Só inicia a Etapa 2 se a espécie for válida (v0.6.1)
         # Bloqueia explicitamente nomes genéricos ou falhas de confiança
@@ -367,7 +419,7 @@ class Orchestrator(QObject):
             logging.warning("Identificação Inconclusiva detectada. Interrompendo cascata automática.")
             return
 
-        logging.info(f"Espécie validada. Iniciando cascata para: {nome_cientifico}")
+        logging.info(f"Táxon validado. Iniciando cascata para: {nome_cientifico}")
         self._iniciar_etapas_paralelas(nome_cientifico)
             
     # --- Etapa 2 ---
@@ -402,11 +454,12 @@ class Orchestrator(QObject):
         self._last_geo_run = {"sci_name": sci_name, "lat": self.current_lat, "lon": self.current_lon}
         self._last_sci_name = sci_name
         
-        # 3A. Busca de Status IUCN (Internacional)
-        self._trocar_worker("iucn", self.iucn_worker)
-        self.iucn_worker = IUCNWorker(sci_name, parent=self)
-        self._conectar("iucn", self.iucn_worker.finished, self._on_step3_finished)
-        self.iucn_worker.start()
+        # 3A. Busca de Status IUCN (Internacional); não se aplica acima de espécie
+        if self._rank_atual == "especie":
+            self._trocar_worker("iucn", self.iucn_worker)
+            self.iucn_worker = IUCNWorker(sci_name, parent=self)
+            self._conectar("iucn", self.iucn_worker.finished, self._on_step3_finished)
+            self.iucn_worker.start()
 
         # 3B. GeoAnalyst (Nominatim/Biomas): Resolve endereço e contexto geográfico
         if self.current_lat and self.current_lon:
@@ -440,8 +493,10 @@ class Orchestrator(QObject):
             
         self.step3_geo_concluida.emit(details)
         
-        # DISPARO SEQUENCIAL DO ÁUDIO
-        if self._last_sci_name:
+        # DISPARO SEQUENCIAL DO ÁUDIO (sons são de espécie)
+        if self._rank_atual != "especie":
+            self.step4_audio_erro.emit()
+        elif self._last_sci_name:
             logging.info(f"Engatilhando Step 4 (Áudio) para {self._last_sci_name}")
             self.start_step4_vocalization(self._last_sci_name)
 

@@ -103,10 +103,13 @@ class TaxonInfo:
 
 
 def _buscar(sci_name):
+    # Espécie, ou gênero/família/ordem quando a identificação parou acima de espécie
+    from modules.step1_identity.hierarquia import RANK_INAT, rank_por_nome
     session = http.get_session()
     resp = session.get(
         f"{INAT_API}/taxa",
-        params={"q": sci_name, "is_active": "true", "rank": "species", "per_page": 1, "locale": "pt-BR"},
+        params={"q": sci_name, "is_active": "true", "rank": RANK_INAT[rank_por_nome(sci_name)], "per_page": 1,
+                "locale": "pt-BR"},
         timeout=10,
     )
     resp.raise_for_status()

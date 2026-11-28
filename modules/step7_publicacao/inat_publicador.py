@@ -76,6 +76,17 @@ def sugerir_geoprivacidade(nome_cientifico, inat_id=None):
     ("obscured", motivo) para espécie ameaçada na lista nacional (CR, EN, VU) ou no Anexo I
     da CITES; ("open", "") nos demais casos.
     """
+    from modules.step1_identity.hierarquia import NOMES_RANK, rank_por_nome
+    rank = rank_por_nome(nome_cientifico or "")
+    if nome_cientifico and rank != "especie":
+        # Gênero, família ou ordem: ocultar se o táxon inclui espécie sensível (o local pode expô-la)
+        sensiveis = listas.especies_listadas_no_taxon(nome_cientifico, rank, CATEGORIAS_SENSIVEIS)
+        if sensiveis:
+            exemplo, motivo = sensiveis[0]
+            mais = f" e mais {len(sensiveis) - 1}" if len(sensiveis) > 1 else ""
+            return "obscured", (f"o {NOMES_RANK[rank]} {nome_cientifico} inclui espécie sensível "
+                                f"({exemplo}: {motivo}{mais})")
+        return "open", ""
     nacional = listas.status_nacional(nome_cientifico, inat_id)
     if nacional and nacional.get("categoria") in CATEGORIAS_SENSIVEIS:
         return "obscured", (f"{nacional['categoria_extenso']} ({nacional['categoria']}) "

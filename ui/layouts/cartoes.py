@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QScroll
                                QTabWidget, QVBoxLayout, QWidget)
 
 from core.style_manager import StyleManager
+from modules.step1_identity.hierarquia import rotulo_taxon as _rotulo
 from ui import estado_identificacao as ei
 from ui.layouts.base import Layout, Paineis, coluna_rolavel as _aba
 from ui.widgets.componentes_layout import PortaFoto
@@ -177,7 +178,7 @@ class _ControleCartoes(QObject):
                            "nenhuma destas? Digite o nome abaixo (Ctrl+K).")
         self.lbl_titulo_escolher.setText(titulo)
         self.lbl_sub_escolher.setText(sub)
-        self.lbl_titulo_ficha.setText(f"<i>{nome}</i>" if nome else "Ficha da espécie")
+        self.lbl_titulo_ficha.setText(f"<i>{_rotulo(nome)}</i>" if nome else "Ficha da espécie")
 
 
 class LayoutCartoes(Layout):

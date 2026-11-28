@@ -53,10 +53,16 @@ class DialogoPublicarInat(BaseDialog):
         form.setLabelAlignment(Qt.AlignRight)
 
         nome_comum = resumo.get("nome_comum")
-        especie = f"<i>{html.escape(resumo.get('nome_cientifico') or '')}</i>"
+        from modules.step1_identity.hierarquia import NOMES_RANK, rank_por_nome, rotulo_taxon
+        nome = resumo.get('nome_cientifico') or ''
+        rank = rank_por_nome(nome) if nome else "especie"
+        especie = f"<i>{html.escape(rotulo_taxon(nome, rank) if nome else '')}</i>"
         if nome_comum:
             especie = f"{html.escape(nome_comum)} ({especie})"
-        form.addRow("Espécie:", self._valor(especie))
+        if rank != "especie":
+            # O iNaturalist aceita observação em gênero, família ou ordem; a comunidade pode refinar
+            especie += f" (nível de {NOMES_RANK[rank]}; a comunidade do iNaturalist pode refinar)"
+        form.addRow("Espécie:" if rank == "especie" else "Táxon:", self._valor(especie))
 
         data = resumo.get("data")
         form.addRow("Data:", self._valor(self._formatar_data(data) if data else
@@ -79,7 +85,9 @@ class DialogoPublicarInat(BaseDialog):
         self.combo_geo.setCurrentIndex(max(0, self.combo_geo.findData(geoprivacidade_sugerida)))
         form.addRow("Localização pública:", self.combo_geo)
         if motivo_sugestao:
-            sugestao = QLabel(f"Sugerido ocultar: espécie ameaçada ({html.escape(motivo_sugestao)}).")
+            texto = (f"Sugerido ocultar: {html.escape(motivo_sugestao)}." if motivo_sugestao.startswith("o ")
+                     else f"Sugerido ocultar: espécie ameaçada ({html.escape(motivo_sugestao)}).")
+            sugestao = QLabel(texto)
             sugestao.setWordWrap(True)
             StyleManager.estilizar(sugestao, "color: var(--texto_secundario); font-size: 12px;")
             form.addRow("", sugestao)

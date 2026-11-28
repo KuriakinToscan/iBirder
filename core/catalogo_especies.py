@@ -147,3 +147,37 @@ def rotulo(especie):
     if especie["nome_ingles"]:
         return f"{especie['nome_cientifico']} — {especie['nome_ingles']}"
     return especie["nome_cientifico"]
+
+
+def buscar_taxons_superiores(texto, limite=3):
+    """
+    Gêneros e famílias que começam com o texto (2 letras ou mais), para a busca aceitar
+    identificação acima de espécie: [{'nome_cientifico': 'Sporophila', 'rank': 'genero', ...}].
+    Os registrados no Brasil primeiro.
+    """
+    alvo = _chave(texto)
+    if len(alvo) < 2 or " " in alvo:
+        return []
+    achados = {}
+    for especie in carregar():
+        genero = especie["_cientifico"].split(" ")[0]
+        familia = _chave(especie["familia"])
+        for nome, rank in ((genero, "genero"), (familia, "familia")):
+            if nome and nome.startswith(alvo):
+                chave = (rank, nome)
+                atual = achados.get(chave)
+                if atual is None:
+                    achados[chave] = {"nome_cientifico": nome.capitalize(), "rank": rank,
+                                      "especies": 1, "no_brasil": especie["no_brasil"]}
+                else:
+                    atual["especies"] += 1
+                    atual["no_brasil"] = atual["no_brasil"] or especie["no_brasil"]
+    ordem = sorted(achados.values(), key=lambda t: (not t["no_brasil"], t["rank"] != "genero", t["nome_cientifico"]))
+    return ordem[:limite]
+
+
+def rotulo_taxon_superior(taxon):
+    """'Sporophila sp. — gênero (40 espécies)'."""
+    from modules.step1_identity.hierarquia import NOMES_RANK, rotulo_taxon
+    return (f"{rotulo_taxon(taxon['nome_cientifico'], taxon['rank'])} — {NOMES_RANK[taxon['rank']]} "
+            f"({taxon['especies']} espécie{'s' if taxon['especies'] != 1 else ''})")

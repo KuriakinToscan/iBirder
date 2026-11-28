@@ -17,7 +17,12 @@ Temperatura: a escala do softmax do BioCLIP não foi calibrada para as nossas fo
 aplica p^(1/T), renormalizado (exatamente o softmax com os logits divididos por T). T > 1 achata a
 distribuição (mais massa para os gêneros grandes); T < 1 deixa mais pontuda.
 
-Funções puras (sem Qt), usadas pelo tools/avaliar_identificacao.py para medir e calibrar.
+Funções puras (sem Qt), usadas pelo id_worker (decisão do app) e pelo tools/avaliar_identificacao.py
+(medição e calibração dos limiares).
+
+LIMIARES PROVISÓRIOS (28/11/2026): ``LIMIARES_PADRAO`` e ``TEMPERATURA_PADRAO`` ainda não foram medidos
+com fotos reais. Valem até a avaliação no ibirder-teste (seção "Menor táxon possível" do relatório);
+depois, troque aqui ou no config.json ("ia_limiares_rank", "ia_temperatura").
 """
 
 import csv
@@ -33,6 +38,50 @@ import numpy as np
 RANKS = ("especie", "genero", "familia", "ordem")
 RANKS_ACIMA = RANKS[1:]
 NOMES_RANK = {"especie": "espécie", "genero": "gênero", "familia": "família", "ordem": "ordem"}
+# Rank no iNaturalist (API v1) e no Darwin Core (taxonRank)
+RANK_INAT = {"especie": "species", "genero": "genus", "familia": "family", "ordem": "order"}
+RANK_DE_INAT = {v: k for k, v in RANK_INAT.items()}
+
+# PROVISÓRIOS: escolhidos sem medição (alvo de 90% de acerto em cada nível, como na espécie).
+# Substituir pelos limiares da cascata do tools/avaliar_identificacao.py.
+LIMIARES_PADRAO = {"especie": 0.90, "genero": 0.90, "familia": 0.90, "ordem": 0.95}
+TEMPERATURA_PADRAO = 1.0
+
+
+def rank_por_nome(nome: str) -> str:
+    """
+    Rank de um nome de ave pela forma: binômio = espécie; '-idae' = família; '-iformes' = ordem;
+    uma palavra só = gênero. Vale para Aves (todas as famílias terminam em -idae e as ordens em -iformes).
+    """
+    partes = (nome or "").split()
+    if len(partes) >= 2 and partes[1].lower() not in ("sp", "sp."):
+        return "especie"
+    palavra = partes[0].lower() if partes else ""
+    if palavra.endswith("idae"):
+        return "familia"
+    if palavra.endswith("iformes"):
+        return "ordem"
+    return "genero"
+
+
+def nome_do_taxon(nome: str) -> str:
+    """'Sporophila sp.' -> 'Sporophila'; espécie fica com gênero + epíteto."""
+    partes = (nome or "").split()
+    if len(partes) >= 2 and partes[1].lower() in ("sp", "sp."):
+        return partes[0].capitalize()
+    if rank_por_nome(nome) == "especie":
+        return f"{partes[0].capitalize()} {partes[1].lower()}"
+    return partes[0].capitalize() if partes else ""
+
+
+def rotulo_taxon(nome: str, rank: Optional[str] = None) -> str:
+    """Como mostrar o táxon: 'Sporophila sp.', 'Thraupidae (família)', 'Passeriformes (ordem)'."""
+    rank = rank or rank_por_nome(nome)
+    if rank == "genero":
+        return f"{nome} sp."
+    if rank in ("familia", "ordem"):
+        return f"{nome} ({NOMES_RANK[rank]})"
+    return nome
 
 
 def _chave_especie(nome: str) -> str:
@@ -63,6 +112,11 @@ class Taxonomia:
             if familia:
                 familias_do_genero[genero][(familia, ordem)] += 1
         self._por_genero = {g: c.most_common(1)[0][0] for g, c in familias_do_genero.items()}
+        ordens_da_familia: Dict[str, Counter] = defaultdict(Counter)
+        for familia, ordem in self._por_genero.values():
+            if ordem:
+                ordens_da_familia[familia][ordem] += 1
+        self._por_familia = {f: c.most_common(1)[0][0] for f, c in ordens_da_familia.items()}
         # Códigos por rank (0, 1, 2...) e cache nome da espécie -> linha de códigos
         self._codigos: Dict[str, Dict[str, int]] = {rank: {} for rank in RANKS_ACIMA}
         self._nomes: Dict[str, List[str]] = {rank: [] for rank in RANKS_ACIMA}
@@ -87,6 +141,20 @@ class Taxonomia:
         partes = chave.split()
         especie = f"{partes[0].capitalize()} {partes[1]}" if len(partes) == 2 else None
         return {"especie": especie, "genero": genero, "familia": familia, "ordem": ordem}
+
+    def superiores(self, nome: str, rank: Optional[str] = None) -> Dict[str, Optional[str]]:
+        """Gênero, família e ordem de um táxon de qualquer rank (ex.: 'Sporophila' -> Thraupidae...)."""
+        rank = rank or rank_por_nome(nome)
+        nome = nome_do_taxon(nome)
+        if rank == "especie":
+            t = self.taxons(nome)
+            return {"genero": t["genero"], "familia": t["familia"], "ordem": t["ordem"]}
+        if rank == "genero":
+            familia, ordem = self._por_genero.get(nome, (None, None))
+            return {"genero": nome, "familia": familia, "ordem": ordem}
+        if rank == "familia":
+            return {"genero": None, "familia": nome, "ordem": self._por_familia.get(nome)}
+        return {"genero": None, "familia": None, "ordem": nome}
 
     def taxon(self, nome: str, rank: str) -> Optional[str]:
         return self.taxons(nome)[rank]
