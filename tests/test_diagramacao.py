@@ -115,6 +115,25 @@ def test_mesa_de_luz_referencia_nao_cobre_a_foto(app, largura, altura):
     raiz.close()
 
 
+@pytest.mark.parametrize("largura,altura", (*TAMANHOS, (2560, 1500)))
+def test_mesa_de_luz_foto_e_referencia_do_mesmo_tamanho(app, largura, altura):
+    paineis = _paineis()
+    raiz = LAYOUTS["mesa_luz"].montar(paineis)
+    raiz.resize(largura, altura)
+    raiz.show()
+    QApplication.processEvents()
+    foto = _retangulo_na_raiz(paineis.foto, raiz)
+    referencia = _retangulo_na_raiz(paineis.referencia, raiz)
+    assert foto.size() == referencia.size(), f"cards desiguais em {largura}x{altura}"
+    assert foto.width() == foto.height() and foto.top() == referencia.top()
+    assert foto.right() < referencia.left()  # lado a lado, sem se cobrir
+    for nome in ("btn_fonte", "btn_lens"):
+        botao = _retangulo_na_raiz(getattr(paineis, nome), raiz)
+        assert botao.top() > referencia.bottom() and botao.left() == referencia.left()
+        assert not foto.intersects(botao)
+    raiz.close()
+
+
 @pytest.mark.parametrize("largura,altura", TAMANHOS)
 def test_foco_resultado_nao_cobre_a_foto(app, largura, altura):
     from ui import estado_identificacao as ei

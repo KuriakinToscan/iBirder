@@ -6,7 +6,8 @@
 Gera as tabelas embarcadas de conservação e ocorrência (ferramenta de manutenção).
 
 Uso (na pasta do projeto, com internet; exige o pdftotext do poppler-utils):
-    python tools/atualizar_listas_conservacao.py
+    python tools/atualizar_listas_conservacao.py [mma|cites|brasil]
+(só "brasil" não precisa do pdftotext)
 
 Saídas:
   assets/conservacao/lista_nacional_aves_mma2022.csv
@@ -17,7 +18,9 @@ Saídas:
       sinônimos. O anexo já considera listagens herdadas de gênero/família/ordem.
   assets/conservacao/aves_registradas_brasil.csv
       Espécies de aves com registro "grau de pesquisa" no Brasil (iNaturalist, place 6878),
-      usadas para avisar quando a IA local sugere uma espécie sem registro no país.
+      usadas para avisar quando a IA local sugere uma espécie sem registro no país, com o
+      nome popular em português do iNaturalist (locale pt-BR, lugar Brasil) e os nomes
+      alternativos em português (separados por "|"), para a busca rápida (Ctrl+K).
 
 Rode novamente quando houver nova portaria, nova reunião da CITES (CoP) ou periodicamente
 para a lista de ocorrência.
@@ -171,24 +174,63 @@ def gerar_cites():
 
 # ---------------------------------------------------------------- Ocorrência no Brasil
 
+def _nomes_portugues(ids):
+    """
+    {inat_id: [nomes em português]} pelo detalhe do táxon com all_names (lotes de 30 ids,
+    o máximo da API). Ficam os nomes de léxico/locale português, na ordem do iNaturalist.
+    """
+    nomes = {}
+    ids = list(ids)
+    for i in range(0, len(ids), 30):
+        lote = ids[i:i + 30]
+        d = baixar_json(f"{INAT}/taxa/{','.join(map(str, lote))}?" + urllib.parse.urlencode(
+            {"all_names": "true", "locale": "pt-BR", "preferred_place_id": PLACE_BRASIL}))
+        for t in d.get("results", []):
+            lista = []
+            for n in t.get("names") or []:
+                locale = (n.get("locale") or "").lower()
+                lexico = (n.get("lexicon") or "").lower()
+                if not (locale.startswith("pt") or lexico.startswith("portug")):
+                    continue
+                if n.get("is_valid") is False:
+                    continue
+                nome = (n.get("name") or "").strip()
+                if nome and nome.lower() not in (x.lower() for x in lista):
+                    lista.append(nome)
+            nomes[t["id"]] = lista
+        print(f"   nomes em português: {min(i + 30, len(ids))}/{len(ids)}")
+        time.sleep(1)
+    return nomes
+
+
 def gerar_ocorrencia_brasil():
     print("3/3 Aves com registro no Brasil (iNaturalist)...")
     linhas, pagina = [], 1
     while True:
+        # locale + preferred_place_id: preferred_common_name vem no nome usado no Brasil
         d = baixar_json(f"{INAT}/observations/species_counts?" + urllib.parse.urlencode(
             {"place_id": PLACE_BRASIL, "taxon_id": 3, "rank": "species", "quality_grade": "research",
-             "per_page": 500, "page": pagina}))
+             "per_page": 500, "page": pagina, "locale": "pt-BR", "preferred_place_id": PLACE_BRASIL}))
         for r in d["results"]:
-            linhas.append([r["taxon"]["name"], r["taxon"]["id"], r["count"]])
+            t = r["taxon"]
+            linhas.append([t["name"], t["id"], r["count"], (t.get("preferred_common_name") or "").strip()])
         if pagina * 500 >= d["total_results"]:
             break
         pagina += 1
         time.sleep(1)
+    alternativos = _nomes_portugues(linha[1] for linha in linhas)
+    for linha in linhas:
+        preferido = linha[3].lower()
+        outros = [n for n in alternativos.get(linha[1], []) if n.lower() != preferido]
+        if not linha[3] and outros:
+            linha[3] = outros.pop(0)
+        linha.append("|".join(n.replace("|", "/") for n in outros))
     with open(DESTINO / "aves_registradas_brasil.csv", "w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["nome_cientifico", "inat_id", "observacoes"])
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["nome_cientifico", "inat_id", "observacoes", "nome_popular", "nomes_alternativos"])
         w.writerows(sorted(linhas))
-    print(f"   {len(linhas)} espécies")
+    com_nome = sum(1 for linha in linhas if linha[3])
+    print(f"   {len(linhas)} espécies ({com_nome} com nome em português)")
 
 
 if __name__ == "__main__":

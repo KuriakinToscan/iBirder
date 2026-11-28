@@ -33,7 +33,7 @@ A IA local analisa a ave e mostra o **nome científico** e a **Certeza** (por ex
 
 Se você configurou uma chave da nuvem (veja a seção 4), o iBirder **sempre** confirma a espécie na nuvem, porque a certeza da IA local não basta para separar acerto de erro. Sem nuvem (ou sem internet), o resultado local aparece como **sugestão**, com um aviso em amarelo para você conferir, e as outras candidatas como botões. Se a certeza local ficar abaixo de 30%, a identificação aparece como **inconclusiva**. Nesse caso:
 
-- digite parte do nome científico ou do nome em inglês no campo **Nome Científico** (atalho **Ctrl+K**) e escolha uma das sugestões, ou digite o nome completo e pressione Enter; ou
+- digite parte do nome científico, do nome popular ("sabiá", "joao de barro", sem precisar de acento ou hífen) ou do nome em inglês no campo **Nome Científico** (atalho **Ctrl+K**) e escolha uma das sugestões, ou digite o nome completo e pressione Enter. Se o nome popular vale para mais de uma espécie ("sanhaço", "periquito"), o Enter só abre a lista para você escolher; ou
 - use o botão **Pesquisar com Google Lens**: a página do Lens abre no navegador; arraste a foto do iBirder para ela. **Nesse caso, a foto é enviada ao Google.**
 
 Os **candidatos** sugeridos pela IA aparecem como botões, com a certeza de cada um: clique em um deles para buscar as informações dessa espécie.
