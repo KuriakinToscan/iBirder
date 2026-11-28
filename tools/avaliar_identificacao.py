@@ -47,6 +47,10 @@ Relatório:
   - cada modo contra a referência "espremida", nas mesmas fotos (teste exato de McNemar);
   - tabela de limiares de confiança: fração das fotos aceitas sem nuvem e acerto entre elas,
     com o menor limiar que atinge a precisão alvo (--precisao-alvo, padrão 0,90).
+  - menor táxon possível (modos brasil, bioclip-misto, litert-int8d e litert-mundo): gênero, família
+    e ordem pela soma das probabilidades das espécies (modules/step1_identity/hierarquia.py), com a
+    temperatura calibrada (menor perda logarítmica), o acerto de cada nível, a tabela de limiares por
+    nível e a cascata espécie -> gênero -> família -> ordem com a precisão alvo em cada nível.
 
 Uso (na pasta do iBirder, no ambiente conda "ibirder-teste"):
     python tools/avaliar_identificacao.py "D:\\Fotos\\Aves conferidas"
@@ -57,6 +61,7 @@ Uso (na pasta do iBirder, no ambiente conda "ibirder-teste"):
 Saídas (nada sai do computador; nenhuma foto é alterada):
     tools/relatorio_avaliacao.txt   resumo para enviar de volta
     tools/avaliacao_por_foto.csv    uma linha por foto e modo (sem caminho completo, só o nome)
+    tools/avaliacao_por_rank.csv    táxon proposto em cada nível, por foto e modo (menor táxon)
 """
 
 import argparse
@@ -79,8 +84,18 @@ MODOS_LITERT = ("litert-int8", "litert-int8d", "litert-mundo", "litert-fp32")
 BIOCLIP_HUB = "hf-hub:imageomics/bioclip"
 MODOS = ("espremida", "espelho", "brasil", "espelho+brasil", "borda")
 LIMIARES = [round(0.30 + 0.05 * i, 2) for i in range(14)]  # 0,30 a 0,95
+# Identificação ao menor táxon (modules/step1_identity/hierarquia.py): modos medidos, temperaturas
+# testadas na calibração e limiares de cada rank (mais finos no alto, onde a precisão-alvo costuma ficar)
+MODOS_HIERARQUIA = ("brasil", "bioclip-misto", "litert-int8d", "litert-mundo")
+TEMPERATURAS = (0.5, 0.75, 1.0, 1.5, 2.0, 3.0)
+LIMIARES_RANK = LIMIARES + [0.97, 0.99]
+RANKS_CASCATA = ("especie", "genero", "familia", "ordem")
+RANKS_CASCATA_TOP1 = ("especie", "genero_top1", "familia", "ordem")
+NOMES_NIVEL = {"especie": "espécie", "genero": "gênero", "genero_top1": "gênero do top-1",
+               "familia": "família", "ordem": "ordem"}
 SAIDA_RELATORIO = RAIZ / "tools" / "relatorio_avaliacao.txt"
 SAIDA_CSV = RAIZ / "tools" / "avaliacao_por_foto.csv"
+SAIDA_CSV_RANK = RAIZ / "tools" / "avaliacao_por_rank.csv"
 
 
 # ------------------------------------------------------------------ estatística (sem dependências)
@@ -120,6 +135,12 @@ class Resultado:
     top: List[Tuple[str, float]]       # (espécie, confiança) em ordem decrescente
     posicao: Optional[int]             # 1 = top-1; None se a espécie não está no ranking guardado
     conhecida: bool                    # a espécie correta está entre as classes do modelo
+    # Só nos MODOS_HIERARQUIA: {temperatura: {nível: (táxon proposto, probabilidade, acertou ou None)}},
+    # nível = especie, genero (maior soma), genero_top1 (gênero da espécie top-1), familia, ordem;
+    # acertou = None se o táxon correto naquele nível é desconhecido
+    hier: Optional[Dict[float, Dict[str, Tuple[Optional[str], float, Optional[bool]]]]] = None
+    # {temperatura: log da probabilidade da espécie correta}; None se ela não está entre as candidatas
+    log_verdade: Optional[Dict[float, float]] = None
 
     @property
     def confianca(self) -> float:
@@ -169,6 +190,106 @@ def limiar_sugerido(tabela, precisao_alvo: float, minimo_aceitas: int = 10) -> O
         if aceitas >= minimo_aceitas and acertos / aceitas >= precisao_alvo:
             return t
     return None
+
+
+# ------------------------------------------------------------------ níveis taxonômicos
+
+def avaliar_hierarquia(ranking: Sequence[Tuple[str, float]], verdade: str, taxonomia,
+                       temperaturas: Sequence[float] = TEMPERATURAS):
+    """
+    (hier, log_verdade) de ``Resultado`` a partir do ranking COMPLETO de um modo: para cada
+    temperatura, o melhor táxon de cada nível (soma das espécies) e se ele é o correto.
+    """
+    import numpy as np
+    from modules.step1_identity.hierarquia import RANKS_ACIMA, reescalar, somar_por_rank
+    nomes = [nome for nome, _ in ranking]
+    bruto = np.array([prob for _, prob in ranking], dtype=np.float64)
+    correto = taxonomia.taxons(verdade)
+    codigos = taxonomia.codigos(nomes)
+    i_verdade = nomes.index(verdade) if verdade in nomes else None
+    hier, log_verdade = {}, ({} if i_verdade is not None else None)
+
+    def acertou(rank, nome):
+        return None if not correto.get(rank) else nome == correto[rank]
+
+    for t in temperaturas:
+        p = reescalar(bruto, t)
+        niveis = {}
+        melhor = int(np.argmax(p))
+        niveis["especie"] = (nomes[melhor], float(p[melhor]), acertou("especie", nomes[melhor]))
+        for rank in RANKS_ACIMA:
+            somas = somar_por_rank(p, codigos[rank])
+            if not somas.size:
+                niveis[rank] = (None, 0.0, None)
+                continue
+            c = int(np.argmax(somas))
+            nome = taxonomia.nome_do_codigo(rank, c)
+            niveis[rank] = (nome, float(somas[c]), acertou(rank, nome))
+            if rank == "genero":
+                c_top1 = int(codigos["genero"][melhor])
+                if c_top1 >= 0:
+                    nome_top1 = taxonomia.nome_do_codigo("genero", c_top1)
+                    niveis["genero_top1"] = (nome_top1, float(somas[c_top1]), acertou("genero", nome_top1))
+                else:
+                    niveis["genero_top1"] = (None, 0.0, None)
+        hier[t] = niveis
+        if log_verdade is not None:
+            log_verdade[t] = float(np.log(max(p[i_verdade], 1e-300)))
+    return hier, log_verdade
+
+
+def temperatura_calibrada(resultados: Sequence[Resultado]) -> Tuple[float, Dict[float, float]]:
+    """
+    (temperatura de menor perda logarítmica média da espécie correta, {temperatura: perda}).
+    Só entram as fotos cuja espécie está entre as candidatas; sem nenhuma, T = 1.
+    """
+    validos = [r for r in resultados if r.log_verdade]
+    if not validos:
+        return 1.0, {}
+    perdas = {t: -sum(r.log_verdade[t] for r in validos) / len(validos) for t in validos[0].log_verdade}
+    return min(perdas, key=perdas.get), perdas
+
+
+def acerto_por_nivel(resultados: Sequence[Resultado], temperatura: float, nivel: str) -> Tuple[int, int]:
+    """(acertos do melhor táxon do nível, fotos com táxon correto conhecido nesse nível)."""
+    avaliaveis = [r.hier[temperatura][nivel] for r in resultados
+                  if r.hier and nivel in r.hier[temperatura] and r.hier[temperatura][nivel][2] is not None]
+    return sum(1 for _, _, ok in avaliaveis if ok), len(avaliaveis)
+
+
+def tabela_limiar_nivel(itens: Sequence[Dict[str, Tuple]], nivel: str,
+                        limiares: Sequence[float] = LIMIARES_RANK):
+    """[(limiar, aceitas, acertos)] de um nível: aceita = probabilidade do melhor táxon >= limiar."""
+    tabela = []
+    for t in limiares:
+        aceitas = [i[nivel] for i in itens if i.get(nivel) and i[nivel][1] >= t]
+        tabela.append((t, len(aceitas), sum(1 for _, _, ok in aceitas if ok)))
+    return tabela
+
+
+def calibrar_cascata(itens: Sequence[Dict[str, Tuple]], precisao_alvo: float,
+                     niveis: Sequence[str] = RANKS_CASCATA, limiares: Sequence[float] = LIMIARES_RANK,
+                     minimo_aceitas: int = 10):
+    """
+    Limiares em sequência, como o app decidiria: primeiro o da espécie, nas fotos todas; o do gênero,
+    só nas fotos que a espécie não aceitou; e assim por diante. Cada limiar é o menor com acerto
+    >= ``precisao_alvo`` entre as aceitas (pelo menos ``minimo_aceitas``); nível sem limiar é pulado.
+    ``itens``: {nível: (táxon, probabilidade, acertou)} por foto.
+    Devolve ({nível: limiar ou None}, [(nível, aceitas, acertos)], fotos que sobraram = inconclusivas).
+    """
+    restantes = list(itens)
+    escolhidos, resumo = {}, []
+    for nivel in niveis:
+        avaliaveis = [i for i in restantes if i.get(nivel) and i[nivel][2] is not None]
+        limiar = limiar_sugerido(tabela_limiar_nivel(avaliaveis, nivel, limiares), precisao_alvo, minimo_aceitas)
+        escolhidos[nivel] = limiar
+        if limiar is None:
+            resumo.append((nivel, 0, 0))
+            continue
+        aceitas = [i for i in restantes if i.get(nivel) and i[nivel][1] >= limiar]
+        resumo.append((nivel, len(aceitas), sum(1 for i in aceitas if i[nivel][2])))
+        restantes = [i for i in restantes if not (i.get(nivel) and i[nivel][1] >= limiar)]
+    return escolhidos, resumo, len(restantes)
 
 
 # ------------------------------------------------------------------ verdade (espécie correta)
@@ -506,7 +627,7 @@ def candidatas_mundo() -> Tuple[List[str], Dict[str, str], List[bool]]:
 
 def avaliar_foto(modelo: Modelo, caminho: Path, verdade: str, guardar: int = 10,
                  permitidas: Optional[set] = None, bioclip: Optional[ModeloBioclip] = None,
-                 litert: Optional[ModeloBioclipLitert] = None) -> List[Resultado]:
+                 litert: Optional[ModeloBioclipLitert] = None, taxonomia=None) -> List[Resultado]:
     resultados = []
     rankings = [(modelo.rankings(caminho, permitidas), modelo.especies)]
     if bioclip is not None:
@@ -517,8 +638,11 @@ def avaliar_foto(modelo: Modelo, caminho: Path, verdade: str, guardar: int = 10,
         for modo, ranking in por_modo.items():
             nomes = [nome for nome, _ in ranking]
             posicao = nomes.index(verdade) + 1 if verdade in nomes else None
+            hier = log_verdade = None
+            if taxonomia is not None and modo in MODOS_HIERARQUIA:
+                hier, log_verdade = avaliar_hierarquia(ranking, verdade, taxonomia)
             resultados.append(Resultado(caminho.name, verdade, modo, ranking[:guardar], posicao,
-                                        verdade in conhecidas))
+                                        verdade in conhecidas, hier, log_verdade))
     return resultados
 
 
@@ -566,6 +690,73 @@ def _tabela_limiar(resultados: Sequence[Resultado], modo: str, n: int, precisao_
     else:
         linhas.append(f"  Menor limiar com acerto >= {100 * precisao_alvo:.0f}%: {sugerido:.2f}")
     return linhas + [""]
+
+
+def _celula(aceitas: int, acertos: int, n: int) -> str:
+    if not aceitas:
+        return f"{'0':>4} (  0%)    -  "
+    return f"{aceitas:4d} ({100 * aceitas / max(n, 1):3.0f}%) {100 * acertos / aceitas:5.1f}%"
+
+
+def _secao_hierarquia(resultados: Sequence[Resultado], modo: str, precisao_alvo: float) -> List[str]:
+    """Calibração da temperatura, acerto por nível, limiares por nível e a cascata espécie -> ordem."""
+    com_hier = [r for r in resultados if r.hier]
+    if not com_hier:
+        return []
+    n = len(com_hier)
+    t_cal, perdas = temperatura_calibrada(com_hier)
+    linhas = [f"== Menor táxon possível (modo {modo}: {DESCRICAO_MODOS.get(modo, modo)}) ==",
+              "  Gênero, família e ordem = soma das probabilidades das espécies candidatas de cada um.",
+              "  Temperatura T: probabilidades reescaladas por p^(1/T) (T > 1 achata, T < 1 deixa pontuda).",
+              "  Perda logarítmica média da espécie correta (menor = mais calibrado):"]
+    for t, perda in perdas.items():
+        linhas.append(f"    T = {t:4.2f}: {perda:6.3f}{'  <- escolhida' if t == t_cal else ''}")
+    if not perdas:
+        linhas.append("    (nenhuma foto com a espécie entre as candidatas; T = 1)")
+    linhas.append("")
+
+    temperaturas = [1.0] + ([t_cal] if t_cal != 1.0 else [])
+    linhas.append("  Acerto do melhor táxon de cada nível (sem limiar):")
+    linhas.append("    Nível            | " + " | ".join(f"T = {t:4.2f}{' ' * 24}" for t in temperaturas))
+    for nivel in ("especie", "genero", "genero_top1", "familia", "ordem"):
+        celulas = []
+        for t in temperaturas:
+            acertos, total = acerto_por_nivel(com_hier, t, nivel)
+            celulas.append(f"{_pct(acertos, total):<31}")
+        linhas.append(f"    {NOMES_NIVEL[nivel]:<16} | " + " | ".join(celulas))
+    # Gênero de maior soma x gênero da espécie top-1, nas mesmas fotos
+    so_soma = sum(1 for r in com_hier if r.hier[t_cal]["genero"][2] and not r.hier[t_cal]["genero_top1"][2])
+    so_top1 = sum(1 for r in com_hier if r.hier[t_cal]["genero_top1"][2] and not r.hier[t_cal]["genero"][2])
+    linhas += [f"    Gênero de maior soma x gênero do top-1 (T = {t_cal:.2f}; McNemar): só a soma acertou {so_soma}, "
+               f"só o top-1 acertou {so_top1}, p = {mcnemar_exato(so_soma, so_top1):.3f}", ""]
+
+    itens = [r.hier[t_cal] for r in com_hier]
+    linhas += [f"  Limiar por nível (T = {t_cal:.2f}). Célula = aceitas (% das fotos) e acerto entre as aceitas:",
+               "    Limiar | " + " | ".join(f"{NOMES_NIVEL[nv]:<21}" for nv in RANKS_CASCATA)]
+    tabelas = {nv: tabela_limiar_nivel(itens, nv) for nv in RANKS_CASCATA}
+    for k, limiar in enumerate(LIMIARES_RANK):
+        linhas.append(f"    {limiar:6.2f} | " + " | ".join(
+            f"{_celula(tabelas[nv][k][1], tabelas[nv][k][2], n):<21}" for nv in RANKS_CASCATA))
+    linhas.append("")
+
+    for titulo, niveis in (("gênero de maior soma", RANKS_CASCATA), ("gênero do top-1", RANKS_CASCATA_TOP1)):
+        escolhidos, resumo, sobra = calibrar_cascata(itens, precisao_alvo, niveis)
+        linhas.append(f"  Cascata com acerto >= {100 * precisao_alvo:.0f}% em cada nível ({titulo}, T = {t_cal:.2f}):")
+        acertos_total = aceitas_total = 0
+        for nivel, aceitas, acertos in resumo:
+            limiar = escolhidos[nivel]
+            rotulo = f"limiar {limiar:.2f}" if limiar is not None else "sem limiar (pulado)"
+            linhas.append(f"    {NOMES_NIVEL[nivel]:<16} {rotulo:<20} {aceitas:4d} fotos ({100 * aceitas / n:5.1f}%) "
+                          f"acerto {_pct(acertos, aceitas)}")
+            aceitas_total += aceitas
+            acertos_total += acertos
+        linhas.append(f"    inconclusivas                         {sobra:4d} fotos ({100 * sobra / n:5.1f}%)")
+        especie = resumo[0]
+        linhas.append(f"    Com algum táxon: {aceitas_total} fotos ({100 * aceitas_total / n:.1f}%), acerto "
+                      f"{_pct(acertos_total, aceitas_total)}; só espécie: {especie[1]} fotos "
+                      f"({100 * especie[1] / n:.1f}%).")
+        linhas.append("")
+    return linhas
 
 
 def comparar_com_referencia(m: Metricas, ref: Metricas) -> Tuple[int, int, float]:
@@ -639,13 +830,19 @@ def montar_relatorio(resultados: List[Resultado], ignoradas: Dict[str, int], pre
                  "litert-mundo"):
         if modo in por_modo:
             linhas += _tabela_limiar(por_modo[modo], modo, n, precisao_alvo, limiar_atual)
+    for modo in MODOS_HIERARQUIA:
+        if modo in por_modo:
+            linhas += _secao_hierarquia(por_modo[modo], modo, precisao_alvo)
     linhas += ["Observações:",
                "- IC95% de Wilson. Com poucas fotos o intervalo é largo: prefira 200+ fotos.",
                "- Espécie correta tirada do registro do iBirder só vale se você conferiu a identificação.",
                "- Espécies que o modelo não conhece nunca acertam: veja a linha 'só espécies conhecidas'.",
                "- No modo 'brasil' a confiança é renormalizada entre as espécies do Brasil: tende a subir.",
                "- Nos modos BioCLIP, 'conhecida' = espécie entre as candidatas registradas no Brasil.",
-               "- 'litert-mundo' em fotos do Brasil mede o custo de ~11 mil candidatas (fotos de fora do país)."]
+               "- 'litert-mundo' em fotos do Brasil mede o custo de ~11 mil candidatas (fotos de fora do país).",
+               "- Menor táxon: temperatura e limiares saem destas mesmas fotos, então o acerto da cascata é",
+               "  otimista. Confirme os limiares numa segunda amostra (ex.: fotos suas conferidas) antes de usá-los.",
+               "- Família e ordem pelo eBird embarcado; espécie fora do eBird herda as do seu gênero."]
     return "\n".join(linhas) + "\n"
 
 
@@ -658,6 +855,30 @@ def gravar_csv(resultados: List[Resultado], caminho: Path) -> None:
             nomes = [nome for nome, _ in r.top[:3]] + ["", "", ""]
             escritor.writerow([r.arquivo, r.verdade, r.modo, "sim" if r.conhecida else "não",
                                r.posicao or "", nomes[0], f"{r.confianca:.4f}".replace(".", ","), nomes[1], nomes[2]])
+
+
+def gravar_csv_rank(resultados: List[Resultado], caminho: Path) -> None:
+    """Uma linha por foto e modo hierárquico, na temperatura calibrada de cada modo."""
+    from modules.step1_identity.hierarquia import taxonomia_embarcada
+    taxonomia = taxonomia_embarcada()
+    modos = [m for m in MODOS_HIERARQUIA if any(r.modo == m and r.hier for r in resultados)]
+    with open(caminho, "w", encoding="utf-8-sig", newline="") as f:
+        escritor = csv.writer(f, delimiter=";")
+        cabecalho = ["arquivo", "especie_correta", "modo", "temperatura"]
+        for nivel in ("especie", "genero", "genero_top1", "familia", "ordem"):
+            cabecalho += [f"{nivel}_correto", f"{nivel}_proposto", f"{nivel}_prob", f"{nivel}_acertou"]
+        escritor.writerow(cabecalho)
+        for modo in modos:
+            do_modo = [r for r in resultados if r.modo == modo and r.hier]
+            t_cal, _ = temperatura_calibrada(do_modo)
+            for r in do_modo:
+                correto = taxonomia.taxons(r.verdade)
+                linha = [r.arquivo, r.verdade, modo, f"{t_cal:.2f}".replace(".", ",")]
+                for nivel in ("especie", "genero", "genero_top1", "familia", "ordem"):
+                    nome, prob, ok = r.hier[t_cal].get(nivel, (None, 0.0, None))
+                    linha += [correto.get("genero" if nivel == "genero_top1" else nivel) or "", nome or "",
+                              f"{prob:.4f}".replace(".", ","), "" if ok is None else ("sim" if ok else "não")]
+                escritor.writerow(linha)
 
 
 # ------------------------------------------------------------------ execução
@@ -681,6 +902,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help="núcleos da CPU para o BioCLIP LiteRT (padrão: o mesmo do app)")
     parser.add_argument("--relatorio", type=Path, default=SAIDA_RELATORIO)
     parser.add_argument("--saida-csv", type=Path, default=SAIDA_CSV)
+    parser.add_argument("--saida-rank-csv", type=Path, default=SAIDA_CSV_RANK,
+                        help="CSV com o táxon proposto em cada nível (espécie, gênero, família, ordem)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -743,6 +966,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         logging.info(f"BioCLIP LiteRT pronto: {', '.join(litert.classificadores)}; {len(litert.especies)} "
                      f"espécies do Brasil, {litert.total_mundo} no total; {litert.threads} núcleo(s).")
 
+    try:
+        from modules.step1_identity.hierarquia import taxonomia_embarcada
+        taxonomia = taxonomia_embarcada()
+    except (OSError, KeyError) as e:
+        logging.error(f"Não foi possível ler a taxonomia do eBird (assets/ebird_taxonomy.csv): {e}")
+        return 2
+
     inicio = time.time()
     resultados: List[Resultado] = []
     ignoradas = {"sem espécie conhecida": 0, "erro de leitura": 0}
@@ -754,7 +984,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             continue
         try:
             resultados += avaliar_foto(modelo, foto, verdade, permitidas=permitidas, bioclip=bioclip,
-                                       litert=litert)
+                                       litert=litert, taxonomia=taxonomia)
         except Exception as e:
             ignoradas["erro de leitura"] += 1
             logging.warning(f"  {foto.name}: {e}")
@@ -784,8 +1014,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # Com BOM: o "type" do PowerShell e o Bloco de Notas antigo leem os acentos certos
     args.relatorio.write_text(relatorio, encoding="utf-8-sig")
     gravar_csv(resultados, args.saida_csv)
+    gravar_csv_rank(resultados, args.saida_rank_csv)
     print("\n" + relatorio)
-    logging.info(f"Relatório: {args.relatorio}\nPor foto:  {args.saida_csv}")
+    logging.info(f"Relatório: {args.relatorio}\nPor foto:  {args.saida_csv}\nPor nível: {args.saida_rank_csv}")
     return 0
 
 

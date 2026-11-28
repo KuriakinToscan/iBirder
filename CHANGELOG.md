@@ -2,6 +2,10 @@
 
 ## Próxima versão (em desenvolvimento)
 
+### Identificação ao menor táxon possível (etapa 1: medição)
+- **Avaliação por nível taxonômico** em `tools/avaliar_identificacao.py`: nos modos `brasil`, `bioclip-misto`, `litert-int8d` e `litert-mundo`, gênero, família e ordem recebem a soma das probabilidades das suas espécies candidatas. O relatório traz a temperatura que melhor calibra as probabilidades (menor perda logarítmica), o acerto de cada nível, a tabela de limiares por nível e a cascata espécie → gênero → família → ordem com a precisão-alvo em cada nível. Compara também "gênero de maior soma" com "gênero da espécie top-1" (McNemar). Novo `tools/avaliacao_por_rank.csv`.
+- Módulo `modules/step1_identity/hierarquia.py` (taxonomia do eBird embarcado, soma por rank, temperatura e decisão), ainda sem uso no app: entra na próxima etapa, com os limiares medidos.
+
 ### Correções de diagramação (layouts)
 - **Descrição e Etimologia não cortam mais o texto**: a altura da caixa segue o texto na largura que ela tem agora (`TextoAutoAltura` em `ui/widgets/componentes_layout.py`); antes era calculada só quando o texto chegava e, se o painel mudava de largura depois (página da Trilha, gaveta, troca de layout), as últimas linhas sumiam.
 - **Sem cards esticados**: no Painel completo, fotos, descrição e conservação ficam no topo da célula e a sobra de altura vai para o fim das colunas (antes o título boiava no meio do card e havia um vazio grande acima da descrição). O mesmo nas colunas da Mesa de luz, do Quadro e do Foco.
