@@ -2095,6 +2095,7 @@ class JanelaPrincipal(QMainWindow):
                 avancar_fila = self.painel_fila.avanca_ao_gravar()
                 
                 manager = EXIFManager()
+                foto_identificada = self.caminho_imagem_atual
                 if manager.escrever_metadados_completos(self.caminho_imagem_atual, dados, selecionados):
                     mensagem, titulo = "Dados gravados com sucesso na fotografia.", "Sucesso"
                     if renomeacao:
@@ -2102,6 +2103,7 @@ class JanelaPrincipal(QMainWindow):
                         mensagem += "\n\n" + texto_nome
                         if not ok:
                             titulo = "Dados gravados (atenção ao nome)"
+                    self._guardar_na_memoria_ia(foto_identificada, dados)
                     nome_gravado = Path(self.caminho_imagem_atual).name
                     self.estado.gravada(self.caminho_imagem_atual)
                     if avancar_fila and titulo == "Sucesso":
@@ -2114,6 +2116,15 @@ class JanelaPrincipal(QMainWindow):
                     QTimer.singleShot(100, show_success)
             except Exception as e:
                 DialogoAviso("Erro", f"Falha na gravação: {e}", self, tipo="erro").exec()
+
+    def _guardar_na_memoria_ia(self, foto_identificada, dados):
+        """Foto gravada = espécie confirmada: o embedding vai para a memória da IA (core/memoria_ia.py)."""
+        try:
+            from core import memoria_ia
+            memoria_ia.registrar_gravacao(foto_identificada, self.caminho_imagem_atual, dados)
+        except Exception as e:
+            # A gravação já deu certo: a memória nunca atrapalha
+            logging.error(f"Memória da IA: falha ao guardar a foto gravada: {e}", exc_info=True)
 
     def _publicar_inaturalist(self):
         """Publica a foto como observação no iNaturalist, depois da conferência do usuário (issue #9)."""

@@ -20,3 +20,10 @@ def _qsettings_temporario(tmp_path, monkeypatch):
         return
     ini = str(tmp_path / "qsettings_teste.ini")
     monkeypatch.setattr(painel_fila, "QSettings", lambda *_: QSettings(ini, QSettings.IniFormat))
+
+
+@pytest.fixture(autouse=True)
+def _memoria_ia_temporaria(tmp_path, monkeypatch):
+    """A memória da IA (core/memoria_ia.py) dos testes nunca é a do usuário."""
+    from core import memoria_ia
+    monkeypatch.setattr(memoria_ia, "_memoria", memoria_ia.MemoriaIA(tmp_path / "memoria_ia.npz", "teste"))

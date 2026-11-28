@@ -187,6 +187,16 @@ inclusive com Chrome headless).
   nunca herdar categoria de espécie para o gênero. EXIF: `XMP-dwc:TaxonRank` e `XMP-dwc:IdentificationQualifier`
   (conferidos no ExifTool embarcado). WikiAves aceitar envio só com gênero: não verificado.
 
+## Memória da IA (aprendizado com o uso, 28/11/2026)
+
+- `core/memoria_ia.py`: embeddings BioCLIP das fotos gravadas com espécie (`BASE_DIR/memoria_ia.npz`, por Release do
+  modelo) viram bônus `alfa*max exp(-beta(1-cos))` por espécie no `ClassificadorBioclip.ranking(bonus=)`. O id_worker
+  lembra o embedding em RAM (`lembrar_embedding`) e a janela guarda ao gravar (`registrar_gravacao`, caminho de antes
+  de renomear). Só IA local (a nuvem continua decidindo). `tests/conftest.py` troca a memória por uma temporária.
+- `alfa`/`beta` PROVISÓRIOS (5 e 20): calibrar com `python tools/avaliar_memoria.py <pasta>` no `ibirder-teste`
+  (fotos gravadas pelo iBirder dão a espécie pelo XMP). Cossenos imagem x imagem do BioCLIP são altos (0,6 a 0,9 entre
+  fotos diferentes): beta baixo dá bônus a qualquer espécie da memória.
+
 ## Testes
 
 - Offline: `python -m pytest tests` (sem rede, sem Chrome).

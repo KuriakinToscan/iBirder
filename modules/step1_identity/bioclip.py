@@ -24,7 +24,7 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -99,10 +99,38 @@ class ClassificadorBioclip:
         emb = self.interpretador.get_tensor(self._saida["index"]).reshape(-1).astype(np.float32)
         return emb / max(float(np.linalg.norm(emb)), 1e-12)
 
-    def ranking(self, emb: np.ndarray, so_brasil: bool = True) -> List[Tuple[str, float]]:
-        """[(espécie, probabilidade)] decrescente: softmax de escala x cosseno entre as candidatas."""
+    def indice_da_especie(self, nome: str) -> Optional[int]:
+        """Linha da espécie em ``especies`` (mapa montado na primeira consulta)."""
+        mapa = getattr(self, "_mapa_especies", None)
+        if mapa is None:
+            mapa = self._mapa_especies = {e: i for i, e in enumerate(self.especies)}
+        return mapa.get(nome)
+
+    def ranking(self, emb: np.ndarray, so_brasil: bool = True,
+                bonus: Optional[Dict[str, float]] = None) -> List[Tuple[str, float]]:
+        """
+        [(espécie, probabilidade)] decrescente: softmax de escala x cosseno entre as candidatas.
+
+        ``bonus`` ({espécie: logits a somar}, da memória das fotos conferidas, core/memoria_ia.py)
+        reforça espécies que o usuário já confirmou; uma espécie confirmada fora das aves do Brasil
+        entra nas candidatas mesmo com ``so_brasil``.
+        """
         indices = self.indices_brasil if so_brasil else np.arange(len(self.especies))
+        extras = {}
+        for nome, valor in (bonus or {}).items():
+            i = self.indice_da_especie(nome)
+            if i is not None and valor:
+                extras[i] = float(valor)
+        if so_brasil and extras:
+            fora = [i for i in extras if not self.brasil[i]]
+            if fora:
+                indices = np.concatenate([indices, np.array(sorted(fora), dtype=indices.dtype)])
         logits = self.escala * (self.textos[indices] @ emb)
+        if extras:
+            posicao = {int(i): k for k, i in enumerate(indices)}
+            for i, valor in extras.items():
+                if i in posicao:
+                    logits[posicao[i]] += valor
         prob = np.exp(logits - logits.max())
         prob /= prob.sum()
         ordem = np.argsort(-prob)

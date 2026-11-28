@@ -40,6 +40,10 @@ Os **candidatos** sugeridos pela IA aparecem como botões, com a certeza de cada
 
 **Aves do Brasil ou do mundo:** para fotos com GPS no Brasil, e para fotos sem GPS, a IA local considera só as espécies com registro no país (cerca de 1.760, lista do iNaturalist já instalada). Para fotos com GPS no exterior, ela considera as cerca de 11 mil espécies do mundo. Se você fotografa no exterior com uma câmera sem GPS, desmarque **Fotos sem GPS: considerar só aves do Brasil** em **Configurações (⚙)**.
 
+**A IA local aprende com as suas fotos:** cada foto gravada com uma espécie (etapa 7) deixa no seu computador uma "impressão" da imagem. Nas fotos seguintes, a IA local favorece as espécies que se parecem com as que você já confirmou: quem fotografa muito as mesmas aves vê a sugestão certa aparecer mais vezes. Só a espécie confirmada entra (gênero, família ou ordem não). O efeito é só na IA local; com a nuvem configurada, a nuvem continua decidindo.
+
+> Se você gravar uma espécie errada, a IA pode repetir o erro em fotos parecidas. Para recomeçar, use **Zerar memória** em **Configurações (⚙)**; para desligar, desmarque **Aprender com as fotos que eu gravar**. As fotos não mudam.
+
 ### [ETAPA 3] Localização e mapa
 Com GPS na foto, o pino vermelho marca o local no mapa. Sem GPS, aparece o aviso **"Sem dados de localização, indique manualmente aqui"**: clique nele e pesquise o local pelo nome.
 
@@ -205,6 +209,7 @@ Para configurar, clique na **engrenagem (⚙)** e depois em **"Como obter essas 
 - **A foto:** só sai se você usar a identificação em nuvem (cópia reduzida, para o serviço configurado) ou o Google Lens.
 - **As coordenadas:** são enviadas ao OpenStreetMap (Nominatim) para descobrir país, estado e município.
 - **O nome da espécie:** é enviado ao WikiAves, iNaturalist, GBIF e eBird para buscar as informações.
+- **Memória da IA:** as impressões das fotos gravadas ficam só no seu computador (arquivo `memoria_ia.npz` na pasta de dados do iBirder) e nunca são enviadas.
 - **Chaves de API:** ficam só no seu computador e nunca aparecem nos logs nem no diagnóstico.
 - **Publicação no iNaturalist:** só acontece quando você clica em **Publicar** e confirma. São enviados a foto original (com os metadados), a espécie, a data, as coordenadas e a descrição, para a sua conta. A autorização fica guardada só no seu computador.
 - **Novas versões:** a consulta ao GitHub informa só a versão do iBirder em uso (como em qualquer acesso à internet, o GitHub recebe o seu endereço IP). Pode ser desligada na engrenagem (⚙).

@@ -2,6 +2,12 @@
 
 ## Próxima versão (em desenvolvimento)
 
+### A IA local aprende com as fotos gravadas
+- **Memória das fotos conferidas** (`core/memoria_ia.py`): ao gravar uma foto com espécie, o embedding de imagem do BioCLIP (512 números, ~1 KB) vai para `memoria_ia.npz` na pasta de dados do usuário. Na identificação local seguinte, cada espécie já confirmada ganha um bônus nos logits proporcional à semelhança com a foto confirmada mais parecida: `alfa x exp(-beta x (1 - cosseno))` (adaptador de cache sem treino, no estilo do Tip-Adapter). Nada de treino, download ou modelo novo; o instalador não cresce.
+- Só espécie confirmada entra (gênero, família e ordem não); foto gravada de novo troca a espécie; até 50 fotos por espécie (as mais antigas saem) e 20 mil no total. Espécie confirmada fora da lista do Brasil passa a ser candidata. A memória vale para um modelo: com outra Release de modelo, a antiga é guardada à parte.
+- **Configurações → Identificação**: "Aprender com as fotos que eu gravar" (ligado por padrão; `ia_memoria` no `config.json`), contagem de fotos e espécies e **Zerar memória**.
+- **Parâmetros PROVISÓRIOS** (`alfa` 5, `beta` 20; `ia_memoria_alfa`, `ia_memoria_beta`), escolhidos para só pesar fotos muito parecidas: ainda sem medição com fotos reais. Nova ferramenta `tools/avaliar_memoria.py` simula o uso (fotos em ordem de data; cada uma identificada com a memória das anteriores e depois "gravada"), separa "primeira foto da espécie" de "espécie já vista", compara com McNemar e simula erro do usuário (`--erro-usuario`).
+
 ### Identificação ao menor táxon possível
 - **"Gênero sp." quando a espécie não dá para separar**: sem nuvem, a IA local soma as probabilidades das espécies de cada gênero, família e ordem (`modules/step1_identity/hierarquia.py`) e propõe o menor táxon que atinge o limiar do seu nível. Ex.: três *Sporophila* com 40%, 30% e 22% viram **Sporophila sp.** (92%), com as espécies do gênero como candidatas para quem souber refinar. Espécie segura, ou nenhum táxon seguro, segue como antes (sugestão a conferir ou inconclusiva).
 - **Limiares PROVISÓRIOS**, ainda sem medição com fotos reais: 0,90 para espécie, gênero e família e 0,95 para ordem, temperatura 1,0. Ficam no `config.json` (`ia_limiares_rank`, `ia_temperatura`; `ia_menor_taxon: false` desliga) até a avaliação no `ibirder-teste` indicar os definitivos.
