@@ -51,6 +51,7 @@ class ClassificadorFalso:
 
     def __init__(self):
         self.pedidos = []
+        self.bonus = []
 
     @staticmethod
     def preparar(imagem):
@@ -61,8 +62,9 @@ class ClassificadorFalso:
     def embedding(self, entrada):
         return entrada.reshape(-1)[:4]
 
-    def ranking(self, emb, so_brasil=True):
+    def ranking(self, emb, so_brasil=True, bonus=None):
         self.pedidos.append(so_brasil)
+        self.bonus.append(bonus)
         return list(self.BRASIL if so_brasil else self.MUNDO)
 
 
@@ -139,3 +141,14 @@ def test_opcao_sem_gps_nas_configuracoes(monkeypatch):
     dialogo.chk_sem_gps_brasil.setChecked(False)
     dialogo.save_settings()
     assert salvo["ia_sem_gps_brasil"] is False
+
+
+def test_memoria_da_ia_entra_no_ranking_e_guarda_o_embedding(foto, monkeypatch):
+    import numpy as np
+    from core import memoria_ia
+    memoria_ia.memoria_padrao().adicionar("outra.jpg", "Furnarius rufus", np.array([0, 0, 0, 1.0]))
+    _, _, erros, falso = _rodar(foto, monkeypatch, {})
+    assert not erros and set(falso.bonus[0]) == {"Furnarius rufus"}
+    assert memoria_ia.embedding_da_foto(str(foto)) is not None
+    _, _, erros, falso = _rodar(foto, monkeypatch, {"ia_memoria": False})
+    assert not erros and falso.bonus == [None]

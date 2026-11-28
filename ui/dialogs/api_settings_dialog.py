@@ -1,3 +1,4 @@
+import logging
 from PySide6.QtWidgets import (QApplication, QDialog, QVBoxLayout, QHBoxLayout, 
                                QLabel, QLineEdit, QPushButton, 
                                QMessageBox, QFormLayout, QCheckBox,
@@ -177,6 +178,23 @@ class APISettingsDialog(QDialog):
             "Fotos com GPS seguem a localização, com esta opção marcada ou não.")
         layout_geral.addWidget(self.chk_sem_gps_brasil)
 
+        # Memória das fotos conferidas (core/memoria_ia.py): a IA local aprende com as fotos gravadas
+        self.chk_memoria = QCheckBox("Aprender com as fotos que eu gravar (memória da IA local)")
+        self.chk_memoria.setToolTip(
+            "Cada foto gravada com uma espécie guarda, só neste computador, uma \"impressão\" da imagem.\n"
+            "Nas fotos seguintes, a IA local favorece as espécies parecidas com as que você já confirmou.\n"
+            "Nada é enviado para a internet. Desmarque para a IA voltar a decidir só pelo modelo.")
+        layout_geral.addWidget(self.chk_memoria)
+        linha_memoria = QHBoxLayout()
+        self.lbl_memoria = QLabel()
+        self.lbl_memoria.setWordWrap(True)
+        linha_memoria.addWidget(self.lbl_memoria, 1)
+        self.btn_zerar_memoria = QPushButton("Zerar memória")
+        self.btn_zerar_memoria.setToolTip("Apaga tudo o que a IA aprendeu com as suas fotos (as fotos não mudam).")
+        self.btn_zerar_memoria.clicked.connect(self._zerar_memoria)
+        linha_memoria.addWidget(self.btn_zerar_memoria)
+        layout_geral.addLayout(linha_memoria)
+
         lbl_apis = QLabel("Integrações em nuvem")
         lbl_apis.setProperty("class", "lbl-titulo-sessao")
         layout_geral.addWidget(lbl_apis)
@@ -301,6 +319,8 @@ class APISettingsDialog(QDialog):
         self.chk_atualizacoes.setChecked(bool(self.config.get("verificar_atualizacoes", True)))
         self.chk_sem_gps_brasil.setChecked(bool(self.config.get("ia_sem_gps_brasil", True)))
         self.chk_animacoes.setChecked(bool(self.config.get("animacoes", True)))
+        self.chk_memoria.setChecked(bool(self.config.get("ia_memoria", True)))
+        self._atualizar_memoria()
         for botao in (self.botoes_tema.get(self._tema_salvo) or self.botoes_tema[TEMA_PADRAO],
                       self.botoes_modo[self._modo_salvo]):
             botao.blockSignals(True)  # marcar o que está salvo não é uma prévia
@@ -313,6 +333,33 @@ class APISettingsDialog(QDialog):
         cartao = botao.parentWidget()
         if isinstance(cartao, CartaoLayout):
             cartao._marcar(True)
+
+    def _atualizar_memoria(self):
+        """Texto com o tamanho da memória da IA."""
+        try:
+            from core.memoria_ia import memoria_padrao
+            contagem = memoria_padrao().contagem()
+        except Exception as e:
+            logging.error(f"Memória da IA ilegível: {e}")
+            contagem = {}
+        fotos = sum(contagem.values())
+        if fotos:
+            self.lbl_memoria.setText(f"A memória tem {fotos} foto(s) de {len(contagem)} espécie(s).")
+        else:
+            self.lbl_memoria.setText("A memória está vazia: ela cresce a cada foto gravada com espécie.")
+        self.btn_zerar_memoria.setEnabled(bool(fotos))
+
+    def _zerar_memoria(self):
+        resposta = QMessageBox.question(
+            self, "Zerar memória da IA",
+            "Apagar tudo o que a IA aprendeu com as fotos gravadas? As fotos e os dados gravados nelas "
+            "não mudam, mas a memória não pode ser recuperada.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if resposta != QMessageBox.StandardButton.Yes:
+            return
+        from core.memoria_ia import memoria_padrao
+        memoria_padrao().zerar()
+        self._atualizar_memoria()
 
     def _layout_escolhido(self):
         for id_layout, botao in self.botoes_layout.items():
@@ -373,6 +420,7 @@ class APISettingsDialog(QDialog):
             "google_vision_api_key": self.config["google_vision_api_key"],
             "verificar_atualizacoes": self.chk_atualizacoes.isChecked(),
             "ia_sem_gps_brasil": self.chk_sem_gps_brasil.isChecked(),
+            "ia_memoria": self.chk_memoria.isChecked(),
             "tema": self._tema_escolhido(),
             "modo": self._modo_escolhido(),
             "layout": self._layout_escolhido(),

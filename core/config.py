@@ -50,6 +50,9 @@ def carregar_config():
         "verificar_atualizacoes": True,
         "ultima_verificacao_versao": "",
         "versao_ignorada": "",
+        # Memória das fotos conferidas (core/memoria_ia.py): a IA local favorece espécies parecidas
+        # com as fotos já gravadas. alfa/beta do bônus são PROVISÓRIOS (tools/avaliar_memoria.py).
+        "ia_memoria": True,
         # Paleta de cores (core/temas.py, PALETAS): "offwhite", "clean", "classico", "gralha",
         # "sabia" ou "contraste". A chave continua "tema" para abrir configs da v1.4/v1.5.
         "tema": "offwhite",

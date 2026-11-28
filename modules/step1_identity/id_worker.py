@@ -20,6 +20,7 @@ import threading
 from PySide6.QtCore import QThread, Signal
 import requests
 import base64
+from core import memoria_ia
 from core.config import carregar_config
 
 try:
@@ -115,6 +116,29 @@ def ranking_por_especie(rotulos, saida, permitidas=None):
 # 85% (abaixo dos 90% pedidos). Sem nuvem, abaixo deste piso a identificação é inconclusiva;
 # acima, vira uma sugestão para a pessoa conferir.
 LIMIAR_SUGESTAO = 0.30
+
+
+def bonus_da_memoria(emb, config):
+    """
+    Bônus da memória das fotos conferidas (core/memoria_ia.py) para o ranking local, ou None com a
+    memória desligada ("ia_memoria": false), vazia ou ilegível. Nunca interrompe a identificação.
+    """
+    try:
+        ligada, alfa, beta = memoria_ia.parametros_do_config(config)
+        if not ligada:
+            return None
+        memoria = memoria_ia.memoria_padrao()
+        if not len(memoria):
+            return None
+        bonus = memoria.bonus(emb, alfa, beta)
+        parecida = memoria.mais_parecida(emb)
+        if parecida:
+            logging.info(f"Memória da IA: {len(memoria)} foto(s); a mais parecida é {parecida[0]} "
+                         f"(cosseno {parecida[1]:.2f}).")
+        return bonus
+    except Exception as e:
+        logging.error(f"Memória da IA indisponível nesta identificação: {e}")
+        return None
 
 
 def limiares_do_config(config):
@@ -273,7 +297,9 @@ class LocalIdentificationWorker(QThread):
             # todas as espécies do catálogo para fotos com GPS fora do Brasil
             config = carregar_config()
             so_brasil = usar_prior_brasil(self.lat, self.lon, bool(config.get("ia_sem_gps_brasil", True)))
-            ranking = classificador.ranking(emb, so_brasil=so_brasil)
+            ranking = classificador.ranking(emb, so_brasil=so_brasil, bonus=bonus_da_memoria(emb, config))
+            # Para a memória das fotos conferidas: guardado quando (e se) a foto for gravada
+            memoria_ia.lembrar_embedding(self.image_path, emb)
             top3_results = [{"nome_cientifico": nome, "confianca": conf} for nome, conf in ranking[:3]]
             confidence = top3_results[0]["confianca"] if top3_results else 0.0
             logging.info(f"IA local: {top3_results[0]['nome_cientifico'] if top3_results else '-'} "
