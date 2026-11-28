@@ -51,6 +51,17 @@ VISTAS = {
 }
 VISTA_PADRAO = "lista"
 
+# Tira (Mesa de luz): o lado da miniatura cresce com a altura da janela, de 88 a 136 px
+LADO_TIRA_MIN = VISTAS["tira"][0]
+LADO_TIRA_MAX = 136
+PROPORCAO_TIRA = 0.12
+
+
+def lado_tira_para(altura):
+    """Lado da miniatura da tira para uma janela (ou área) com esta altura."""
+    return max(LADO_TIRA_MIN, min(LADO_TIRA_MAX, round(altura * PROPORCAO_TIRA)))
+
+
 # Dados de cada item para o cartão (além do ícone e do texto completo)
 PAPEL_NOME = Qt.UserRole + 1
 PAPEL_LINHA2 = Qt.UserRole + 2
@@ -72,7 +83,7 @@ TEXTO_SITUACAO = {
 }
 
 
-def _miniatura(caminho, lado=max(lado for lado, _ in VISTAS.values()) * 2):
+def _miniatura(caminho, lado=LADO_TIRA_MAX * 2):
     """
     QImage quadrada (lado x lado) com a foto inteira centralizada e o resto transparente,
     ou None. Quadrada para que retrato e paisagem deem cartões do mesmo tamanho.
@@ -211,6 +222,7 @@ class PainelFila(QFrame):
         self._verificados = 0
         self._caminho_aberto = None
         self.vista = VISTA_PADRAO
+        self._lado_tira = LADO_TIRA_MIN
 
         # Três blocos (cabeçalho, lista, rodapé), um embaixo do outro. Na vista "tira", o
         # cabeçalho e o rodapé viram uma barra só, acima das miniaturas (que ficam com a largura toda)
@@ -298,6 +310,8 @@ class PainelFila(QFrame):
         lado, cartao = VISTAS[vista]
         lista = self.lista
         tira = vista == "tira"
+        if tira:
+            lado = self._lado_tira
         # Limites de tamanho de um layout anterior não valem no próximo
         self.setMinimumSize(0, 0)
         self.setMaximumSize(16777215, 16777215)
@@ -330,6 +344,18 @@ class PainelFila(QFrame):
         for i in range(len(self.fila)):
             self._atualizar_item(i)
         if tira:
+            self.ajustar_tira_vazia()
+
+    def definir_lado_tira(self, lado):
+        """Lado da miniatura na tira (a Mesa de luz passa `lado_tira_para(altura da área)`)."""
+        lado = max(LADO_TIRA_MIN, min(LADO_TIRA_MAX, int(lado)))
+        if lado == self._lado_tira:
+            return
+        self._lado_tira = lado
+        self._delegados["tira"].lado = lado
+        if self.vista == "tira":
+            self.lista.setIconSize(QSize(lado, lado))
+            self.lista.setGridSize(self._delegados["tira"].tamanho(self.lista.font()) + QSize(4, 4))
             self.ajustar_tira_vazia()
 
     def _montar_barra(self, tira):

@@ -154,3 +154,35 @@ def test_miniaturas_dos_layouts_existem():
     ids = list(LAYOUTS)
     faltando = [i for i in ids if not (RAIZ / "assets" / "layouts" / f"{i}.png").is_file()]
     assert not faltando
+
+
+def test_tira_cresce_com_a_altura_da_janela(app, tmp_path):
+    """Mesa de luz: miniaturas de 88 px em janela baixa e maiores em monitor grande (até 136 px)."""
+    from dataclasses import fields
+
+    from PIL import Image
+    from PySide6.QtWidgets import QApplication, QLabel
+    from ui.layouts import LAYOUTS, Paineis
+    from ui.widgets.painel_fila import LADO_TIRA_MAX, LADO_TIRA_MIN, PainelFila, lado_tira_para
+
+    assert lado_tira_para(600) == LADO_TIRA_MIN and lado_tira_para(5000) == LADO_TIRA_MAX
+    assert LADO_TIRA_MIN < lado_tira_para(1000) < LADO_TIRA_MAX
+    for nome in ("a.jpg", "b.jpg"):
+        Image.new("RGB", (40, 30), "white").save(tmp_path / nome)
+    paineis = Paineis(**{f.name: QLabel(f.name) for f in fields(Paineis)})
+    paineis.fila = PainelFila()
+    paineis.fila.carregar_pasta(tmp_path)
+    paineis.fila._parar_verificacao()
+    raiz = LAYOUTS["mesa_luz"].montar(paineis)
+    raiz.resize(1366, 690)
+    raiz.show()
+    QApplication.processEvents()
+    assert paineis.fila.lista.iconSize().width() == LADO_TIRA_MIN
+    baixa = paineis.fila.height()
+    raiz.resize(2560, 1400)
+    QApplication.processEvents()
+    assert paineis.fila.lista.iconSize().width() == lado_tira_para(raiz.height()) > LADO_TIRA_MIN
+    assert paineis.fila.height() > baixa
+    assert paineis.fila.lista.height() >= paineis.fila.lista.gridSize().height()
+    raiz.close()
+    paineis.fila.encerrar()
