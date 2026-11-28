@@ -386,6 +386,65 @@ class PortaFoto(QWidget):
         self._foto.setGeometry(x, 0, lado, lado)
 
 
+class ParFotos(QWidget):
+    """
+    Dois cards de foto quadrados do MESMO tamanho, lado a lado (sua foto | referência), com
+    um rodapé (botões) embaixo do segundo. O lado é o maior que cabe: metade da largura menos
+    o espaço, e a altura menos o rodapé. Os cards ficam fora de layout (como na `PortaFoto`),
+    então a foto não estica a janela; o par fica centralizado na largura e no topo.
+    """
+
+    LADO_MINIMO = 150
+
+    def __init__(self, primeiro, segundo, rodape=None, espaco=StyleManager.SPACING_MD,
+                 lado_minimo=None, parent=None):
+        super().__init__(parent)
+        self._espaco = espaco
+        self.lado_minimo = lado_minimo or self.LADO_MINIMO
+        self._cards = [primeiro, segundo]
+        self._rodape = rodape
+        for widget in (primeiro, segundo, rodape):
+            if widget is not None:
+                widget.setParent(self)
+                widget.show()
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setMinimumSize(2 * self.lado_minimo + espaco, self.lado_minimo + self._altura_rodape())
+
+    def _altura_rodape(self):
+        if self._rodape is None:
+            return 0
+        return self._rodape.sizeHint().height() + self._espaco
+
+    def contem(self, widget):
+        return widget is not None and widget.parentWidget() is self
+
+    def lado(self):
+        livre_largura = (self.width() - self._espaco) // 2
+        livre_altura = self.height() - self._altura_rodape()
+        return max(self.lado_minimo, min(livre_largura, livre_altura))
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        self.posicionar()
+
+    def showEvent(self, evento):
+        super().showEvent(evento)
+        self.posicionar()
+
+    def posicionar(self):
+        lado = self.lado()
+        x = max(0, (self.width() - 2 * lado - self._espaco) // 2)
+        for i, card in enumerate(self._cards):
+            if not self.contem(card):
+                continue
+            card.setMinimumWidth(0)  # como na PortaFoto: a altura o próprio card iguala à largura
+            card.setMaximumWidth(16777215)
+            card.setGeometry(x + i * (lado + self._espaco), 0, lado, lado)
+        if self.contem(self._rodape):
+            altura = self._rodape.sizeHint().height()
+            self._rodape.setGeometry(x + lado + self._espaco, lado + self._espaco, lado, altura)
+
+
 class ColunaFotos(QWidget):
     """
     Cards de foto (quadrados) empilhados e, embaixo, um widget de botões. O lado dos cards é
