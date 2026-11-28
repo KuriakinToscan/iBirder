@@ -14,6 +14,7 @@
 - Testes novos em `tests/test_diagramacao.py` (sobreposição, corte e bordas em 1920, 1366 e 1000 px).
 - **Fila de fotos com cartões iguais** (Mesa de luz e Trilha): cada foto é um cartão do mesmo tamanho, com a miniatura quadrada (a foto inteira, retrato ou paisagem), um selo da situação no canto (✓ gravada, ▶ aberta, » pulada) e duas linhas: o nome do arquivo e a espécie (ou a situação). Antes as miniaturas tinham tamanhos diferentes e a situação ficava cortada embaixo da foto, sem o nome do arquivo.
 - **Mais espaço para a fila na Mesa de luz**: a barra (Abrir pasta, resumo, Ir para a próxima ao gravar, Pular) fica numa linha acima das miniaturas, que usam a largura toda; a referência encolhe em janela baixa para a tira caber.
+- **Cartões das candidatas após busca manual**: ao pesquisar outra espécie pelo nome, o cartão da sugestão da IA deixava de estar certo mas continuava em destaque (borda e "✓ É esta"). Agora o destaque segue a espécie em conferência: vai para o cartão dela se for uma das candidatas, ou sai de todos.
 
 ### Removido
 - **Layout Quadro da sessão**. Quem o usava passa a abrir na **Mesa de luz**, que também trabalha a pasta inteira (`LAYOUTS_RENOMEADOS` em `core/config.py`). Saíram junto a vista "colunas" da fila e a lista de sessões anteriores, que só apareciam nele (a última pasta aberta continua lembrada).

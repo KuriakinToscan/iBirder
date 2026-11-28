@@ -179,3 +179,36 @@ def test_layout_cartoes_troca_de_pagina(app):
     assert controle.pagina == lc.FICHA
     assert all(r.text().startswith("✓") for r in controle.barra.rotulos)
     central.close()
+
+
+def test_busca_manual_tira_o_destaque_da_sugestao_da_ia(app):
+    """Busca manual de outra espécie: o cartão da IA deixa de aparecer como a escolha (bug de 28/11/2026)."""
+    from ui.widgets.cartao_candidata import PainelCartoes
+
+    estado = ei.EstadoIdentificacao()
+    painel = PainelCartoes(estado, baixar_fotos=False)
+    estado.foto_aberta("ave.jpg")
+    estado.identificacao_concluida(DADOS)
+    destaques = lambda: [c.destacada for c in painel.cartoes]  # noqa: E731
+    assert destaques() == [True, False, False]
+    assert painel.cartoes[0].btn_esta.text().startswith("✓")
+
+    # Espécie que não está entre as candidatas: nenhum cartão em destaque
+    estado.limpar(manter_foto=True)
+    estado.especie_digitada("Milvago chimachima")
+    assert len(painel.cartoes) == 3 and destaques() == [False, False, False]
+    assert painel.cartoes[0].btn_esta.property("class") == "secundario"
+    assert painel.cartoes[0].property("principal") == "false"
+    assert not painel.cartoes[0].btn_esta.text().startswith("✓")
+
+    # Espécie que é uma das candidatas: o destaque vai para ela
+    estado.limpar(manter_foto=True)
+    estado.especie_digitada("Turdus leucomelas")
+    assert destaques() == [False, True, False]
+    assert painel.cartoes[1].btn_esta.property("class") == "primario"
+
+    # Nova identificação: volta para a sugestão da IA
+    estado.foto_aberta("outra.jpg")
+    estado.identificacao_concluida(DADOS)
+    assert destaques() == [True, False, False]
+    estado.limpar()
