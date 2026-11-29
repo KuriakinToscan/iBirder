@@ -135,6 +135,9 @@ inclusive com Chrome headless).
   Animações: `definir_animacoes`/`animacoes_ativas` (config `"animacoes"`).
 - Controles de layout (`_Controle*`, QObject filho da raiz): ligar sinais do estado/fila (que sobrevivem ao layout) a
   MÉTODOS, nunca a lambdas; `JanelaPrincipal._desligar_controles` apaga os controles antes de montar o layout novo.
+- Procurar fotos novas (29/11/2026; Ajuda → "Procurar fotos novas em pastas...", Ctrl+Shift+F): `core/varredura_pastas.py`
+  (sem Qt; critério = `ler_registro` não None, o mesmo da fila) e `ui/dialogs/varredura_dialog.py` (QThread; "Abrir na fila"
+  chama `PainelFila.carregar_pasta` só nos layouts com fila). Não segue links/junções e pula pastas ocultas/de sistema.
 - Mesa de trabalho: `core/fila_fotos.py` (fila sem Qt) e `ui/widgets/painel_fila.py`, que segue o
   `EstadoIdentificacao` (foto aberta, gravada) e pede à janela para abrir a próxima. Não identificar
   em lote: o WikiAves proíbe operações massificadas (termos, item 13.3).

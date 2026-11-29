@@ -555,7 +555,7 @@ class JanelaPrincipal(QMainWindow):
         self.btn_ajuda.setFixedSize(40, 40)
         self.btn_ajuda.setProperty("class", "icon-btn")
         self.btn_ajuda.setCursor(Qt.PointingHandCursor)
-        self.btn_ajuda.setToolTip("Ajuda: manual e diagnóstico")
+        self.btn_ajuda.setToolTip("Ajuda: manual, procurar fotos novas e diagnóstico")
         caminho_help = self._obter_caminho_asset("icon_help.svg")
         if os.path.exists(caminho_help):
             StyleManager.definir_icone(self.btn_ajuda, caminho_help)
@@ -883,6 +883,7 @@ class JanelaPrincipal(QMainWindow):
         QShortcut(QKeySequence.Save, self, activated=self._atalho_gravar)
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self._atalho_buscar_especie)
         QShortcut(QKeySequence("Ctrl+Shift+O"), self, activated=self._atalho_abrir_pasta)
+        QShortcut(QKeySequence("Ctrl+Shift+F"), self, activated=self._procurar_fotos_novas)
 
     def _atalho_abrir_pasta(self):
         """Ctrl+Shift+O: abre uma pasta na fila (só nos layouts que têm a fila)."""
@@ -1015,9 +1016,20 @@ class JanelaPrincipal(QMainWindow):
         menu.addAction("Manual do usuário", self._abrir_manual)
         menu.addAction("Verificar atualizações", self._verificar_atualizacoes)
         menu.addSeparator()
+        menu.addAction("Procurar fotos novas em pastas...", self._procurar_fotos_novas)
+        menu.addSeparator()
         menu.addAction("Copiar diagnóstico", self._copiar_diagnostico)
         menu.addAction("Abrir pasta de logs", self._abrir_pasta_logs)
         menu.exec(self.btn_ajuda.mapToGlobal(self.btn_ajuda.rect().bottomLeft()))
+
+    def _procurar_fotos_novas(self):
+        """Ctrl+Shift+F ou menu Ajuda: lista as subpastas com fotos ainda não processadas e abre uma na fila."""
+        from ui.dialogs.varredura_dialog import DialogoVarredura
+        tem_fila = self.layout_atual is not None and "fila" in self.layout_atual.paineis_extras
+        dialogo = DialogoVarredura(self, permite_fila=tem_fila)
+        if dialogo.exec() and dialogo.pasta_para_fila and tem_fila:
+            self._mostrar_widget(self.painel_fila)  # na Trilha, a fila fica na 1ª etapa
+            self.painel_fila.carregar_pasta(dialogo.pasta_para_fila)
 
     def _verificar_atualizacoes(self):
         """Verificação manual de nova versão (ignora o intervalo de 24 h e a versão ignorada)."""

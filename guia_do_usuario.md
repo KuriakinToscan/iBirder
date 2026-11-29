@@ -138,6 +138,7 @@ Ao terminar, o número da observação é gravado na foto (*iBirder > Publicacao
 - **Ctrl+S:** gravar os dados na fotografia (quando o botão Gravar está liberado).
 - **Ctrl+K:** ir para o campo **Nome Científico** e buscar uma espécie.
 - **Ctrl+Shift+O:** abrir uma pasta na fila de fotos (layouts **Trilha**, **Mesa de luz** e **Foco**).
+- **Ctrl+Shift+F:** procurar fotos novas numa pasta e nas subpastas (veja **Onde estão as fotos novas**, abaixo).
 - **←** e **→:** foto anterior e seguinte da pasta (layouts **Mesa de luz** e **Foco**).
 - No layout **Foco**: **I** abre e fecha a ficha, **F** mostra ou esconde a fila, **+**, **−** e **0** dão zoom na foto (ou a roda do mouse), **?** ou **F1** mostra a lista de atalhos e **Esc** fecha o que estiver aberto.
 - **Alt+→** e **Alt+←:** avançar e voltar uma etapa (layout **Trilha**).
@@ -184,6 +185,17 @@ Modo, paleta e layout mudam na hora, enquanto você escolhe. **Animações** lig
 Nas miniaturas (Mesa de luz e Trilha), cada foto mostra o nome do arquivo e, embaixo, a espécie ou a situação; o selo no canto indica **✓** gravada, **▶** aberta e **»** pulada.
 
 > A identificação continua sendo feita uma foto por vez, a que está aberta: o iBirder não consulta o WikiAves em lote.
+
+### Onde estão as fotos novas
+
+Para um acervo com muitas pastas (viagens, dias, cartões de memória), o iBirder mostra em quais subpastas ainda há fotos sem processar.
+
+1. No botão de ajuda (**?**), escolha **Procurar fotos novas em pastas...** (ou **Ctrl+Shift+F**).
+2. Clique em **Escolher pasta...** e indique a pasta principal do acervo. O iBirder olha todas as subpastas e lista, para cada uma, **Fotos novas**, **Já processadas** e **Total**. A lista aparece enquanto a busca anda; **Parar** interrompe.
+3. Clique no título de uma coluna para ordenar (por exemplo, as pastas com mais fotos novas primeiro). **Mostrar também as pastas sem fotos novas** inclui as que já estão em dia.
+4. Selecione uma pasta e clique em **Abrir na fila** (ou clique duas vezes) para trabalhá-la foto por foto (layouts **Trilha**, **Mesa de luz** e **Foco**), ou em **Mostrar no Explorador**.
+
+Conta como processada a foto que tem os dados gravados pelo iBirder (**Gravar Dados na Fotografia**), o mesmo critério do **✓ Já tinha registro** da fila. Só entram fotos JPG e PNG; pastas ocultas e de sistema (como a Lixeira) ficam de fora, e atalhos de pasta não são seguidos. Pastas que o Windows não deixa ler aparecem listadas no fim, e a busca continua nas outras. Nada é alterado nas fotos.
 
 ### Novas versões
 

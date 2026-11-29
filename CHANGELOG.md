@@ -2,6 +2,12 @@
 
 ## Próxima versão (em desenvolvimento)
 
+### Procurar fotos novas em pastas
+- **Novo: Ajuda → Procurar fotos novas em pastas... (Ctrl+Shift+F)**: escolhida uma pasta, o iBirder percorre todas as subpastas e lista as que têm fotos JPG/PNG sem registro do iBirder, com **Fotos novas**, **Já processadas** e **Total** (colunas ordenáveis). **Abrir na fila** leva a pasta para a fila (Trilha, Mesa de luz e Foco); **Mostrar no Explorador** abre no Windows.
+- Critério de processada: o mesmo da fila (`registro_ibirder.ler_registro`: palavras-chave `iBirder|...` no XMP ou o comentário "Registrado via iBirder"). Foto que não abre conta como nova.
+- A busca roda numa thread (a janela não trava), mostra o progresso, pode ser interrompida e continua quando uma pasta não pode ser lida (listada no fim). Ignora pastas ocultas e de sistema e não segue links nem junções de pasta (evita voltas infinitas). Só lê metadados: nada é identificado nem gravado.
+- Código sem Qt em `core/varredura_pastas.py`; diálogo em `ui/dialogs/varredura_dialog.py`; testes em `tests/test_varredura_pastas.py`.
+
 ### A IA local aprende com as fotos gravadas
 - **Memória das fotos conferidas** (`core/memoria_ia.py`): ao gravar uma foto com espécie, o embedding de imagem do BioCLIP (512 números, ~1 KB) vai para `memoria_ia.npz` na pasta de dados do usuário. Na identificação local seguinte, cada espécie já confirmada ganha um bônus nos logits proporcional à semelhança com a foto confirmada mais parecida: `alfa x exp(-beta x (1 - cosseno))` (adaptador de cache sem treino, no estilo do Tip-Adapter). Nada de treino, download ou modelo novo; o instalador não cresce.
 - Só espécie confirmada entra (gênero, família e ordem não); foto gravada de novo troca a espécie; até 50 fotos por espécie (as mais antigas saem) e 20 mil no total. Espécie confirmada fora da lista do Brasil passa a ser candidata. A memória vale para um modelo: com outra Release de modelo, a antiga é guardada à parte.
