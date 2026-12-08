@@ -210,3 +210,33 @@ def test_painel_informa_os_indices_visiveis(ambiente, tmp_path):
     paineis.fila.lista.scrollToBottom()
     QApplication.processEvents()
     assert 39 in paineis.fila.indices_visiveis()
+
+
+def test_pular_acompanha_as_fotos_ja_registradas(ambiente, tmp_path, monkeypatch):
+    """Depois da 1ª passada, a foto com registro deixa de ser pendente: sem outra, o Pular desabilita."""
+    from modules.step6_persistence import registro_ibirder
+    from ui.layouts.trilha import LayoutTrilha
+
+    monkeypatch.setattr(registro_ibirder, "ler_registro", lambda c: (
+        {"dados": {("Taxonomia", "ScientificName"): "Pitangus sulphuratus"}} if c.name == "IMG_01.jpg" else None))
+    paineis, estado = ambiente
+    central = _montar(LayoutTrilha(), paineis, estado)
+    _carregar(paineis.fila, _pasta(tmp_path, n=2))
+    assert paineis.fila.fila.atual == 0
+    pular = central.controle_trilha.btn_pular
+    assert pular.isVisible() and not pular.isEnabled()
+
+
+def test_indices_visiveis_no_meio_da_fila(ambiente, tmp_path):
+    from ui.layouts.trilha import LayoutTrilha
+
+    paineis, estado = ambiente
+    _montar(LayoutTrilha(), paineis, estado)
+    _carregar(paineis.fila, _pasta(tmp_path, n=60))
+    lista = paineis.fila.lista
+    lista.scrollToItem(lista.item(30))
+    QApplication.processEvents()
+    area = lista.viewport().rect()
+    reais = [i for i in range(lista.count()) if lista.visualRect(lista.model().index(i, 0)).intersects(area)]
+    visiveis = paineis.fila.indices_visiveis()
+    assert visiveis[:len(reais)] == reais  # as que estão à vista vêm primeiro, em ordem

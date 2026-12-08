@@ -34,7 +34,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 from PySide6.QtCore import QPoint, QRect, QSettings, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QFontMetrics, QIcon, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QBoxLayout, QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QApplication, QBoxLayout, QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
                                QListView, QListWidget, QListWidgetItem, QPushButton, QStyle,
                                QStyledItemDelegate, QStyleOptionViewItem, QVBoxLayout, QWidget)
 
@@ -103,7 +103,7 @@ def _miniatura(caminho, lado=LADO_MINIATURA_MAX):
     """
     QImage RGB com a foto inteira e o maior lado igual a `lado`, ou None. Sem moldura
     transparente: o cartão centraliza a imagem no quadrado (todos os cartões têm o mesmo
-    tamanho), e a memória cai para menos da metade (3 bytes por pixel, só a área da foto).
+    tamanho). Só a área da foto, no tamanho exibido: a memória cai de 4 a 6 vezes.
     """
     try:
         with Image.open(caminho) as img:
@@ -500,7 +500,8 @@ class PainelFila(QFrame):
         self.lbl_resumo.setText(f"Verificando as fotos... 0 de {len(self.fila)}")
         self._geracao += 1
         self._verificados = 0
-        escala = self.devicePixelRatioF() if self.isVisible() else 1.0
+        tela = self.screen() or QApplication.primaryScreen()
+        escala = tela.devicePixelRatio() if tela is not None else 1.0  # vale com o painel escondido
         self._verificador = VerificadorFila(self._geracao, [it.caminho for it in self.fila.itens], self,
                                             lado=lado_miniatura(escala))
         self._verificador.registro_verificado.connect(self._ao_verificar_registro)
@@ -524,7 +525,7 @@ class PainelFila(QFrame):
             self.fila.marcar(indice, ff.JA_GRAVADA, especie=especie)
             self._atualizar_item(indice)
         self._verificados += 1
-        if self._verificados % 50 == 0:  # pasta grande: mostra que está andando sem redesenhar a cada foto
+        if self._verificados % 50 == 0 or self._verificados == len(self.fila):  # pasta grande: mostra que está andando sem redesenhar a cada foto
             self.lbl_resumo.setText(f"Verificando as fotos... {self._verificados} de {len(self.fila)}")
 
     def _ao_concluir_registros(self, geracao):
@@ -554,10 +555,12 @@ class PainelFila(QFrame):
         ultimo = lista.indexAt(area.bottomRight() - QPoint(2, 2)).row()
         if primeiro < 0:
             primeiro = 0
-        if ultimo < 0:  # última linha incompleta ou área maior que a fila
-            ultimo = max(primeiro, max((i for i in range(primeiro, total)
-                                        if lista.visualRect(lista.model().index(i, 0)).intersects(area)),
-                                       default=primeiro))
+        if ultimo < 0:  # última linha incompleta ou área maior que a fila: anda até sair da área
+            ultimo = primeiro
+            for i in range(primeiro + 1, total):
+                if not lista.visualRect(lista.model().index(i, 0)).intersects(area):
+                    break
+                ultimo = i
         janela = ultimo - primeiro + 1
         fim = min(total - 1, ultimo + margem * janela)
         inicio = max(0, primeiro - margem * janela)
