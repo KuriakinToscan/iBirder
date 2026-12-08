@@ -118,16 +118,18 @@ def test_fila_troca_de_vista(app, tmp_path):
 
 
 def test_cartoes_da_fila_do_mesmo_tamanho(app, tmp_path):
-    """Retrato e paisagem dão miniaturas quadradas iguais; o texto cabe no cartão."""
+    """Retrato e paisagem dão cartões do mesmo tamanho; o texto cabe no cartão."""
     from PIL import Image
     from PySide6.QtWidgets import QStyleOptionViewItem
-    from ui.widgets.painel_fila import VISTAS, PainelFila, _miniatura
+    from ui.widgets.painel_fila import LADO_MINIATURA_MAX, VISTAS, PainelFila, _miniatura
 
     Image.new("RGB", (300, 400), "white").save(tmp_path / "retrato.jpg")
     Image.new("RGB", (400, 225), "white").save(tmp_path / "paisagem_com_nome_bem_comprido_de_camera.jpg")
-    tamanhos = {(_miniatura(tmp_path / n).width(), _miniatura(tmp_path / n).height())
-                for n in ("retrato.jpg", "paisagem_com_nome_bem_comprido_de_camera.jpg")}
-    assert len(tamanhos) == 1 and len({*next(iter(tamanhos))}) == 1  # quadradas e iguais
+    # A miniatura guarda só a foto (sem moldura transparente) e cabe no mesmo quadrado;
+    # quem iguala os cartões é o delegado (abaixo)
+    for nome in ("retrato.jpg", "paisagem_com_nome_bem_comprido_de_camera.jpg"):
+        imagem = _miniatura(tmp_path / nome)
+        assert max(imagem.width(), imagem.height()) == LADO_MINIATURA_MAX
 
     painel = PainelFila()
     painel.carregar_pasta(tmp_path)

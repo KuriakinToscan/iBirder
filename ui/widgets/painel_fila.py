@@ -28,11 +28,12 @@ canto e duas linhas (nome do arquivo; espécie ou situação).
 """
 
 import logging
+import threading
 from pathlib import Path
 
 from PIL import Image, ImageOps
-from PySide6.QtCore import QRect, QSettings, QSize, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QFontMetrics, QIcon, QImage, QPainter, QPixmap
+from PySide6.QtCore import QPoint, QRect, QSettings, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QFontMetrics, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QBoxLayout, QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
                                QListView, QListWidget, QListWidgetItem, QPushButton, QStyle,
                                QStyledItemDelegate, QStyleOptionViewItem, QVBoxLayout, QWidget)
@@ -66,6 +67,7 @@ def lado_tira_para(altura):
 PAPEL_NOME = Qt.UserRole + 1
 PAPEL_LINHA2 = Qt.UserRole + 2
 PAPEL_SELO = Qt.UserRole + 3
+PAPEL_ATUAL = Qt.UserRole + 4  # foto aberta: moldura no cartão
 
 # Selo da situação: (símbolo, token do fundo, token do símbolo); pendente não tem selo
 SELOS = {
@@ -83,20 +85,33 @@ TEXTO_SITUACAO = {
 }
 
 
-def _miniatura(caminho, lado=LADO_TIRA_MAX * 2):
+# Teto do lado da miniatura em memória (tira de 136 px numa tela com escala de 200%)
+LADO_MINIATURA_MAX = 2 * LADO_TIRA_MAX
+# Atraso para refazer a prioridade das miniaturas enquanto a pessoa rola a fila
+ATRASO_PRIORIDADE_MS = 150
+
+
+def lado_miniatura(escala=1.0):
     """
-    QImage quadrada (lado x lado) com a foto inteira centralizada e o resto transparente,
-    ou None. Quadrada para que retrato e paisagem deem cartões do mesmo tamanho.
+    Lado (px) da miniatura guardada em memória: o maior lado exibido (tira, 136 px) vezes a
+    escala da tela do Windows, até 272 px. Mais que isso só gasta memória.
+    """
+    return min(LADO_MINIATURA_MAX, round(LADO_TIRA_MAX * max(1.0, float(escala))))
+
+
+def _miniatura(caminho, lado=LADO_MINIATURA_MAX):
+    """
+    QImage RGB com a foto inteira e o maior lado igual a `lado`, ou None. Sem moldura
+    transparente: o cartão centraliza a imagem no quadrado (todos os cartões têm o mesmo
+    tamanho), e a memória cai para menos da metade (3 bytes por pixel, só a área da foto).
     """
     try:
         with Image.open(caminho) as img:
             img.draft("RGB", (lado, lado))  # JPEG: decodifica direto em escala menor
             img = ImageOps.exif_transpose(img).convert("RGB")
             img.thumbnail((lado, lado))
-            tela = Image.new("RGBA", (lado, lado), (0, 0, 0, 0))
-            tela.paste(img, ((lado - img.width) // 2, (lado - img.height) // 2))
-            dados = tela.tobytes()
-            return QImage(dados, lado, lado, 4 * lado, QImage.Format_RGBA8888).copy()
+            largura, altura = img.size
+            return QImage(img.tobytes(), largura, altura, 3 * largura, QImage.Format_RGB888).copy()
     except Exception as e:
         logging.debug(f"Fila de fotos: sem miniatura para {caminho}: {e}")
         return None
@@ -153,6 +168,11 @@ class DelegadoCartaoFila(QStyledItemDelegate):
             painter.setPen(StyleManager.qcor("borda"))
             painter.setBrush(StyleManager.qcor("superficie_alt"))
             painter.drawRoundedRect(foto.adjusted(4, 4, -4, -4), 6, 6)
+        if index.data(PAPEL_ATUAL):
+            # Foto aberta: moldura na cor de destaque, além do selo e do negrito (não só cor)
+            painter.setPen(QPen(StyleManager.qcor("destaque"), 2))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRoundedRect(QRect(ret).adjusted(2, 2, -2, -2), 8, 8)
         selo = SELOS.get(index.data(PAPEL_SELO))
         if selo:
             simbolo, token_fundo, token_texto = selo
@@ -185,14 +205,40 @@ class DelegadoCartaoFila(QStyledItemDelegate):
 
 
 class VerificadorFila(QThread):
-    """Lê miniatura e registro do iBirder de cada foto, sem travar a interface."""
+    """
+    Lê o registro do iBirder e a miniatura de cada foto, sem travar a interface, em duas
+    passadas: primeiro os registros de todas (rápido, ~0,1 ms por foto), para a fila saber
+    o que já foi gravado e abrir a primeira pendente; depois as miniaturas (~35 ms por foto
+    de 24 MP), começando pelas que estão à vista (`priorizar`).
+    """
 
-    item_verificado = Signal(int, int, bool, str, QImage)  # geração, índice, já gravada, espécie, miniatura
+    registro_verificado = Signal(int, int, bool, str)  # geração, índice, já gravada, espécie
+    registros_concluidos = Signal(int)                 # geração
+    miniatura_pronta = Signal(int, int, QImage)        # geração, índice, miniatura (nula se falhou)
 
-    def __init__(self, geracao, caminhos, parent=None):
+    def __init__(self, geracao, caminhos, parent=None, lado=LADO_MINIATURA_MAX):
         super().__init__(parent)
         self.geracao = geracao
         self.caminhos = list(caminhos)
+        self.lado = lado
+        self._trava = threading.Lock()
+        self._prioridade = []
+
+    def priorizar(self, indices):
+        """Índices a ler antes dos outros (os visíveis na fila); pode ser chamado de outra thread."""
+        with self._trava:
+            self._prioridade = [i for i in indices if 0 <= i < len(self.caminhos)]
+
+    def _proximo(self, pendentes):
+        with self._trava:
+            while self._prioridade:
+                indice = self._prioridade.pop(0)
+                if indice in pendentes:
+                    pendentes.discard(indice)
+                    return indice
+        indice = min(pendentes)
+        pendentes.discard(indice)
+        return indice
 
     def run(self):
         from modules.step6_persistence.registro_ibirder import ler_registro
@@ -201,8 +247,15 @@ class VerificadorFila(QThread):
                 return
             registro = ler_registro(caminho)
             especie = (registro or {}).get("dados", {}).get(("Taxonomia", "ScientificName"), "")
-            self.item_verificado.emit(self.geracao, i, registro is not None, especie,
-                                      _miniatura(caminho) or QImage())
+            self.registro_verificado.emit(self.geracao, i, registro is not None, especie)
+        self.registros_concluidos.emit(self.geracao)
+        pendentes = set(range(len(self.caminhos)))
+        while pendentes:
+            if self.isInterruptionRequested():
+                return
+            indice = self._proximo(pendentes)
+            self.miniatura_pronta.emit(self.geracao, indice,
+                                       _miniatura(self.caminhos[indice], self.lado) or QImage())
 
 
 class PainelFila(QFrame):
@@ -210,6 +263,7 @@ class PainelFila(QFrame):
 
     abrir_foto = Signal(str)
     atual_ativada = Signal()  # clique na foto que já está aberta (não abre de novo)
+    fila_alterada = Signal()  # pasta carregada, foto aberta, gravada ou pulada (botões de fora acompanham)
 
     def __init__(self, estado=None, parent=None):
         super().__init__(parent)
@@ -265,7 +319,7 @@ class PainelFila(QFrame):
         self.lbl_resumo.setWordWrap(True)
         StyleManager.estilizar(self.lbl_resumo, "color: var(--texto_secundario); font-size: 12px;")
         self.lbl_resumo.setVisible(False)
-        layout_cabecalho.addWidget(self.lbl_resumo, 1)
+        layout_cabecalho.addWidget(self.lbl_resumo)
 
         self.lista = QListWidget()
         self.lista.setObjectName("lista_fila")
@@ -277,6 +331,13 @@ class PainelFila(QFrame):
         self._delegados = {vista: DelegadoCartaoFila(lado, self.lista)
                            for vista, (lado, cartao) in VISTAS.items() if cartao}
         layout.addWidget(self.lista, 1)
+        # Ao rolar, as miniaturas que entram à vista passam na frente (com um pequeno atraso)
+        self._timer_prioridade = QTimer(self)
+        self._timer_prioridade.setSingleShot(True)
+        self._timer_prioridade.setInterval(ATRASO_PRIORIDADE_MS)
+        self._timer_prioridade.timeout.connect(self._priorizar_visiveis)
+        self.lista.verticalScrollBar().valueChanged.connect(self._agendar_prioridade)
+        self.lista.horizontalScrollBar().valueChanged.connect(self._agendar_prioridade)
 
         self._bloco_rodape = QWidget()
         layout_rodape = QBoxLayout(QBoxLayout.TopToBottom, self._bloco_rodape)
@@ -318,6 +379,9 @@ class PainelFila(QFrame):
         lista.setMinimumHeight(0)
         lista.setMaximumHeight(16777215)
         lista.setIconSize(QSize(lado, lado))
+        # A tira vazia esconde a lista (ajustar_tira_vazia); as outras vistas sempre a mostram
+        lista.setVisible(True)
+        self.mostrar_pular(True)  # cada layout decide de novo (a Trilha usa o da barra inferior)
         self._montar_barra(tira)
         if not cartao:
             lista.setItemDelegate(self._delegado_texto)
@@ -345,6 +409,10 @@ class PainelFila(QFrame):
             self._atualizar_item(i)
         if tira:
             self.ajustar_tira_vazia()
+
+    def mostrar_pular(self, visivel):
+        """Mostra ou esconde o Pular do próprio painel (a Trilha tem o dela, na barra inferior)."""
+        self.btn_pular.setVisible(visivel)
 
     def definir_lado_tira(self, lado):
         """Lado da miniatura na tira (a Mesa de luz passa `lado_tira_para(altura da área)`)."""
@@ -432,8 +500,13 @@ class PainelFila(QFrame):
         self.lbl_resumo.setText(f"Verificando as fotos... 0 de {len(self.fila)}")
         self._geracao += 1
         self._verificados = 0
-        self._verificador = VerificadorFila(self._geracao, [it.caminho for it in self.fila.itens], self)
-        self._verificador.item_verificado.connect(self._ao_verificar_item)
+        escala = self.devicePixelRatioF() if self.isVisible() else 1.0
+        self._verificador = VerificadorFila(self._geracao, [it.caminho for it in self.fila.itens], self,
+                                            lado=lado_miniatura(escala))
+        self._verificador.registro_verificado.connect(self._ao_verificar_registro)
+        self._verificador.registros_concluidos.connect(self._ao_concluir_registros)
+        self._verificador.miniatura_pronta.connect(self._ao_receber_miniatura)
+        self._verificador.priorizar(self.indices_visiveis())
         self._verificador.start()
         self._atualizar_botoes()
 
@@ -443,22 +516,60 @@ class PainelFila(QFrame):
             self._verificador.wait(2000)
         self._verificador = None
 
-    def _ao_verificar_item(self, geracao, indice, ja_gravada, especie, miniatura):
+    def _ao_verificar_registro(self, geracao, indice, ja_gravada, especie):
         if geracao != self._geracao or indice >= len(self.fila):
             return  # resposta de uma pasta anterior
         item = self.fila.itens[indice]
         if ja_gravada and item.situacao == ff.PENDENTE:
             self.fila.marcar(indice, ff.JA_GRAVADA, especie=especie)
-        if not miniatura.isNull():
-            self.lista.item(indice).setIcon(QIcon(QPixmap.fromImage(miniatura)))
-        self._atualizar_item(indice)
+            self._atualizar_item(indice)
         self._verificados += 1
-        if self._verificados < len(self.fila):
+        if self._verificados % 50 == 0:  # pasta grande: mostra que está andando sem redesenhar a cada foto
             self.lbl_resumo.setText(f"Verificando as fotos... {self._verificados} de {len(self.fila)}")
+
+    def _ao_concluir_registros(self, geracao):
+        """Registros lidos: resumo final e a primeira pendente abre já (as miniaturas seguem chegando)."""
+        if geracao != self._geracao:
             return
         self._atualizar_resumo()
         if self.fila.atual is None:
             self.ir_para_proxima()
+
+    def _ao_receber_miniatura(self, geracao, indice, miniatura):
+        if geracao != self._geracao or indice >= len(self.fila) or miniatura.isNull():
+            return
+        self.lista.item(indice).setIcon(QIcon(QPixmap.fromImage(miniatura)))
+
+    def indices_visiveis(self, margem=1):
+        """
+        Índices das fotos à vista na fila, mais `margem` "telas" de vizinhança, em ordem
+        (para as miniaturas visíveis serem lidas primeiro).
+        """
+        lista = self.lista
+        total = lista.count()
+        if total == 0:
+            return []
+        area = lista.viewport().rect()
+        primeiro = lista.indexAt(area.topLeft() + QPoint(2, 2)).row()
+        ultimo = lista.indexAt(area.bottomRight() - QPoint(2, 2)).row()
+        if primeiro < 0:
+            primeiro = 0
+        if ultimo < 0:  # última linha incompleta ou área maior que a fila
+            ultimo = max(primeiro, max((i for i in range(primeiro, total)
+                                        if lista.visualRect(lista.model().index(i, 0)).intersects(area)),
+                                       default=primeiro))
+        janela = ultimo - primeiro + 1
+        fim = min(total - 1, ultimo + margem * janela)
+        inicio = max(0, primeiro - margem * janela)
+        return list(range(primeiro, ultimo + 1)) + list(range(ultimo + 1, fim + 1)) + list(range(inicio, primeiro))
+
+    def _agendar_prioridade(self, *_):
+        if self._verificador is not None and self._verificador.isRunning():
+            self._timer_prioridade.start()
+
+    def _priorizar_visiveis(self):
+        if self._verificador is not None and self._verificador.isRunning():
+            self._verificador.priorizar(self.indices_visiveis())
 
     # --- Navegação ---
 
@@ -568,15 +679,18 @@ class PainelFila(QFrame):
         linha.setData(PAPEL_NOME, item.nome)
         linha.setData(PAPEL_LINHA2, item.especie or situacao)
         linha.setData(PAPEL_SELO, selo)
+        linha.setData(PAPEL_ATUAL, indice == self.fila.atual)
         fonte = linha.font()
         fonte.setBold(indice == self.fila.atual)
         linha.setFont(fonte)
 
     def _atualizar_resumo(self):
         self.lbl_resumo.setText(self.fila.resumo())
+        self.fila_alterada.emit()
 
     def _atualizar_botoes(self):
         self.btn_pular.setEnabled(bool(self.fila.itens))
+        self.fila_alterada.emit()
 
     def encerrar(self):
         """Para a verificação em andamento (ao fechar a janela)."""
