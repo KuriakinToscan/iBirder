@@ -2,6 +2,12 @@
 
 ## Próxima versão (em desenvolvimento)
 
+### Fila de fotos: miniaturas de volta na Trilha e Pular na barra inferior
+- **Correção**: depois de passar pela Mesa de luz com a fila vazia, a Trilha (e o Foco) mostravam a fila sem nenhuma foto, só com o resumo no meio do painel. A tira escondia a lista e as outras vistas não a mostravam de novo (`PainelFila.definir_vista`).
+- **Pular na barra inferior da Trilha** (ao lado do Continuar, **Alt+P**): aparece com uma pasta aberta, nas etapas 1 a 5 enquanto a foto não foi gravada; depois de gravar, o Continuar já é "Próxima foto". Desabilitado quando não há outra pendente. Na Trilha, o Pular do painel sai (um só por tela); no Foco e na Mesa de luz continua no painel.
+- **Foto aberta com moldura** na cor de destaque do tema, além do ▶ e do negrito.
+- **Pastas grandes mais leves**: os registros do iBirder são lidos primeiro (a primeira pendente abre sem esperar as miniaturas); as miniaturas vêm depois, começando pelas que estão à vista (e as que entram à vista ao rolar). Cada miniatura é guardada no tamanho exibido vezes a escala da tela (136 a 272 px), sem moldura transparente: de 4 a 6 vezes menos memória numa tela a 100% (antes, 296 KB por foto, ~150 MB para 500 fotos).
+
 ### A IA local aprende com as fotos gravadas
 - **Memória das fotos conferidas** (`core/memoria_ia.py`): ao gravar uma foto com espécie, o embedding de imagem do BioCLIP (512 números, ~1 KB) vai para `memoria_ia.npz` na pasta de dados do usuário. Na identificação local seguinte, cada espécie já confirmada ganha um bônus nos logits proporcional à semelhança com a foto confirmada mais parecida: `alfa x exp(-beta x (1 - cosseno))` (adaptador de cache sem treino, no estilo do Tip-Adapter). Nada de treino, download ou modelo novo; o instalador não cresce.
 - Só espécie confirmada entra (gênero, família e ordem não); foto gravada de novo troca a espécie; até 50 fotos por espécie (as mais antigas saem) e 20 mil no total. Espécie confirmada fora da lista do Brasil passa a ser candidata. A memória vale para um modelo: com outra Release de modelo, a antiga é guardada à parte.

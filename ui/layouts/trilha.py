@@ -154,10 +154,16 @@ class _ControleTrilha(QObject):
         self.pilha = pilha
         self.lateral = lateral
         self.lbl_sobretitulo, self.lbl_titulo, self.lbl_subtitulo, self.lbl_situacao = textos
-        self.btn_voltar, self.btn_continuar = rodape
+        self.btn_voltar, self.btn_continuar, self.btn_pular = rodape
         self.porta_fotos = porta_fotos  # página -> layout onde o card da foto entra
         self.btn_voltar.clicked.connect(self.voltar)
         self.btn_continuar.clicked.connect(self.continuar)
+        self.btn_pular.clicked.connect(self.pular)
+        # Na Trilha o Pular fica na barra inferior: um só por tela
+        if hasattr(p.fila, "mostrar_pular"):
+            p.fila.mostrar_pular(False)
+        if hasattr(p.fila, "fila_alterada"):
+            p.fila.fila_alterada.connect(self.atualizar)  # método: o painel sobrevive ao layout
         # Outra parte do app pode trocar a página (Ctrl+K leva ao campo do nome, na página 3)
         pilha.currentChanged.connect(lambda _: self.atualizar())
         if estado is not None:
@@ -221,6 +227,15 @@ class _ControleTrilha(QObject):
     def voltar(self):
         if self.pagina > ESCOLHER:
             self.ir_para(self.pagina - 1)
+
+    def _fila(self):
+        """A fila da pasta aberta (FilaFotos), ou None."""
+        return getattr(self.p.fila, "fila", None)
+
+    def pular(self):
+        """Pular (barra inferior, Alt+P): deixa a foto para depois e abre a próxima pendente."""
+        if self.btn_pular.isVisible() and self.btn_pular.isEnabled():
+            self.p.fila.pular()
 
     def continuar(self):
         if self.pagina == GRAVAR:
@@ -304,6 +319,14 @@ class _ControleTrilha(QObject):
         self.lbl_situacao.setText(_nome_arquivo(caminho) or "Nenhuma foto aberta")
 
         self.btn_voltar.setVisible(pagina > ESCOLHER)
+        # Pular: só com pasta aberta e antes de gravar (depois, o Continuar já é "Próxima foto")
+        fila = self._fila()
+        tem_pasta = fila is not None and bool(fila.itens)
+        tem_proxima = tem_pasta and fila.proxima() is not None
+        self.btn_pular.setVisible(tem_pasta and not gravada)
+        self.btn_pular.setEnabled(tem_proxima)
+        self.btn_pular.setToolTip("Deixar esta foto para depois e abrir a próxima pendente da pasta (Alt+P)"
+                                  if tem_proxima else "Não há outra foto pendente nesta pasta")
         self.btn_continuar.setText(self._texto_continuar(pagina))
         if pagina == GRAVAR:
             # Antes de gravar, a ação principal é o botão Gravar da própria página
@@ -486,6 +509,13 @@ class LayoutTrilha(Layout):
         lbl_situacao = QLabel()
         lbl_situacao.setObjectName("trilha_situacao")
         rodape.adicionar_esquerda(lbl_situacao)
+        btn_pular = QPushButton("Pular  »")
+        btn_pular.setObjectName("trilha_pular")
+        btn_pular.setProperty("class", "secundario")
+        btn_pular.setCursor(Qt.PointingHandCursor)
+        btn_pular.setShortcut("Alt+P")
+        btn_pular.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        rodape.adicionar_direita(btn_pular)
         btn_continuar = QPushButton("Continuar  ›")
         btn_continuar.setProperty("class", "primario")
         btn_continuar.setCursor(Qt.PointingHandCursor)
@@ -502,7 +532,7 @@ class LayoutTrilha(Layout):
         corpo.addWidget(lateral)
         corpo.addWidget(principal, 1)
 
-        controle = _ControleTrilha(raiz, p, estado, pilha, lateral, (btn_voltar, btn_continuar),
+        controle = _ControleTrilha(raiz, p, estado, pilha, lateral, (btn_voltar, btn_continuar, btn_pular),
                                    (lbl_sobretitulo, lbl_titulo, lbl_subtitulo, lbl_situacao), porta_fotos)
         raiz.controle_trilha = controle  # para testes e para a janela
         return raiz

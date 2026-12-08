@@ -125,7 +125,10 @@ inclusive com Chrome headless).
   `LAYOUTS_RENOMEADOS`. Não há mais vista "colunas" nem lista de pastas recentes. Fila: vistas "lista" (Foco), "tira"
   (Mesa de luz; barra acima das miniaturas; lado pela altura da janela, `lado_tira_para`, 88 a 136 px) e "grade" (Trilha); nas duas últimas, `DelegadoCartaoFila` desenha cartões
   de tamanho fixo (miniatura quadrada com a foto inteira, selo da situação, nome do arquivo + espécie/situação).
-  Ativar a foto já aberta emite `PainelFila.atual_ativada` e não reabre. `tests/conftest.py` desvia o QSettings do painel
+  Ativar a foto já aberta emite `PainelFila.atual_ativada` e não reabre. Verificador em duas passadas (registros, depois miniaturas
+  priorizadas pelas visíveis, `indices_visiveis`/`priorizar`), miniatura RGB no lado `lado_miniatura(escala)`. A tira
+  vazia esconde a lista: `definir_vista` sempre a mostra de novo. Na Trilha o Pular é da barra inferior (Alt+P;
+  `mostrar_pular(False)` no painel, `fila_alterada` atualiza o botão). `tests/conftest.py` desvia o QSettings do painel
   para um .ini temporário.
 - Foco (`ui/layouts/foco.py`, revisto em 28/11/2026): `PalcoFoto` (QGraphicsView) espelha o card da foto pelo sinal
   `ImageCardWidget.imagem_alterada`; o card fica guardado num widget escondido (não aparece duas vezes). Nada flutua sobre
