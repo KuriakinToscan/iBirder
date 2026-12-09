@@ -24,7 +24,7 @@ from pathlib import Path
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                              QHBoxLayout, QPushButton, QLabel, QFileDialog,
                              QScrollArea, QFrame, QMessageBox, QLineEdit, QStatusBar, QCheckBox, QStackedWidget,
-                             QTabWidget)
+                             QTabWidget, QDialog)
 from PySide6.QtCore import Qt, QTimer, QSettings, QUrl
 from PySide6.QtGui import (QDesktopServices, QKeySequence, QShortcut
 )
@@ -495,7 +495,7 @@ class JanelaPrincipal(QMainWindow):
         self.btn_reload = cabecalho.btn_reload
         self.btn_ajuda = cabecalho.btn_ajuda
         self.btn_config = cabecalho.btn_config
-        self.btn_reload.clicked.connect(self._resetar_interface)
+        self.btn_reload.clicked.connect(self._ao_clicar_recomecar)
         self.btn_ajuda.clicked.connect(self._abrir_menu_ajuda)
         self.btn_config.clicked.connect(self._abrir_configuracoes)
         StyleManager.sinal_tema_alterado().connect(self._ao_mudar_tema)
@@ -854,7 +854,23 @@ class JanelaPrincipal(QMainWindow):
         self.layout_atual = layout
         if "cartoes" in layout.paineis_extras and hasattr(self, "barra_candidatas"):
             self.barra_candidatas.setVisible(False)
+        QTimer.singleShot(0, self._focar_inicio)
         logging.info(f"Layout da janela principal: {layout.nome}")
+
+    def _focar_inicio(self):
+        """
+        Foco inicial fora do cabeçalho: no Qt ele caía no Recomeçar (Enter apagava o trabalho).
+        Vai para o campo da espécie, se visível; senão, para o próprio layout (sem anel).
+        """
+        central = self.centralWidget()
+        if central is None:
+            return
+        campo = getattr(self, "input_especie", None)
+        if campo is not None and campo.isVisible():
+            campo.setFocus(Qt.OtherFocusReason)
+            return
+        central.setFocusPolicy(Qt.StrongFocus)
+        central.setFocus(Qt.OtherFocusReason)
 
     @staticmethod
     def _desligar_controles(central):
@@ -1866,8 +1882,23 @@ class JanelaPrincipal(QMainWindow):
         if hasattr(self, 'session_logger'):
              self.session_logger.atualizar_ultimo_registro(dados_consolidados)
 
+    def _confirmar_recomeco(self):
+        """Pergunta antes de descartar uma identificação não gravada (revisão de 09/12/2026)."""
+        if not self.estado.tem_trabalho_nao_gravado():
+            return True
+        dialogo = DialogoAviso("Recomeçar?",
+                               "A identificação desta foto ainda não foi gravada e será descartada. "
+                               "Recomeçar mesmo assim?", self, tipo="pergunta")
+        return dialogo.exec() == QDialog.Accepted
+
+    def _ao_clicar_recomecar(self):
+        if self._confirmar_recomeco():
+            self._resetar_interface(manter_imagem=False)
+
     def _ao_clicar_nova_identificacao(self):
         """Dispara um reset completo antes de abrir o seletor (v0.8.10)."""
+        if not self._confirmar_recomeco():
+            return
         self._resetar_interface(manter_imagem=False)
         self._abrir_seletor_arquivo()
 

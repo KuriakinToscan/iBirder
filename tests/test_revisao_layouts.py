@@ -107,3 +107,28 @@ def test_chips_so_onde_nao_ha_cartoes(app, id_layout, chips):
                   {"nome_cientifico": "Turdus leucomelas", "confianca": 0.05}]
     JanelaPrincipal._mostrar_candidatos(falsa, "<b>Outras candidatas</b>", candidatos)
     assert (falsa.layout_candidatas.count() > 0) == chips
+
+
+def test_recomecar_pede_confirmacao_so_com_trabalho_nao_gravado():
+    """Achado 5: Recarregar / Nova identificação apagavam a conferência sem perguntar."""
+    estado = ei.EstadoIdentificacao()
+    assert not estado.tem_trabalho_nao_gravado()
+    estado.foto_aberta("ave.jpg")
+    estado.identificacao_concluida({"nome_cientifico": "Piaya cayana", "confianca": 0.9,
+                                    "top3": [{"nome_cientifico": "Piaya cayana", "confianca": 0.9}]})
+    assert estado.etapa == ei.CONFERIR and estado.tem_trabalho_nao_gravado()
+    estado.gravada()
+    assert not estado.tem_trabalho_nao_gravado()
+
+
+def test_botoes_so_de_icone_tem_nome_acessivel(app):
+    """Achado 6: botão sem texto precisa de nome para o Narrador (dica não basta)."""
+    from PySide6.QtWidgets import QPushButton
+
+    from ui.custom_widgets import ImageCardWidget
+    from ui.widgets.cabecalho import Cabecalho
+    for widget in (Cabecalho(), ImageCardWidget()):
+        for botao in widget.findChildren(QPushButton):
+            if not botao.text().strip():
+                assert botao.accessibleName(), (type(widget).__name__, botao.toolTip())
+        widget.deleteLater()

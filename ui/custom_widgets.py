@@ -107,6 +107,8 @@ class ImageCardWidget(QWidget):
         self.btn_expand = QPushButton(self)
         self.btn_expand.setCursor(QCursor(Qt.PointingHandCursor))
         self.btn_expand.setFixedSize(32, 32)
+        self.btn_expand.setAccessibleName("Ampliar a foto")
+        self.btn_expand.setToolTip("Ampliar a foto")
         self.btn_expand.hide() # Inicialmente oculto
         
         icon_path = self._get_asset_path("icon_expandejanela.svg")
