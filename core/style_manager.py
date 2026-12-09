@@ -217,13 +217,10 @@ class StyleManager:
         botao.setIcon(StyleManager.icone(caminho))
 
     @staticmethod
-    def caminho_logo():
-        """Logo do painel para o tema ativo (o original, recolorido); cai no original se faltar."""
-        base = _caminho_assets()
-        caminho = base / StyleManager._tema.logo
-        if not caminho.exists():
-            caminho = base / "logo_ave.svg"
-        return str(caminho)
+    def caminho_logo(variante="horizontal"):
+        """Logo da marca para o tema ativo (segue o modo; uma cor no Alto contraste)."""
+        from core import marca
+        return str(_caminho_assets() / marca.arquivo_logo(StyleManager._tema, variante))
 
     @staticmethod
     def _registrar_fontes():
@@ -382,39 +379,16 @@ class StyleManager:
         return StyleManager.detect_dark_mode()
 
     @staticmethod
-    def get_app_icon_name(dark_mode=None):
-        """Retorna o nome do ícone baseado no tema (v0.6.5)."""
-        if dark_mode is None:
-            dark_mode = StyleManager.detect_dark_mode()
-        return "logo_ave_claro.svg" if dark_mode else "logo_ave_escuro.svg"
-
-    @staticmethod
     def set_app_icon(window, dark_mode=None):
-        """Aplica o ícone correto à janela conforme o tema (v0.6.5)."""
+        """Ícone da marca na janela (quadrado teal com a ave: o mesmo no claro e no escuro)."""
         from PySide6.QtGui import QIcon
-        import os
-        import sys
 
-        if dark_mode is None:
-            dark_mode = StyleManager.detect_dark_mode()
-
-        icon_name = StyleManager.get_app_icon_name(dark_mode)
-
-        # Obter caminho (Adaptado da JanelaPrincipal)
-        if getattr(sys, 'frozen', False):
-            base_path = Path(sys._MEIPASS)
-        else:
-            base_path = Path(__file__).parent.parent / 'assets'
-
-        caminho_svg = str(base_path / icon_name)
-        caminho_ico = str(base_path / "logo_ave.ico")
-
+        from core import marca
         icone = QIcon()
-        if os.path.exists(caminho_svg):
-            icone.addFile(caminho_svg)
-        if os.path.exists(caminho_ico):
-            icone.addFile(caminho_ico) # Fallback para Titlebar
-
+        for arquivo in (marca.ICONE_SVG, marca.ICONE_ICO):
+            caminho = _caminho_assets() / arquivo
+            if caminho.exists():
+                icone.addFile(str(caminho))
         if not icone.isNull():
             window.setWindowIcon(icone)
 
@@ -562,9 +536,9 @@ QSS_GLOBAL = """
 
     #lbl_slogan {
         font-family: 'var(--fonte_titulo)';
-        font-size: 26px;
-        font-weight: 500;
-        color: var(--texto);
+        font-size: 16px;
+        font-weight: 400;
+        color: var(--texto_secundario);
     }
 
     /* Nome Científico: Formatação Biológica Rigorosa */

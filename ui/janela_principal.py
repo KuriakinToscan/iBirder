@@ -23,10 +23,10 @@ import urllib.parse
 from pathlib import Path
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                              QHBoxLayout, QPushButton, QLabel, QFileDialog,
-                             QScrollArea, QFrame, QMessageBox, QLineEdit, QStatusBar, QSizePolicy, QCheckBox, QStackedWidget,
+                             QScrollArea, QFrame, QMessageBox, QLineEdit, QStatusBar, QCheckBox, QStackedWidget,
                              QTabWidget)
-from PySide6.QtCore import Qt, QSize, QTimer, QSettings, QUrl
-from PySide6.QtGui import (QIcon, QFont, QDesktopServices, QKeySequence, QShortcut
+from PySide6.QtCore import Qt, QTimer, QSettings, QUrl
+from PySide6.QtGui import (QDesktopServices, QKeySequence, QShortcut
 )
 from PIL import Image, ExifTags
 from datetime import datetime
@@ -34,6 +34,7 @@ from datetime import datetime
 # Importações do Core
 from modules.step3_geography.geo_utils import extract_lat_lon
 from ui.dialogo_aviso import DialogoAviso
+from ui.widgets.cabecalho import Cabecalho
 from modules.step1_identity.worker_referencia import ReferenceImageWorker
 from core.rotulo_certeza import html_certeza
 from core.style_manager import StyleManager
@@ -71,7 +72,7 @@ class JanelaPrincipal(QMainWindow):
     # Espécie já definida (IA ou busca manual), esperando a resposta do WikiAves
     CONSULTANDO_WIKIAVES = "Consultando o WikiAves..."
 
-    def __init__(self, nome_icone_janela="logo_ave.svg", modo_inicial="online", ai_status="READY", imagem_inicial=None):
+    def __init__(self, nome_icone_janela="marca/ibirder_icone_app.svg", modo_inicial="online", ai_status="READY", imagem_inicial=None):
         super().__init__()
         
         # Trava de Estilo (v0.6.9): Impede recursão infinita no changeEvent
@@ -112,10 +113,8 @@ class JanelaPrincipal(QMainWindow):
         
         self.setWindowTitle("iBirder")
         
-        # Define o ícone da aplicação na barra de títulos da Janela Principal
-        icon_path = self._obter_caminho_asset("logo_ave.ico")
-        if icon_path:
-            self.setWindowIcon(QIcon(icon_path))
+        # Ícone da marca na barra de título
+        StyleManager.set_app_icon(self)
         
         # Inicialização da UI (v1.1): Deve ocorrer ANTES do resize/show
         self._configurar_ui()
@@ -161,18 +160,8 @@ class JanelaPrincipal(QMainWindow):
         return str(base_path / nome_arquivo)
 
     def _ao_mudar_tema(self, _id_tema):
-        """Troca de tema sem reiniciar: logo e barra de título (o resto o StyleManager refaz)."""
-        self._atualizar_logo()
+        """Troca de tema sem reiniciar: barra de título (o logo o Cabecalho troca sozinho)."""
         StyleManager.setup_window_theme(self)
-
-    def _atualizar_logo(self):
-        """Mostra o logo do painel na cor do tema ativo."""
-        caminho_logo_painel = StyleManager.caminho_logo()
-        if os.path.exists(caminho_logo_painel):
-            self.lbl_logo.setPixmap(QIcon(caminho_logo_painel).pixmap(QSize(130, 130)))
-        else:
-            self.lbl_logo.setText("🐦")
-            self.lbl_logo.setFont(QFont("Segoe UI Emoji", 32))
 
     def _format_nome_ave(self, prefixo, valor, is_placeholder=False):
         """Formata o prefixo e o valor com o estilo exato do Nome científico ou Placeholder."""
@@ -499,93 +488,17 @@ class JanelaPrincipal(QMainWindow):
         # Os painéis são criados aqui; quem os arruma na tela é o layout escolhido
         # (ui/layouts/), montado no fim deste método por _aplicar_layout().
 
-        # --- HEADER GLOBAL (Branding + Actions) ---
-        cabecalho = QWidget()
-        layout_header = QHBoxLayout(cabecalho)
-        layout_header.setContentsMargins(0, 0, 0, 0)
-        layout_header.setSpacing(StyleManager.SPACING_MD)
-        
-        # Branding 
-        layout_branding = QHBoxLayout()
-        layout_branding.setSpacing(StyleManager.SPACING_MD * 2)
-        layout_branding.setAlignment(Qt.AlignLeft)
-        
-        # Logo original, na cor do tema ativo (troca junto com o tema)
-        lbl_logo = QLabel()
-        lbl_logo.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        self.lbl_logo = lbl_logo
-        self._atualizar_logo()
-        StyleManager.sinal_tema_alterado().connect(self._ao_mudar_tema)
-        
-        layout_branding.addWidget(lbl_logo)
-        
-        layout_textos_header = QVBoxLayout()
-        layout_textos_header.setSpacing(0)
-        
-        lbl_subtitulo = QLabel("Identifique e organize suas fotos de aves")
-        lbl_subtitulo.setObjectName("lbl_slogan")
-        
-        layout_textos_header.addWidget(lbl_subtitulo)
-        
-        layout_branding.addLayout(layout_textos_header)
-        layout_header.addLayout(layout_branding)
-        
-        # Espaçador Central
-        layout_header.addStretch()
-
-        # Botões Header (Reload, Ajuda, Config)
-        layout_ajuda = QHBoxLayout()
-        
-        self.btn_reload = QPushButton()
-        self.btn_reload.setFixedSize(40, 40)
-        self.btn_reload.setProperty("class", "icon-btn")
-        self.btn_reload.setCursor(Qt.PointingHandCursor)
-        self.btn_reload.setToolTip("Recarregar / Limpar")
-        caminho_reload = self._obter_caminho_asset("icon_reload.svg")
-        if os.path.exists(caminho_reload):
-            StyleManager.definir_icone(self.btn_reload, caminho_reload)
-            self.btn_reload.setIconSize(QSize(24, 24))
-        else:
-            self.btn_reload.setText("⟳")
-            self.btn_reload.setFont(QFont("Segoe UI", 16, QFont.Bold))
+        # --- CABEÇALHO (marca, slogan e botões; ui/widgets/cabecalho.py) ---
+        cabecalho = Cabecalho()
+        self.lbl_logo = cabecalho.lbl_logo
+        self.lbl_slogan = cabecalho.lbl_slogan
+        self.btn_reload = cabecalho.btn_reload
+        self.btn_ajuda = cabecalho.btn_ajuda
+        self.btn_config = cabecalho.btn_config
         self.btn_reload.clicked.connect(self._resetar_interface)
-        
-        layout_ajuda.addWidget(self.btn_reload)
-        
-        self.btn_ajuda = QPushButton()
-        self.btn_ajuda.setFixedSize(40, 40)
-        self.btn_ajuda.setProperty("class", "icon-btn")
-        self.btn_ajuda.setCursor(Qt.PointingHandCursor)
-        self.btn_ajuda.setToolTip("Ajuda: manual e diagnóstico")
-        caminho_help = self._obter_caminho_asset("icon_help.svg")
-        if os.path.exists(caminho_help):
-            StyleManager.definir_icone(self.btn_ajuda, caminho_help)
-            self.btn_ajuda.setIconSize(QSize(24, 24))
-        else:
-             self.btn_ajuda.setText("?")
-             self.btn_ajuda.setFont(QFont("Segoe UI", 16, QFont.Bold))
         self.btn_ajuda.clicked.connect(self._abrir_menu_ajuda)
-        
-        layout_ajuda.addWidget(self.btn_ajuda)
-        
-        # Novo: Botão de Configurações
-        self.btn_config = QPushButton()
-        self.btn_config.setFixedSize(40, 40)
-        self.btn_config.setProperty("class", "icon-btn")
-        self.btn_config.setCursor(Qt.PointingHandCursor)
-        self.btn_config.setToolTip("Configurações: aparência e integrações")
-        caminho_config = self._obter_caminho_asset("icon_config.svg")
-        if os.path.exists(caminho_config):
-            StyleManager.definir_icone(self.btn_config, caminho_config)
-            self.btn_config.setIconSize(QSize(24, 24))
-        else:
-            self.btn_config.setText("⚙")
-            self.btn_config.setFont(QFont("Segoe UI", 16, QFont.Bold))
         self.btn_config.clicked.connect(self._abrir_configuracoes)
-        
-        layout_ajuda.addWidget(self.btn_config)
-        # --- SOLDA CIRÚRGICA DE BRANDING PERDIDA NA FASE L ---
-        layout_header.addLayout(layout_ajuda)
+        StyleManager.sinal_tema_alterado().connect(self._ao_mudar_tema)
 
         # --- CRIAÇÃO DOS WIDGETS ---
         

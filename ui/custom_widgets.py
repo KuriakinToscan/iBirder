@@ -377,7 +377,7 @@ class ImageCardWidget(QWidget):
 class VocalAuditCard(QWidget):
     """
     Widget de Auditoria Vocal (v0.7.1).
-    Exibe um ícone responsivo (logo_ave_vocal.svg) e a distância do registro.
+    Exibe o pino da marca (o mesmo do mapa) e a distância do registro.
     Ao clicar no ícone, dispara um callback para abrir detalhes.
     """
     def __init__(self, audio_data, ranking_index=None, on_click=None, parent=None):
@@ -402,7 +402,7 @@ class VocalAuditCard(QWidget):
         self.btn_icon.setFixedSize(56, 56) # v1.6.21: Reduzido (72->56) p/ evitar cortes
         
         # Buscar ícone nos assets
-        icon_path = self._get_asset_path("logo_ave_vocal.svg")
+        icon_path = self._get_asset_path("marca/ibirder_pino_mapa.svg")
         if icon_path and os.path.exists(icon_path):
             self.btn_icon.setIcon(QIcon(icon_path))
             self.btn_icon.setIconSize(QSize(44, 44)) # v1.6.21: Tamanho fixo seguro

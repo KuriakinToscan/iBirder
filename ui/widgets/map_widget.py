@@ -108,7 +108,7 @@ def _ler_asset(*partes, binario=False):
 
 def html_base(lat, lon, zoom, escuro=False):
     """Página do mapa com Leaflet embutido e a API window.ibirder (escuro: modo escuro do app)."""
-    pin_audio = base64.b64encode(_ler_asset("vocal_pin_base.png", binario=True)).decode()
+    pin_audio = base64.b64encode(_ler_asset("marca", "ibirder_pino_mapa.svg", binario=True)).decode()
     return _TEMPLATE.replace("/*LEAFLET_CSS*/", _ler_asset("leaflet", "leaflet.css")) \
                     .replace("/*LEAFLET_JS*/", _ler_asset("leaflet", "leaflet.js")) \
                     .replace("__PIN_AUDIO__", pin_audio) \
@@ -411,7 +411,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
     audios: function(lista) {
       camadaAudios.clearLayers();
       lista.forEach(function(a) {
-        var html = '<div class="pino-audio"><img src="data:image/png;base64,__PIN_AUDIO__"><span>' + a.ranking + '</span></div>';
+        var html = '<div class="pino-audio"><img src="data:image/svg+xml;base64,__PIN_AUDIO__"><span>' + a.ranking + '</span></div>';
         L.marker([a.lat, a.lon], {icon: L.divIcon({html: html, className: '', iconSize: [44, 44], iconAnchor: [22, 44]})})
           .bindTooltip(a.dica)
           .on('click', function() { if (ponte) { ponte.audio_clicado(String(a.id)); } })

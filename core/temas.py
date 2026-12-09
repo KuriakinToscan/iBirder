@@ -97,11 +97,10 @@ _RE_VAR = re.compile(r"var\(--([a-z_]+)\)")
 
 @dataclass(frozen=True)
 class Tema:
-    """Uma paleta resolvida num modo: identificador da paleta, nome, tokens e logo."""
+    """Uma paleta resolvida num modo: identificador da paleta, nome e tokens (o logo: core/marca.py)."""
     id: str                        # id da paleta (o mesmo nos dois modos)
     nome: str
     descricao: str
-    logo: str                      # arquivo em assets/ (logo original recolorido)
     tokens: dict = field(default_factory=dict)
     modo: str = "claro"
 
@@ -115,18 +114,13 @@ class Tema:
 
 @dataclass(frozen=True)
 class Paleta:
-    """Cores-base de cada modo, estilo (fontes e raios) e logo de cada modo."""
+    """Cores-base de cada modo e estilo (fontes e raios)."""
     id: str
     nome: str
     descricao: str
     estilo: dict
     claro: dict
     escuro: dict
-    logo_claro: str
-    logo_escuro: str
-    # Cores do logo em duotone (sombra, luz) por modo, usadas por tools/gerar_logos.py.
-    # None = usa o arquivo como está (o logo original do Off-White claro).
-    cores_logo: dict = field(default_factory=dict)
     contraste_minimo: float = 4.5
 
     def tema(self, modo="claro"):
@@ -511,45 +505,33 @@ PALETAS = {p.id: p for p in (
         id="offwhite", nome="Off-White",
         descricao="O visual clássico do iBirder: cinza-grafite sobre fundo claro.",
         estilo=_SEGOE, claro=_OFFWHITE_CLARO, escuro=_OFFWHITE_ESCURO,
-        logo_claro="logo_ave.svg", logo_escuro="temas/logo_offwhite_escuro.png",
-        cores_logo={"escuro": ("#F3F4F6", "#6B7280")},
     ),
     Paleta(
         id="clean", nome="Clean",
         descricao="Leve e moderno: fonte Figtree e verde-petróleo só nas ações principais.",
         estilo=_FIGTREE, claro=_CLEAN_CLARO, escuro=_CLEAN_ESCURO,
-        logo_claro="temas/logo_clean.png", logo_escuro="temas/logo_clean_escuro.png",
-        cores_logo={"claro": ("#134E4A", "#E6F4F1"), "escuro": ("#D5F2EC", "#3BB8A8")},
     ),
     Paleta(
         id="classico", nome="Clássico",
         descricao="Inspirado nos guias de campo: papel creme, títulos com serifa e verde-musgo.",
         estilo={"fonte": "Segoe UI", "fonte_titulo": "Georgia", "raio": 4, "raio_botao": 3, "altura_botao": 32},
         claro=_CLASSICO_CLARO, escuro=_CLASSICO_ESCURO,
-        logo_claro="temas/logo_classico.png", logo_escuro="temas/logo_classico_escuro.png",
-        cores_logo={"claro": ("#2E4A3B", "#F5F0E6"), "escuro": ("#F5F0E6", "#94BBA3")},
     ),
     Paleta(
         id="gralha", nome="Gralha-azul",
         descricao="Azul da gralha-azul, ave símbolo do Paraná, sobre fundo neutro.",
         estilo=_FIGTREE, claro=_GRALHA_CLARO, escuro=_GRALHA_ESCURO,
-        logo_claro="temas/logo_gralha.png", logo_escuro="temas/logo_gralha_escuro.png",
-        cores_logo={"claro": ("#1E3A8A", "#E8EEFC"), "escuro": ("#E5EAF3", "#7FA6F8")},
     ),
     Paleta(
         id="sabia", nome="Sabiá",
         descricao="Ferrugem do peito do sabiá-laranjeira, sobre fundo areia.",
         estilo=_FIGTREE, claro=_SABIA_CLARO, escuro=_SABIA_ESCURO,
-        logo_claro="temas/logo_sabia.png", logo_escuro="temas/logo_sabia_escuro.png",
-        cores_logo={"claro": ("#6B2C0E", "#FBEDE3"), "escuro": ("#F1E8DF", "#E58A4E")},
     ),
     Paleta(
         id="contraste", nome="Alto contraste",
         descricao="Preto, branco e amarelo, para baixa visão (contraste mínimo de 7:1).",
         estilo={"fonte": "Segoe UI", "fonte_titulo": "Segoe UI", "raio": 6, "raio_botao": 4, "altura_botao": 32},
         claro=_CONTRASTE_CLARO, escuro=_CONTRASTE_ESCURO,
-        logo_claro="temas/logo_contraste.png", logo_escuro="temas/logo_contraste_escuro.png",
-        cores_logo={"claro": ("#000000", "#FFFFFF"), "escuro": ("#FFFFFF", "#FFE600")},
         contraste_minimo=7.0,
     ),
 )}
@@ -560,8 +542,7 @@ def _resolver(id_paleta, modo):
     p = PALETAS[id_paleta]
     tokens = derivar_tokens(p.claro if modo == "claro" else p.escuro, modo)
     tokens.update(p.estilo)
-    logo = p.logo_claro if modo == "claro" else p.logo_escuro
-    return Tema(id=p.id, nome=p.nome, descricao=p.descricao, logo=logo, tokens=tokens, modo=modo)
+    return Tema(id=p.id, nome=p.nome, descricao=p.descricao, tokens=tokens, modo=modo)
 
 
 # Compatibilidade (v1.4): temas claros por id

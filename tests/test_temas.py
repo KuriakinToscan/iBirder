@@ -96,11 +96,6 @@ def test_botoes_com_32_px(tema):
 
 
 @pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
-def test_logo_do_tema_existe(tema):
-    assert (RAIZ / "assets" / tema.logo).is_file()
-
-
-@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
 def test_modo_escuro_e_mesmo_escuro(tema):
     """No modo escuro o fundo é escuro e o texto claro (e o contrário no claro)."""
     escuro = temas.luminancia(tema["fundo"]) < temas.luminancia(tema["texto"])
@@ -120,7 +115,6 @@ def test_paletas_da_v14_continuam_iguais_no_claro():
     assert TEMAS["offwhite"]["destaque"] == "#374151"
     assert TEMAS["clean"]["selecao"] == "#E3F2EF"
     assert TEMAS["classico"]["fonte_titulo"] == "Georgia"
-    assert TEMAS["offwhite"].logo == "logo_ave.svg"
 
 
 def test_modo_efetivo_e_preferencia():

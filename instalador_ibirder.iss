@@ -28,6 +28,10 @@ DisableDirPage=auto
 UsePreviousAppDir=yes
 ; Fecha o iBirder aberto antes de substituir os arquivos (padrão do Inno Setup, explícito aqui)
 CloseApplications=yes
+; Marca (rebranding de 12/2026): ícone do Setup e imagens do assistente em 100%, 150% e 200%
+SetupIconFile=assets\marca\ibirder.ico
+WizardImageFile=assets\instalador\wizard_grande_164x314.bmp,assets\instalador\wizard_grande_246x459.bmp,assets\instalador\wizard_grande_328x628.bmp
+WizardSmallImageFile=assets\instalador\wizard_pequena_55x55.bmp,assets\instalador\wizard_pequena_83x80.bmp,assets\instalador\wizard_pequena_110x106.bmp
 
 [Languages]
 Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
@@ -51,11 +55,11 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "dist\iBirder\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "assets\logo_ave.ico"; DestDir: "{app}\assets"; Flags: ignoreversion
+Source: "assets\marca\ibirder.ico"; DestDir: "{app}\assets\marca"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\iBirder"; Filename: "{app}\iBirder.exe"; IconFilename: "{app}\assets\logo_ave.ico"
-Name: "{commondesktop}\iBirder"; Filename: "{app}\iBirder.exe"; IconFilename: "{app}\assets\logo_ave.ico"; Tasks: desktopicon
+Name: "{group}\iBirder"; Filename: "{app}\iBirder.exe"; IconFilename: "{app}\assets\marca\ibirder.ico"
+Name: "{commondesktop}\iBirder"; Filename: "{app}\iBirder.exe"; IconFilename: "{app}\assets\marca\ibirder.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\iBirder.exe"; Description: "{cm:LaunchProgram,iBirder}"; Flags: nowait postinstall skipifsilent
