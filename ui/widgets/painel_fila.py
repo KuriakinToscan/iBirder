@@ -285,7 +285,7 @@ class PainelFila(QFrame):
         topo.addWidget(self.btn_abrir)
         layout_cabecalho.addLayout(topo)
 
-        self.lbl_pasta = _RotuloEncolhivel("Abra uma pasta para trabalhar as fotos uma a uma.")
+        self.lbl_pasta = _RotuloEncolhivel("Abra uma pasta de fotos.")
         self.lbl_pasta.setToolTip(self.lbl_pasta.text())
         self.lbl_pasta.setWordWrap(True)
         self.lbl_pasta.setProperty("class", "lbl-placeholder")

@@ -231,3 +231,15 @@ def test_dica_da_tira_nao_impoe_largura_minima(app):
     finally:
         raiz.close()
         raiz.deleteLater()
+
+
+def test_dica_da_fila_e_curta(app):
+    """No CI (Windows, Segoe UI) a dica de 50 caracteres media 588 px e a barra da tira tinha 480 px a 1366."""
+    from ui.widgets.painel_fila import PainelFila
+
+    fila = PainelFila()
+    try:
+        assert len(fila.lbl_pasta.text()) <= 30
+    finally:
+        fila.close()
+        fila.deleteLater()
