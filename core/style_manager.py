@@ -517,7 +517,7 @@ QSS_GLOBAL = """
     QLabel#cartao_certeza { color: var(--texto_secundario); font-size: 12px; font-weight: 600; }
     QLabel#cartao_nome_comum { color: var(--texto); font-size: 15px; font-weight: 600; }
     QLabel#cartao_cientifico { color: var(--texto); font-size: 13px; }
-    QLabel#cartao_detalhes, QLabel#cartao_credito, QLabel#cartoes_aviso { color: var(--texto_secundario); font-size: 11px; }
+    QLabel#cartao_detalhes, QLabel#cartao_credito, QLabel#cartoes_aviso { color: var(--texto_secundario); font-size: 12px; }
     QProgressBar#cartao_barra { background-color: var(--borda_suave); border: none; border-radius: 2px; }
     QProgressBar#cartao_barra::chunk { background-color: var(--destaque); border-radius: 2px; }
 
@@ -536,7 +536,7 @@ QSS_GLOBAL = """
 
     /* Trilha (ui/layouts/trilha.py) */
     QFrame#trilha_lateral { background-color: var(--superficie); border: none; border-right: 1px solid var(--borda); }
-    QLabel#trilha_rotulo { color: var(--texto_secundario); font-size: 11px; font-weight: 600; letter-spacing: 1px; }
+    QLabel#trilha_rotulo { color: var(--texto_secundario); font-size: 12px; font-weight: 600; letter-spacing: 1px; }
     QPushButton#trilha_passo {
         text-align: left; padding: 10px 12px; border: none; border-radius: var(--raio_botao);
         background-color: transparent; color: var(--texto_secundario); font-size: 14px;
@@ -548,7 +548,7 @@ QSS_GLOBAL = """
     }
     QPushButton#trilha_passo[situacao="feito"] { color: var(--texto); }
     QPushButton#trilha_passo:disabled { color: var(--texto_suave); }
-    QLabel#trilha_sobretitulo { color: var(--texto_secundario); font-size: 11px; font-weight: 600; letter-spacing: 1px; }
+    QLabel#trilha_sobretitulo { color: var(--texto_secundario); font-size: 12px; font-weight: 600; letter-spacing: 1px; }
     QLabel#trilha_titulo { color: var(--texto); font-family: 'var(--fonte_titulo)'; font-size: 24px; font-weight: 600; }
     QLabel#trilha_subtitulo, QLabel#trilha_situacao { color: var(--texto_secundario); font-size: 13px; }
 
@@ -563,7 +563,6 @@ QSS_GLOBAL = """
     #lbl_slogan {
         font-family: 'var(--fonte_titulo)';
         font-size: 26px;
-        font-style: italic;
         font-weight: 500;
         color: var(--texto);
     }
@@ -591,7 +590,6 @@ QSS_GLOBAL = """
 
     .lbl-placeholder {
         color: var(--texto_suave);
-        font-style: italic;
         font-weight: 500;
         font-size: 13px;
     }
@@ -696,7 +694,7 @@ QSS_GLOBAL = """
         border: none;
         border-radius: 4px;
         padding: 2px 10px;
-        font-size: 11px;
+        font-size: 12px;
         min-height: 18px;
         max-height: 22px;
     }
@@ -711,7 +709,7 @@ QSS_GLOBAL = """
          color: var(--link);
          text-decoration: underline;
          border: none;
-         font-size: 11px;
+         font-size: 12px;
          padding: 0px;
          text-align: left;
     }
@@ -753,7 +751,7 @@ QSS_GLOBAL = """
         margin-top: 12px;
         padding-top: 12px;
         font-weight: bold;
-        font-size: 11px;
+        font-size: 12px;
         background-color: var(--superficie);
         color: var(--texto_secundario);
         text-transform: uppercase;
@@ -835,9 +833,9 @@ QSS_GLOBAL = """
     }
 
     /* Classes Abstratas para Widgets Customizados */
-    .lbl-titulo-sessao { font-family: 'var(--fonte_titulo)'; font-weight: bold; color: var(--titulo_sessao); font-size: 11px; }
+    .lbl-titulo-sessao { font-family: 'var(--fonte_titulo)'; font-weight: bold; color: var(--titulo_sessao); font-size: 12px; }
     .container-borda-cinza { border: 1px solid var(--borda); border-radius: 6px; padding: 4px; color: var(--texto); }
-    .container-borda-cinza-fill { background-color: var(--superficie_alt); border: 1px solid var(--borda_suave); border-radius: 6px; padding: 6px; color: var(--texto); font-size: 11px; }
+    .container-borda-cinza-fill { background-color: var(--superficie_alt); border: 1px solid var(--borda_suave); border-radius: 6px; padding: 6px; color: var(--texto); font-size: 12px; }
 
     /* Faixa de etimologia */
     QFrame#frame_etimologia {

@@ -144,7 +144,6 @@ class ManualUsuarioDialog(QDialog):
             .brand-title { 
                 font-size: 52px; 
                 font-weight: 300; 
-                font-style: italic;
                 color: var(--texto_secundario); 
                 margin: 0;
                 letter-spacing: -2px;
@@ -220,7 +219,6 @@ class ManualUsuarioDialog(QDialog):
                 font-size: 12px;
                 color: var(--texto_suave);
                 margin-top: 20px;
-                font-style: italic;
             }
         </style>
         """

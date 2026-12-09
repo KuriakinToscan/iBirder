@@ -49,7 +49,7 @@ class VocalDetailDialog(BaseDialog):
         
         # 0.1 Créditos (v0.8.2 - Movido para baixo do player)
         self.lbl_creditos = QLabel("")
-        StyleManager.estilizar(self.lbl_creditos, "font-size: 11px; color: var(--texto_secundario); font-style: italic; margin-bottom: 5px;")
+        StyleManager.estilizar(self.lbl_creditos, "font-size: 12px; color: var(--texto_secundario); margin-bottom: 5px;")
         self.lbl_creditos.setWordWrap(True)
         self.lbl_creditos.setAlignment(Qt.AlignCenter)
         self.main_layout.addWidget(self.lbl_creditos)
@@ -80,7 +80,7 @@ class VocalDetailDialog(BaseDialog):
         self.main_layout.addWidget(lbl_loc_title)
         
         self.lbl_localizacao = QLabel("Desconhecida")
-        StyleManager.estilizar(self.lbl_localizacao, "color: var(--texto_secundario); font-size: 11px; margin-bottom: 10px;")
+        StyleManager.estilizar(self.lbl_localizacao, "color: var(--texto_secundario); font-size: 12px; margin-bottom: 10px;")
         self.lbl_localizacao.setWordWrap(True)
         self.main_layout.addWidget(self.lbl_localizacao)
 

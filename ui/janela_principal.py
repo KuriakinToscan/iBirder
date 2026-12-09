@@ -176,8 +176,8 @@ class JanelaPrincipal(QMainWindow):
     def _format_nome_ave(self, prefixo, valor, is_placeholder=False):
         """Formata o prefixo e o valor com o estilo exato do Nome Científico ou Placeholder."""
         cor_valor = "var(--texto_suave)" if is_placeholder else "var(--texto)"
-        span_prefixo = f"<span style=\"font-family: 'var(--fonte)'; font-weight: bold; color: var(--texto_secundario); font-size: 11px;\">{prefixo}</span>"
-        span_valor = f"<span style=\"font-family: 'var(--fonte_titulo)'; font-style: italic; font-weight: 500; color: {cor_valor}; font-size: 13px;\">{valor}</span>"
+        span_prefixo = f"<span style=\"font-family: 'var(--fonte)'; font-weight: bold; color: var(--texto_secundario); font-size: 12px;\">{prefixo}</span>"
+        span_valor = f"<span style=\"font-family: 'var(--fonte_titulo)'; font-weight: 500; color: {cor_valor}; font-size: 13px;\">{valor}</span>"
         return f"{span_prefixo}&nbsp;&nbsp;{span_valor}"
 
     def _set_placeholder_style(self, label, active=True):
@@ -1225,7 +1225,7 @@ class JanelaPrincipal(QMainWindow):
             QCheckBox {
                 background-color: transparent;
                 color: var(--texto_secundario);
-                font-size: 11px;
+                font-size: 12px;
                 margin-top: 10px;
             }
         """))
@@ -1234,7 +1234,7 @@ class JanelaPrincipal(QMainWindow):
         msg.setInformativeText(StyleManager.render(
             "Agora, <b>arraste a foto do iBirder</b> ou copie e cole (Ctrl+V) a imagem na página para identificar.<br><br>"
             "<i>(O caminho da imagem foi copiado para sua área de transferência)</i>"
-            "<br><br><span style='font-size: 10px; color: var(--texto_suave);'>Nota: A imagem foi otimizada para garantir a compatibilidade com o Google.</span>"
+            "<br><br><span style='font-size: 12px; color: var(--texto_suave);'>Nota: A imagem foi otimizada para garantir a compatibilidade com o Google.</span>"
         ))
         msg.setIcon(QMessageBox.Information)
         msg.addButton("Entendi", QMessageBox.AcceptRole)
@@ -1514,7 +1514,7 @@ class JanelaPrincipal(QMainWindow):
         
         # Exibição da Certeza (v1.1): Cor padronizada e metadados da IA dinâmico
         modelo_ia = dados.get("modelo_ia", "BioCLIP (Local)")
-        StyleManager.definir_texto(self.lbl_certeza, f'<span style="color: var(--texto_secundario); font-weight: bold; font-size: 11px;">Certeza:</span>&nbsp;&nbsp;'
+        StyleManager.definir_texto(self.lbl_certeza, f'<span style="color: var(--texto_secundario); font-weight: bold; font-size: 12px;">Certeza:</span>&nbsp;&nbsp;'
                                  f'<span style="color: var(--texto_secundario); font-weight: 500; font-size: 13px;">{conf*100:.1f}% ({modelo_ia})</span>')
         self.lbl_certeza.setVisible(True)
 
@@ -1768,7 +1768,7 @@ class JanelaPrincipal(QMainWindow):
         
         endemismo = cons_data.get("endemismo")
         if endemismo is None:
-            endemismo_str = '<span style="color: var(--texto_suave); font-style: italic;">Consultando...</span>'
+            endemismo_str = '<span style="color: var(--texto_suave);">Consultando...</span>'
         else:
             ocorrencia = cons_data.get("ocorrencia_brasil")
             # Ex.: "Não (Nativa)", "Não (Introduzida)"; "Sim" já significa endêmica

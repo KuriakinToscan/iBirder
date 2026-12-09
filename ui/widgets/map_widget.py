@@ -314,13 +314,13 @@ _TEMPLATE = r"""<!DOCTYPE html>
              padding: 10px; display: none; font-family: 'Segoe UI', sans-serif; }
   #legenda i { width: 10px; height: 10px; display: inline-block; margin-right: 5px; }
   /* Mapa pequeno: legenda compacta no canto, sem tampar o mapa */
-  body.mapa-pequeno #legenda { bottom: 28px; right: 8px; width: auto; font-size: 11px; padding: 4px 8px;
+  body.mapa-pequeno #legenda { bottom: 28px; right: 8px; width: auto; font-size: 12px; padding: 4px 8px;
              border-width: 1px; border-radius: 6px; }
   .pino-audio { position: relative; width: 44px; height: 44px; cursor: pointer; }
   .pino-audio img { width: 44px; height: 44px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
   .pino-audio span { position: absolute; top: -2px; right: -2px; background-color: #ef4444; color: white;
              border: 1.5px solid white; border-radius: 50%; width: 20px; height: 20px; display: flex;
-             align-items: center; justify-content: center; font-weight: bold; font-size: 11px;
+             align-items: center; justify-content: center; font-weight: bold; font-size: 12px;
              box-shadow: 0 1px 3px rgba(0,0,0,0.4); pointer-events: none; font-family: 'Segoe UI', sans-serif; }
   /* Modo escuro (v1.6): só os controles e a legenda escurecem. O mapa do OpenStreetMap fica
      com as cores originais (invertido, ficava estranho: teste do mantenedor em 18/11/2026) */

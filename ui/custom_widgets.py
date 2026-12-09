@@ -393,7 +393,7 @@ class VocalAuditCard(QWidget):
         # 0. Número de Ordem (v0.7.3)
         if self.ranking_index:
             self.lbl_ranking = QLabel(f"{self.ranking_index}.")
-            StyleManager.estilizar(self.lbl_ranking, "color: var(--texto_suave); font-size: 11px; font-weight: bold; min-width: 15px;")
+            StyleManager.estilizar(self.lbl_ranking, "color: var(--texto_suave); font-size: 12px; font-weight: bold; min-width: 15px;")
             layout.addWidget(self.lbl_ranking)
         
         # 1. Ícone Responsivo (Botão Flat v0.7.3)
@@ -440,7 +440,7 @@ class VocalAuditCard(QWidget):
             texto_distancia = f"Registrado a {dist_str} km do local da fotografia."
         
         self.lbl_distancia = QLabel(texto_distancia)
-        StyleManager.estilizar(self.lbl_distancia, "color: var(--texto_secundario); font-size: 11px; font-weight: 500;")
+        StyleManager.estilizar(self.lbl_distancia, "color: var(--texto_secundario); font-size: 12px; font-weight: 500;")
         self.lbl_distancia.setWordWrap(True)
         
         layout.addWidget(self.lbl_distancia, stretch=1)
