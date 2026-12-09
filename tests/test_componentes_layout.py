@@ -186,3 +186,23 @@ def test_tira_cresce_com_a_altura_da_janela(app, tmp_path):
     assert paineis.fila.lista.height() >= paineis.fila.lista.gridSize().height()
     raiz.close()
     paineis.fila.encerrar()
+
+
+def test_tira_vazia_mostra_a_dica_inteira(app):
+    """Mesa de luz sem pasta: a dica da fila cabe na barra (em uma linha), sem ser cortada."""
+    from dataclasses import fields
+
+    from PySide6.QtWidgets import QApplication, QLabel
+    from ui.layouts import LAYOUTS, Paineis
+    from ui.widgets.painel_fila import PainelFila
+
+    paineis = Paineis(**{f.name: QLabel(f.name) for f in fields(Paineis)})
+    paineis.fila = PainelFila()
+    raiz = LAYOUTS["mesa_luz"].montar(paineis)
+    raiz.resize(1366, 690)
+    raiz.show()
+    QApplication.processEvents()
+    dica = paineis.fila.lbl_pasta
+    assert not dica.wordWrap()
+    assert dica.height() >= dica.sizeHint().height()
+    assert dica.width() >= dica.sizeHint().width()

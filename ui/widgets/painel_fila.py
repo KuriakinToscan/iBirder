@@ -369,6 +369,7 @@ class PainelFila(QFrame):
         self._layout_cabecalho.setSpacing(StyleManager.SPACING_LG if tira else StyleManager.SPACING_SM)
         self._layout_rodape.setSpacing(StyleManager.SPACING_LG if tira else StyleManager.SPACING_SM)
         self.lbl_resumo.setWordWrap(not tira)
+        self.lbl_pasta.setWordWrap(not tira)  # na barra da tira, uma linha (quebrada, era cortada)
         if tira:
             self._layout_barra.addWidget(self._bloco_cabecalho, 1)
             self._layout_barra.addWidget(self._bloco_rodape, 0)
