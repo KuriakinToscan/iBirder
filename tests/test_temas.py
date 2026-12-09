@@ -270,3 +270,46 @@ def test_interface_compila():
     """A suíte não importa a janela principal (QtWebEngine); ao menos garante a sintaxe."""
     for arquivo in sorted((RAIZ / "ui").rglob("*.py")):
         compile(arquivo.read_text(encoding="utf-8"), str(arquivo), "exec")
+
+
+def _qss(tema):
+    from core.style_manager import QSS_GLOBAL
+    return temas.renderizar(QSS_GLOBAL, tema)
+
+
+def _regra(qss, seletor):
+    """Corpo da primeira regra cujo seletor (lista separada por vírgulas) contém `seletor`."""
+    qss = re.sub(r"/\*.*?\*/", "", qss, flags=re.S)
+    for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", qss):
+        seletores = [s.strip() for s in m.group(1).split(",")]
+        if seletor in seletores:
+            return m.group(2)
+    return None
+
+
+@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
+def test_qss_tem_foco_visivel(tema):
+    """Revisão de estilos (item 1): todo controle mostra onde está o foco do teclado."""
+    qss = _qss(tema)
+    for seletor in ("QPushButton:focus", "QLineEdit:focus", "QTextEdit:focus", "QListView:focus",
+                    "QAbstractItemView::item:focus", "QCheckBox:focus", "QRadioButton:focus", "QComboBox:focus"):
+        corpo = _regra(qss, seletor)
+        assert corpo is not None, f"sem regra {seletor}"
+        assert tema["foco"] in corpo, f"{seletor} não usa a cor de foco"
+    if "outline: none" in qss:
+        assert _regra(qss, "QListView:focus") is not None
+
+
+@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
+def test_qss_botoes_usam_tokens_novos(tema):
+    """Item 2: principal com tokens próprios; item 3: contorno do botão com 3:1."""
+    qss = _qss(tema)
+    assert tema["borda_controle"] in _regra(qss, "QPushButton")
+    principal = _regra(qss, "QPushButton.primario")
+    assert tema["principal_fundo"] in principal and tema["principal_texto"] in principal
+    assert tema["borda_controle"] in _regra(qss, "QLineEdit")
+
+
+def test_qss_passo_atual_da_trilha_tem_marca_lateral():
+    corpo = _regra(_qss(TEMAS["clean"]), 'QPushButton#trilha_passo[situacao="atual"]')
+    assert "border-left: 3px solid" in corpo and "600" in corpo

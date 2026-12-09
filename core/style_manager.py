@@ -484,8 +484,9 @@ class StyleManager:
             logging.error(f"Erro ao ajustar Title Bar: {e}")
 
 
-# QSS global, escrito com tokens (core/temas.py). Botão comum usa botao_*; o principal
-# de cada tela leva a classe "primario" (no Off-White os dois são iguais).
+# QSS global, escrito com tokens (core/temas.py). Botão comum usa botao_* com contorno
+# borda_controle (3:1); o principal de cada tela leva a classe "primario" (principal_*).
+# Foco do teclado: anel de 2 px em var(--foco) em todo controle (revisão de 08/12/2026).
 QSS_GLOBAL = """
     QMainWindow { background-color: var(--fundo); }
     QDialog { background-color: var(--fundo); }
@@ -541,7 +542,10 @@ QSS_GLOBAL = """
         background-color: transparent; color: var(--texto_secundario); font-size: 14px;
     }
     QPushButton#trilha_passo:hover { background-color: var(--hover); }
-    QPushButton#trilha_passo[situacao="atual"] { background-color: var(--selecao); color: var(--texto); font-weight: 600; }
+    QPushButton#trilha_passo[situacao="atual"] {
+        background-color: var(--selecao); color: var(--texto); font-weight: 600;
+        border-left: 3px solid var(--destaque);
+    }
     QPushButton#trilha_passo[situacao="feito"] { color: var(--texto); }
     QPushButton#trilha_passo:disabled { color: var(--texto_suave); }
     QLabel#trilha_sobretitulo { color: var(--texto_secundario); font-size: 11px; font-weight: 600; letter-spacing: 1px; }
@@ -578,7 +582,7 @@ QSS_GLOBAL = """
 
     QLineEdit, QTextEdit {
         background-color: var(--superficie);
-        border: 1px solid var(--borda);
+        border: 1px solid var(--borda_controle);
         border-radius: 6px;
         padding: 6px;
         color: var(--texto);
@@ -610,6 +614,10 @@ QSS_GLOBAL = """
         background-color: var(--selecao);
         color: var(--texto);
     }
+    /* Foco do teclado (o outline nativo foi desligado acima) */
+    QListWidget:focus, QListView:focus { border: 2px solid var(--foco); padding: 3px; }
+    QAbstractItemView::item:focus { border: 2px solid var(--foco); }
+    QLineEdit:focus, QTextEdit:focus { border: 2px solid var(--foco); padding: 5px; }
 
     /* ScrollArea e ScrollBars (v0.6.6) */
     QScrollArea { border: none; background-color: transparent; }
@@ -630,7 +638,7 @@ QSS_GLOBAL = """
     QPushButton {
         background-color: var(--botao_fundo);
         color: var(--botao_texto);
-        border: 1px solid var(--botao_borda);
+        border: 1px solid var(--borda_controle);
         border-radius: var(--raio_botao);
         padding: 2px 16px;
         min-height: var(--altura_botao);
@@ -639,6 +647,7 @@ QSS_GLOBAL = """
         font-family: 'var(--fonte)';
     }
     QPushButton:hover { background-color: var(--botao_hover); }
+    QPushButton:focus { border: 2px solid var(--foco); padding: 1px 15px; }
     QPushButton:disabled {
         background-color: var(--borda_suave);
         color: var(--texto_suave);
@@ -647,11 +656,12 @@ QSS_GLOBAL = """
 
     /* Botão principal da tela */
     QPushButton.primario {
-        background-color: var(--destaque);
-        color: var(--texto_destaque);
-        border: 1px solid var(--destaque);
+        background-color: var(--principal_fundo);
+        color: var(--principal_texto);
+        border: 1px solid var(--principal_fundo);
     }
-    QPushButton.primario:hover { background-color: var(--destaque_hover); }
+    QPushButton.primario:hover { background-color: var(--principal_hover); }
+    QPushButton.primario:focus { border: 2px solid var(--foco); padding: 1px 15px; }
 
     /* Botões Secundários */
     QPushButton.secundario {
@@ -778,6 +788,8 @@ QSS_GLOBAL = """
     QCheckBox::indicator:checked { image: url(ibirder-img:check); }
     QRadioButton::indicator:checked { image: url(ibirder-img:ponto); }
     QCheckBox:disabled, QRadioButton:disabled { color: var(--texto_suave); }
+    QCheckBox:focus, QRadioButton:focus { color: var(--texto); border-bottom: 2px solid var(--foco); }
+    QComboBox:focus { border: 2px solid var(--foco); }
     QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {
         background-color: var(--borda_suave);
         border: 2px solid var(--borda_suave);
