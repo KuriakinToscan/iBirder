@@ -714,6 +714,7 @@ QSS_GLOBAL = """
          text-align: left;
     }
     QPushButton.btn-link:hover { color: var(--link_hover); }
+    QPushButton.btn-link:disabled { background: transparent; color: var(--texto_suave); border: none; text-decoration: none; }
 
     /* Menus (Harmonização v0.6.7+ - Blindagem 2.0) */
     QMenu {

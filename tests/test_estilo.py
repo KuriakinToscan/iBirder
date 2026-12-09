@@ -84,3 +84,27 @@ def test_sem_title_case_nem_caixa_alta():
         if maiusculas or caixa_alta:
             errados.append(f"{onde}: {texto}")
     assert not errados, "Maiúscula fora do início ou de nome próprio:\n" + "\n".join(errados)
+
+
+# Item 10: links para sites externos com aparência de link (ícone de "abre fora"), separados das ações
+BOTOES_EXTERNOS = ("btn_wiki", "btn_ebird", "btn_google", "btn_google_lens", "btn_fonte")
+
+
+def test_links_externos_sao_discretos():
+    fonte = (RAIZ / "ui" / "janela_principal.py").read_text(encoding="utf-8")
+    for nome in BOTOES_EXTERNOS:
+        assert re.search(rf"self\.{nome}\.setProperty\(\"class\", \"btn-link\"\)", fonte) or \
+            re.search(rf"for \w+ in \([^)]*self\.{nome}\b[^)]*\):\s*\n\s*\w+\.setProperty\(\"class\", \"btn-link\"\)", fonte), \
+            f"{nome} sem a classe btn-link"
+    assert "self._obter_caminho_asset(\"icon_externo.svg\")" in fonte
+    assert (RAIZ / "assets" / "icon_externo.svg").exists()
+
+
+def test_link_desabilitado_fica_transparente():
+    from core.style_manager import QSS_GLOBAL
+    assert "QPushButton.btn-link:disabled" in QSS_GLOBAL
+
+
+def test_lens_desabilitado_explica_o_motivo():
+    fonte = (RAIZ / "ui" / "janela_principal.py").read_text(encoding="utf-8")
+    assert "self.btn_google_lens.setToolTip(" in fonte

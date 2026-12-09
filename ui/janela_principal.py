@@ -772,6 +772,17 @@ class JanelaPrincipal(QMainWindow):
         layout_buscas.addWidget(self.btn_ebird)
         layout_buscas.addWidget(self.btn_google)
 
+        # Sites externos com aparência de link e ícone de "abre fora" (revisão de estilos, item 10):
+        # não competem com as ações do app (Gravar, Nova identificação)
+        icone_externo = self._obter_caminho_asset("icon_externo.svg")
+        for botao in (self.btn_wiki, self.btn_ebird, self.btn_google, self.btn_google_lens, self.btn_fonte):
+            botao.setProperty("class", "btn-link")
+            botao.setCursor(Qt.PointingHandCursor)
+            StyleManager.definir_icone(botao, icone_externo)
+        self.btn_google_lens.setToolTip("Abre a sua foto no Google Lens, no navegador. "
+                                        "Fica disponível depois que uma foto é aberta.")
+        self.btn_fonte.setToolTip("Abre a página de onde veio a foto de referência.")
+
         # [FILA 2] Ações Finais
         self.btn_nova = QPushButton("Nova identificação")
         self.btn_nova.setCursor(Qt.PointingHandCursor)
