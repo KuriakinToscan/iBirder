@@ -63,7 +63,7 @@ class _CarregadorFotos(QThread):
 
 
 def _info_catalogo(nome):
-    """Família, nome em inglês e registro no Brasil, do catálogo embarcado (sem rede)."""
+    """Família, nome comum (português; senão inglês) e registro no Brasil, do catálogo embarcado (sem rede)."""
     from modules.step1_identity.hierarquia import NOMES_RANK, rank_por_nome, taxonomia_embarcada
     rank = rank_por_nome(nome)
     if rank != "especie":
@@ -71,7 +71,9 @@ def _info_catalogo(nome):
         familia = taxonomia_embarcada().superiores(nome, rank).get("familia") or ""
         return (familia if rank == "genero" else ""), f"Só o {NOMES_RANK[rank]}", None
     especie = catalogo_especies.obter(nome) or {}
-    return especie.get("familia", ""), especie.get("nome_ingles", ""), bool(especie.get("no_brasil"))
+    # Nome popular em português primeiro (revisão de 09/12/2026); o inglês só quando não há
+    nome_comum = especie.get("nome_popular") or especie.get("nome_ingles", "")
+    return especie.get("familia", ""), nome_comum, bool(especie.get("no_brasil"))
 
 
 class CartaoCandidata(QFrame):
@@ -88,7 +90,7 @@ class CartaoCandidata(QFrame):
         self.orientacao = orientacao
         self.setProperty("principal", "true" if principal else "false")
         familia, ingles, no_brasil = _info_catalogo(nome)
-        self.familia, self.nome_ingles, self.no_brasil = familia, ingles, no_brasil
+        self.familia, self.nome_comum, self.no_brasil = familia, ingles, no_brasil
 
         horizontal = orientacao == "horizontal"
         layout = QVBoxLayout(self) if horizontal else QHBoxLayout(self)

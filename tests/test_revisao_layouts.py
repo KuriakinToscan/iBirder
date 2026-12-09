@@ -132,3 +132,37 @@ def test_botoes_so_de_icone_tem_nome_acessivel(app):
             if not botao.text().strip():
                 assert botao.accessibleName(), (type(widget).__name__, botao.toolTip())
         widget.deleteLater()
+
+
+def test_aviso_da_ia_local_nao_contradiz_o_percentual():
+    """Achado 14: "acerta cerca de metade" ao lado de "94%" confundia; a certeza já vem do rótulo pela origem."""
+    from modules.step1_identity import id_worker
+    import inspect
+    fonte = inspect.getsource(id_worker)
+    assert "acerta cerca de metade" not in fonte
+
+
+@pytest.mark.parametrize("tema", __import__("core.temas", fromlist=["COMBINACOES"]).COMBINACOES,
+                         ids=lambda t: f"{t.id}-{t.modo}")
+def test_barra_de_rolagem_visivel(tema):
+    """Achado 13: barra de rolagem de 8 px com 1,3:1 sumia; agora 12 px e alça com 3:1 sobre a superfície."""
+    import re
+
+    from core import temas
+    from core.style_manager import QSS_GLOBAL
+    from test_temas import _regra
+    qss = temas.renderizar(QSS_GLOBAL, tema)
+    largura = re.search(r"width:\s*(\d+)px", _regra(qss, "QScrollBar:vertical")).group(1)
+    assert int(largura) >= 12
+    cor = re.search(r"background:\s*(#[0-9A-Fa-f]{6})", _regra(qss, "QScrollBar::handle:vertical")).group(1)
+    assert temas.contraste(cor, tema["superficie"]) >= 3
+
+
+@pytest.mark.parametrize("largura", (260, 400, 900))
+def test_convite_do_mapa_cabe_no_mapa(largura):
+    """Achado 11: o aviso de mapa sem local saía cortado e cobria o zoom (Ficha e Completo a 1000 px)."""
+    from ui.widgets import map_widget
+    x, y, w = map_widget.geometria_convite(largura)
+    assert x >= 48 and x + w <= largura - 48  # livre dos controles de zoom (canto esquerdo)
+    assert w >= 120
+    assert map_widget.TEXTO_CONVITE.startswith("Onde foi a foto?")

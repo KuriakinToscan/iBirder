@@ -238,8 +238,7 @@ def resultado_local(ranking, config=None):
         "top3": top3,
         "modelo_ia": MODELO_IA,
         "status_msg": "Sugestão local",
-        "aviso_sugestao": ("Sugestão da IA local, sem confirmação da nuvem: confira a espécie "
-                           "(a IA local acerta cerca de metade das fotos)."),
+        "aviso_sugestao": "Sugestão da IA local, sem confirmação da nuvem: confira com a foto de referência.",
     }
 
 class LocalIdentificationWorker(QThread):

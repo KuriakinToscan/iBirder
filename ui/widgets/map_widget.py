@@ -116,6 +116,17 @@ def html_base(lat, lon, zoom, escuro=False):
                     .replace("__CLASSE_MODO__", "escuro" if escuro else "")
 
 
+# Mapa sem localização (revisão de 09/12/2026): convite que quebra a linha, longe do zoom
+TEXTO_CONVITE = "Onde foi a foto? Clique aqui para indicar o local."
+MARGEM_CONVITE = 56   # o controle de zoom do Leaflet ocupa ~44 px no canto esquerdo
+
+
+def geometria_convite(largura_mapa):
+    """(x, y, largura) do convite: centrado, até 420 px, sem cobrir o zoom."""
+    largura = max(120, min(420, largura_mapa - 2 * MARGEM_CONVITE))
+    return (largura_mapa - largura) // 2, 20, largura
+
+
 class MapWidget(QWebEngineView):
     marker_dragged = Signal(float, float)
     audio_clicked = Signal(str)   # v0.4.4
@@ -150,9 +161,10 @@ class MapWidget(QWebEngineView):
 
         layout = QVBoxLayout(self.alert_frame)
         layout.setContentsMargins(20, 12, 20, 12)
-        lbl_alert = QLabel("Sem dados de localização, indique manualmente aqui", self.alert_frame)
+        lbl_alert = QLabel(TEXTO_CONVITE, self.alert_frame)
         lbl_alert.setObjectName("alert_text")
         lbl_alert.setAlignment(Qt.AlignCenter)
+        lbl_alert.setWordWrap(True)  # em mapa estreito quebra a linha em vez de ser cortado
         layout.addWidget(lbl_alert)
 
         shadow = QGraphicsDropShadowEffect()
@@ -165,9 +177,10 @@ class MapWidget(QWebEngineView):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, 'alert_frame'):
+            x, y, largura = geometria_convite(self.width())
+            self.alert_frame.setFixedWidth(largura)
             self.alert_frame.adjustSize()
-            x = (self.width() - self.alert_frame.width()) // 2
-            self.alert_frame.move(x, 20)
+            self.alert_frame.move(x, y)
 
     # ---------- página e JavaScript ----------
 

@@ -230,3 +230,14 @@ def test_cartao_confirmado_mostra_escolhida_e_nenhum_botao_cheio(app):
     assert all(c.btn_esta.text() == "É esta" for c in painel.cartoes[1:])
     assert all(c.btn_esta.property("class") == "secundario" for c in painel.cartoes)
     estado.limpar()
+
+
+def test_cartao_mostra_nome_popular_em_portugues(app):
+    """Revisão de 09/12/2026 (achado 8): nome popular pt-BR no título; inglês só sem nome em português."""
+    from ui.widgets.cartao_candidata import CartaoCandidata
+    cartao = CartaoCandidata("Piaya cayana", 0.9)
+    assert cartao.lbl_comum.text() == "Alma-de-gato"
+    sem_pt = CartaoCandidata("Haemorhous cassinii", 0.1)
+    assert sem_pt.lbl_comum.text() == "Cassin's Finch"
+    cartao.deleteLater()
+    sem_pt.deleteLater()

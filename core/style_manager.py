@@ -596,13 +596,14 @@ QSS_GLOBAL = """
     QScrollBar:vertical {
         border: none;
         background: transparent;
-        width: 8px;
+        width: 12px;
         margin: 0px;
     }
     QScrollBar::handle:vertical {
-        background: var(--borda);
-        min-height: 20px;
-        border-radius: 4px;
+        background: var(--borda_controle);
+        min-height: 24px;
+        border-radius: 6px;
+        margin: 2px;
     }
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
 
