@@ -7,6 +7,8 @@ veio a identificação, e o percentual vai pequeno ao lado, sem casa decimal. Se
 """
 
 LIMIAR_SUGESTAO = 0.30  # o mesmo de modules/step1_identity/id_worker.py
+# Abaixo disto o próprio worker trata a espécie do iNaturalist como incerta (LIMIAR_INAT_ESPECIE).
+LIMIAR_CONFIRMA_NUVEM = 0.70
 
 
 def formatar_percentual(confianca):
@@ -28,10 +30,12 @@ def rotulo_certeza(confianca, origem, nivel=None):
     numero = formatar_percentual(confianca)
     if nivel:
         return f"Só até o nível de {nivel}", numero
-    if (confianca or 0.0) < LIMIAR_SUGESTAO:
-        return ("Sugestão da nuvem a conferir" if origem == "nuvem" else "Inconclusiva"), numero
     if origem == "nuvem":
-        return "Confirmada pela nuvem", numero
+        if (confianca or 0.0) >= LIMIAR_CONFIRMA_NUVEM:
+            return "Confirmada pela nuvem", numero
+        return "Sugestão da nuvem a conferir", numero
+    if (confianca or 0.0) < LIMIAR_SUGESTAO:
+        return "Inconclusiva", numero
     return "Sugestão a conferir", numero
 
 
@@ -47,6 +51,11 @@ def html_certeza(dados):
     modelo = dados.get("modelo_ia") or ""
     rotulo, numero = rotulo_certeza(dados.get("confianca", 0.0), origem_do_modelo(modelo),
                                     _NOMES_RANK.get(dados.get("rank")))
+    if "google" in modelo.lower():
+        # O Google Vision não dá nota por espécie (o worker usa uma constante): sem percentual.
+        rotulo = "Sugestão da nuvem a conferir"
+        html = f'<span style="color: var(--texto); font-weight: 600; font-size: 13px;">{rotulo}</span>'
+        return html, f"Sugestão de {modelo}, sem nota de certeza."
     html = (f'<span style="color: var(--texto); font-weight: 600; font-size: 13px;">{rotulo}</span>'
             f'&nbsp;&nbsp;<span style="color: var(--texto_secundario); font-size: 12px;">{numero}</span>')
     dica = f"Certeza de {numero} segundo {modelo}." if modelo else f"Certeza de {numero}."

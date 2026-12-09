@@ -659,7 +659,6 @@ QSS_GLOBAL = """
         border: 1px solid var(--principal_fundo);
     }
     QPushButton.primario:hover { background-color: var(--principal_hover); }
-    QPushButton.primario:focus { border: 2px solid var(--foco); padding: 1px 15px; }
 
     /* Botões Secundários */
     QPushButton.secundario {
@@ -708,13 +707,13 @@ QSS_GLOBAL = """
          background: transparent;
          color: var(--link);
          text-decoration: underline;
-         border: none;
+         border: 2px solid transparent;
          font-size: 12px;
          padding: 0px;
          text-align: left;
     }
     QPushButton.btn-link:hover { color: var(--link_hover); }
-    QPushButton.btn-link:disabled { background: transparent; color: var(--texto_suave); border: none; text-decoration: none; }
+    QPushButton.btn-link:disabled { background: transparent; color: var(--texto_suave); border: 2px solid transparent; text-decoration: none; }
 
     /* Menus (Harmonização v0.6.7+ - Blindagem 2.0) */
     QMenu {
@@ -868,4 +867,15 @@ QSS_GLOBAL = """
         border: 2px solid var(--alerta_borda); border-radius: 8px;
     }
     QLabel#alert_text { color: var(--alerta_texto); font-size: 12px; font-weight: bold; }
+
+    /* Foco do teclado (fica no fim: precisa vencer as regras de cada classe e id acima).
+       Anel de 2 px em --foco; padding reduzido para o botão não mudar de tamanho. No principal,
+       o anel é interno, na cor do texto do botão (o --foco é a própria cor do preenchimento). */
+    QPushButton.primario:focus { border: 2px solid var(--principal_texto); padding: 1px 15px; }
+    QPushButton.secundario:focus { border: 2px solid var(--foco); padding: 1px 15px; }
+    QPushButton.chip:focus { border: 2px solid var(--foco); padding: 0px 11px; }
+    QPushButton.btn-link:focus { border: 2px solid var(--foco); }
+    QPushButton[class="icon-btn"]:focus { border: 2px solid var(--foco); border-radius: 4px; padding: 2px; }
+    QPushButton#trilha_passo:focus { border: 2px solid var(--foco); padding: 8px 10px; }
+    QPushButton#secao_cabecalho:focus { border: 2px solid var(--foco); padding: 8px 10px; }
 """

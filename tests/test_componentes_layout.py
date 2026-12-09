@@ -201,8 +201,12 @@ def test_tira_vazia_mostra_a_dica_inteira(app):
     raiz = LAYOUTS["mesa_luz"].montar(paineis)
     raiz.resize(1366, 690)
     raiz.show()
-    QApplication.processEvents()
-    dica = paineis.fila.lbl_pasta
-    assert not dica.wordWrap()
-    assert dica.height() >= dica.sizeHint().height()
-    assert dica.width() >= dica.sizeHint().width()
+    try:
+        QApplication.processEvents()
+        dica = paineis.fila.lbl_pasta
+        assert not dica.wordWrap()
+        assert dica.height() >= dica.sizeHint().height()
+        assert dica.width() >= dica.sizeHint().width()
+    finally:
+        raiz.close()
+        raiz.deleteLater()
