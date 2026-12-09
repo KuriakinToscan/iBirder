@@ -210,3 +210,24 @@ def test_tira_vazia_mostra_a_dica_inteira(app):
     finally:
         raiz.close()
         raiz.deleteLater()
+
+
+def test_dica_da_tira_nao_impoe_largura_minima(app):
+    """A dica em uma linha não pode exigir a largura do texto todo (no Windows a Mesa de luz passava de 1366 px)."""
+    from dataclasses import fields
+
+    from PySide6.QtWidgets import QLabel
+    from ui.layouts import LAYOUTS, Paineis
+    from ui.widgets.painel_fila import PainelFila
+
+    paineis = Paineis(**{f.name: QLabel(f.name) for f in fields(Paineis)})
+    paineis.fila = PainelFila()
+    raiz = LAYOUTS["mesa_luz"].montar(paineis)
+    try:
+        dica = paineis.fila.lbl_pasta
+        dica.setText("Abra uma pasta " * 30)
+        assert dica.minimumSizeHint().width() < 400
+        assert dica.toolTip()  # o texto inteiro continua acessível
+    finally:
+        raiz.close()
+        raiz.deleteLater()

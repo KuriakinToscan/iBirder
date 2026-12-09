@@ -205,6 +205,34 @@ class VerificadorFila(QThread):
                                       _miniatura(caminho) or QImage())
 
 
+class _RotuloEncolhivel(QLabel):
+    """
+    QLabel que, sem quebra de linha, não exige a largura do texto todo: encolhe com "…" e mostra o
+    texto inteiro na dica (na barra da tira, com Segoe UI, a dica levava a Mesa de luz além de 1366 px).
+    """
+
+    def setText(self, texto):
+        super().setText(texto)
+        self.setToolTip(texto)
+
+    def minimumSizeHint(self):
+        dica = super().minimumSizeHint()
+        if self.wordWrap():
+            return dica
+        return QSize(min(dica.width(), 120), dica.height())
+
+    def paintEvent(self, evento):
+        if self.wordWrap() or self.width() >= super().sizeHint().width():
+            super().paintEvent(evento)
+            return
+        pintor = QPainter(self)
+        area = self.contentsRect()
+        texto = self.fontMetrics().elidedText(self.text(), Qt.ElideRight, area.width())
+        self.style().drawItemText(pintor, area, int(self.alignment()), self.palette(), self.isEnabled(),
+                                  texto, self.foregroundRole())
+        pintor.end()
+
+
 class PainelFila(QFrame):
     """Lista das fotos da pasta; pede à janela para abrir uma foto com `abrir_foto`."""
 
@@ -257,7 +285,8 @@ class PainelFila(QFrame):
         topo.addWidget(self.btn_abrir)
         layout_cabecalho.addLayout(topo)
 
-        self.lbl_pasta = QLabel("Abra uma pasta para trabalhar as fotos uma a uma.")
+        self.lbl_pasta = _RotuloEncolhivel("Abra uma pasta para trabalhar as fotos uma a uma.")
+        self.lbl_pasta.setToolTip(self.lbl_pasta.text())
         self.lbl_pasta.setWordWrap(True)
         self.lbl_pasta.setProperty("class", "lbl-placeholder")
         layout_cabecalho.addWidget(self.lbl_pasta)
