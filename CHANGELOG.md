@@ -2,6 +2,14 @@
 
 ## Próxima versão (em desenvolvimento)
 
+### Estilo e textos mais claros (revisão de estilos de 08/12/2026)
+- **Foco visível**: todo botão, campo, lista e caixa de marcação mostra um anel de 2 px quando recebe o foco do teclado (antes, nenhum mostrava).
+- **Botão principal distinto**: no Off-White os botões comuns eram iguais ao principal; agora o comum é contornado e só a ação principal é cheia, em todas as paletas. Contornos de botões e campos com contraste de 3:1; botões com 32 px de altura em todas as paletas.
+- **Texto mínimo de 12 px** (havia 21 textos com 10 e 11 px) e itálico só no nome científico.
+- **Certeza dita pela origem**: "Confirmada pela nuvem", "Sugestão a conferir", "Inconclusiva" ou "Só até o nível de gênero", com o percentual inteiro ao lado ("94%" em vez de "94.3% (BioCLIP (Local))"); o modelo aparece no tooltip.
+- **Rótulos em linguagem comum**: "Sua foto", "Referência", "Identificação", "Ver origem da foto", "Gravar na foto"; maiúscula só na primeira palavra; sem caixa alta. Slogan novo no cabeçalho: "Identifique e organize suas fotos de aves".
+- **Links externos discretos** (WikiAves, eBird, Google, Lens, origem da foto) como links com ícone, separados das ações.
+
 ### A IA local aprende com as fotos gravadas
 - **Memória das fotos conferidas** (`core/memoria_ia.py`): ao gravar uma foto com espécie, o embedding de imagem do BioCLIP (512 números, ~1 KB) vai para `memoria_ia.npz` na pasta de dados do usuário. Na identificação local seguinte, cada espécie já confirmada ganha um bônus nos logits proporcional à semelhança com a foto confirmada mais parecida: `alfa x exp(-beta x (1 - cosseno))` (adaptador de cache sem treino, no estilo do Tip-Adapter). Nada de treino, download ou modelo novo; o instalador não cresce.
 - Só espécie confirmada entra (gênero, família e ordem não); foto gravada de novo troca a espécie; até 50 fotos por espécie (as mais antigas saem) e 20 mil no total. Espécie confirmada fora da lista do Brasil passa a ser candidata. A memória vale para um modelo: com outra Release de modelo, a antiga é guardada à parte.

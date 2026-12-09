@@ -44,3 +44,43 @@ def test_italico_so_em_nome_cientifico():
                 linha = texto.count("\n", 0, m.start()) + 1
                 fora.append(f"{arq.relative_to(RAIZ)}:{linha}")
     assert not fora, "Itálico fora de nome científico:\n" + "\n".join(fora)
+
+
+# Item 9 e 12: rótulos em linguagem comum, maiúscula só na primeira palavra (e em nome próprio)
+RE_TEXTO_WIDGET = re.compile(r"""(?:QPushButton|QLabel|QCheckBox|QRadioButton|QGroupBox|setText|_titulo|_format_nome_ave)\(\s*f?"([^"{}]+)\"""")
+NOMES_PROPRIOS = {"WikiAves", "eBird", "Google", "Lens", "iNaturalist", "iBirder", "Ctrl", "IUCN", "CITES", "IA",
+                  "OpenStreetMap", "IBGE", "Brasil", "Windows", "Explorer", "EXIF", "XMP", "GPS", "API", "OK",
+                  "MMA", "Darwin", "Core", "BioCLIP", "Vision", "Token", "ICMBio", "GitHub", "Lightroom", "IPTC", "Foco", "Trilha"}
+ROTULOS_ANTIGOS = ("Imagem Pesquisada", "Imagem Referência", "Resultados da Análise", "Abrir Fonte",
+                   "Gravar Dados na Fotografia", "SEU TRABALHO", "SUA FOTO")
+
+
+def _textos_de_widget():
+    for arq in _arquivos():
+        if arq.parts[-2] != "ui" and "ui" not in arq.parts:
+            continue
+        for n, linha in enumerate(arq.read_text(encoding="utf-8").splitlines(), 1):
+            for m in RE_TEXTO_WIDGET.finditer(linha):
+                yield f"{arq.relative_to(RAIZ)}:{n}", m.group(1)
+
+
+def test_rotulos_antigos_sairam():
+    restantes = [f"{onde}: {t}" for onde, t in _textos_de_widget() if any(a in t for a in ROTULOS_ANTIGOS)]
+    assert not restantes, "\n".join(restantes)
+    fonte = (RAIZ / "ui" / "janela_principal.py").read_text(encoding="utf-8")
+    assert 'QPushButton("Gravar na foto")' in fonte
+    assert 'QPushButton("Ver origem da foto")' in fonte
+
+
+def test_sem_title_case_nem_caixa_alta():
+    errados = []
+    for onde, texto in _textos_de_widget():
+        palavras = re.findall(r"[A-Za-zÀ-ÿ]+", re.sub(r"<[^>]+>", "", texto))
+        # Só rótulos (até 6 palavras, sem frase seguida de outra): frase longa tem maiúscula legítima
+        if len(palavras) < 2 or len(palavras) > 6 or re.search(r"[.?!]\s", texto):
+            continue
+        maiusculas = [p for p in palavras[1:] if p[0].isupper() and p not in NOMES_PROPRIOS]
+        caixa_alta = [p for p in palavras if len(p) > 3 and p.isupper() and p not in NOMES_PROPRIOS]
+        if maiusculas or caixa_alta:
+            errados.append(f"{onde}: {texto}")
+    assert not errados, "Maiúscula fora do início ou de nome próprio:\n" + "\n".join(errados)

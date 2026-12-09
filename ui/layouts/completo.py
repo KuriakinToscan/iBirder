@@ -68,9 +68,9 @@ class LayoutCompleto(Layout):
         for coluna in range(3):  # colunas simétricas
             grade.setColumnStretch(coluna, 1)
 
-        grade.addWidget(_titulo("Imagem Pesquisada"), 0, 0)
-        grade.addWidget(_titulo("Imagem Referência"), 0, 1)
-        grade.addWidget(_titulo("Resultados da Análise"), 0, 2)
+        grade.addWidget(_titulo("Sua foto"), 0, 0)
+        grade.addWidget(_titulo("Referência"), 0, 1)
+        grade.addWidget(_titulo("Identificação"), 0, 2)
 
         # Fotos (quadradas) no topo da célula, quando a coluna da direita for mais alta
         grade.addWidget(p.foto, 1, 0, Qt.AlignTop)

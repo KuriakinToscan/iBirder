@@ -90,7 +90,7 @@ class DialogoFotoProcessada(BaseDialog):
         self.main_layout.addWidget(rolagem, stretch=1)
 
         pergunta = QLabel("Deseja processar a foto novamente? Os dados do iBirder gravados nela serão "
-                          "substituídos pelos novos quando você usar \"Gravar Dados na Fotografia\".")
+                          "substituídos pelos novos quando você usar \"Gravar na foto\".")
         pergunta.setWordWrap(True)
         StyleManager.estilizar(pergunta, "color: var(--texto_secundario); font-size: 12px;")
         self.main_layout.addWidget(pergunta)

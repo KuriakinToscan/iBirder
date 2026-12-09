@@ -42,7 +42,7 @@ A identificação roda **no seu computador**. Quando a IA local fica em dúvida,
 - **Metadados corrigidos**: Darwin Core gravado de fato; GPS no hemisfério correto; palavras-chave sem duplicação; os campos desmarcados no diálogo não são mais gravados; o autor da foto e os dados da câmera não são mais sobrescritos.
 - **Mapa incremental**: carregado uma única vez, GBIF em segundo plano; arrastar o pino e clicar nos áudios voltaram a funcionar.
 - **eBird embarcado**: link oficial, código e nome em inglês de 11 mil espécies sem internet.
-- **Chaves de API**: novo passo a passo para leigos (inclui o faturamento exigido pelo Google) e botão **Testar Chaves** que explica o erro; antes, uma chave inválida do Google aparecia como válida.
+- **Chaves de API**: novo passo a passo para leigos (inclui o faturamento exigido pelo Google) e botão **Testar chaves** que explica o erro; antes, uma chave inválida do Google aparecia como válida.
 - **Estabilidade**: resultados de uma foto anterior não se misturam com a atual; logs com rotação, chaves mascaradas e **Copiar diagnóstico** no menu de ajuda.
 - **Segurança**: chaves de API não são mais distribuídas no instalador.
 - **Build automático**: testes, autoteste do executável e instalador gerados pelo GitHub Actions.
@@ -75,7 +75,7 @@ A identificação roda **no seu computador**. Quando a IA local fica em dúvida,
 ### Para usuários (Windows 10/11, 64 bits)
 1. Instale o **Google Chrome**, se ainda não tiver (usado para consultar o WikiAves).
 2. Baixe o instalador mais recente em [Releases](https://github.com/KuriakinToscan/iBirder/releases) e execute `Instalador_iBirder_v1.4.exe`.
-3. Abra uma foto arrastando-a para a janela, pelo botão **Nova Identificação** ou por **Abrir com > iBirder** no Windows Explorer.
+3. Abra uma foto arrastando-a para a janela, pelo botão **Nova identificação** ou por **Abrir com > iBirder** no Windows Explorer.
 4. (Opcional) Configure a identificação em nuvem na **engrenagem (⚙)**. O passo a passo está em [manual_apis_nuvem.md](manual_apis_nuvem.md).
 
 O guia completo está no app (botão **?** > **Manual do usuário**) e em [guia_do_usuario.md](guia_do_usuario.md).

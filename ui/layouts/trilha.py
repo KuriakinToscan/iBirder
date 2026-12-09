@@ -105,7 +105,7 @@ class LateralTrilha(QFrame):
         layout.setContentsMargins(StyleManager.SPACING_MD, StyleManager.SPACING_LG,
                                   StyleManager.SPACING_MD, StyleManager.SPACING_MD)
         layout.setSpacing(StyleManager.SPACING_XS)
-        rotulo = QLabel("SEU TRABALHO")
+        rotulo = QLabel("Seu trabalho")
         rotulo.setObjectName("trilha_rotulo")
         layout.addWidget(rotulo)
         layout.addSpacing(StyleManager.SPACING_XS)

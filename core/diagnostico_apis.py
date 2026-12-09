@@ -16,7 +16,7 @@
 
 
 """
-Diagnóstico das chaves de API (botão "Testar Chaves" das configurações).
+Diagnóstico das chaves de API (botão "Testar chaves" das configurações).
 
 Traduz a resposta do serviço em uma mensagem simples, dizendo o que o usuário precisa
 fazer. Até a v1.2 o teste do Google considerava válida qualquer resposta 400 — inclusive

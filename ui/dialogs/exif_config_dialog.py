@@ -187,7 +187,7 @@ class ExifConfigDialog(QDialog):
         self.layout_checks.setSpacing(2)
 
         self.lista_opcoes = [
-            ("Nome Científico", "nome_cientifico", True),
+            ("Nome científico", "nome_cientifico", True),
             ("Nome Comum", "nome_comum", True),
             ("Nome em Inglês", "nome_ingles", True),
             ("Classe", "classe", True),
@@ -256,7 +256,7 @@ class ExifConfigDialog(QDialog):
         StyleManager.estilizar(btn_cancelar, "background-color: transparent; border: 1px solid var(--texto_suave); color: var(--texto_secundario);")
         btn_cancelar.clicked.connect(self.reject)
         
-        btn_gravar = QPushButton("Gravar Dados na Fotografia")
+        btn_gravar = QPushButton("Gravar na foto")
         btn_gravar.setCursor(Qt.PointingHandCursor)
         btn_gravar.setProperty("class", "btn-acao-alinhado primario")
         btn_gravar.style().unpolish(btn_gravar)

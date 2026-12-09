@@ -175,7 +175,7 @@ class JanelaPrincipal(QMainWindow):
             self.lbl_logo.setFont(QFont("Segoe UI Emoji", 32))
 
     def _format_nome_ave(self, prefixo, valor, is_placeholder=False):
-        """Formata o prefixo e o valor com o estilo exato do Nome Científico ou Placeholder."""
+        """Formata o prefixo e o valor com o estilo exato do Nome científico ou Placeholder."""
         cor_valor = "var(--texto_suave)" if is_placeholder else "var(--texto)"
         span_prefixo = f"<span style=\"font-family: 'var(--fonte)'; font-weight: bold; color: var(--texto_secundario); font-size: 12px;\">{prefixo}</span>"
         span_valor = f"<span style=\"font-family: 'var(--fonte_titulo)'; font-weight: 500; color: {cor_valor}; font-size: 13px;\">{valor}</span>"
@@ -215,7 +215,7 @@ class JanelaPrincipal(QMainWindow):
         # A espécie já está definida: nome comum, etimologia e descrição dependem só do
         # WikiAves (chamado antes da resposta dele, que chega depois pelo Orchestrator)
         StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave(
-            "Nome Comum:", self.CONSULTANDO_WIKIAVES, is_placeholder=True))
+            "Nome comum:", self.CONSULTANDO_WIKIAVES, is_placeholder=True))
         self.txt_etimologia.clear()
         self.txt_etimologia.setPlaceholderText(self.CONSULTANDO_WIKIAVES)
         self.lbl_titulo_etimologia.setVisible(True)
@@ -310,7 +310,7 @@ class JanelaPrincipal(QMainWindow):
         if url_fonte:
             self.btn_fonte.setProperty("url_alvo", url_fonte)
             self.btn_fonte.setEnabled(True)
-            self.btn_fonte.setText("Abrir Fonte")
+            self.btn_fonte.setText("Ver origem da foto")
         else:
             self.btn_fonte.setEnabled(False)
 
@@ -356,20 +356,20 @@ class JanelaPrincipal(QMainWindow):
         if dados.get("rank", "especie") != "especie":
             from modules.step1_identity.hierarquia import NOMES_RANK
             StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave(
-                "Nome Comum:", f"{dados.get('rotulo_taxon', '')} (nível de {NOMES_RANK[dados['rank']]})"))
-            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", "-"))
+                "Nome comum:", f"{dados.get('rotulo_taxon', '')} (nível de {NOMES_RANK[dados['rank']]})"))
+            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", "-"))
         elif nc and nc.lower() not in ["nome comum não encontrado", "não encontrado"]:
-            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", nc))
+            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", nc))
         else:
-            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", "Não encontrado"))
+            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", "Não encontrado"))
 
         # UI Update: Nome em Inglês (v0.8.5 - Agora via WikiAves)
         ni = dados.get("nome_ingles", "")
         if ni and ni.lower() not in ["desconhecido", "unknown"]:
-            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", ni))
+            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", ni))
         elif nc and self.PLACEHOLDER_TEXT in self.lbl_nome_ingles.text():
             # Não sobrescreve o nome em inglês já preenchido pela taxonomia eBird
-            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", "Desconhecido"))
+            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", "Desconhecido"))
 
         # Atualiza Campo Etimologia
         # Atualiza Campo Etimologia
@@ -463,7 +463,7 @@ class JanelaPrincipal(QMainWindow):
                 or self.CONSULTANDO_WIKIAVES in self.lbl_nome_comum.text()):
             ultimo = self.session_logger.buffer[-1] if self.session_logger.buffer else {}
             # Usa o nome popular do iNaturalist, se a taxonomia já o trouxe
-            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", ultimo.get("nome_comum") or "Não encontrado"))
+            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", ultimo.get("nome_comum") or "Não encontrado"))
         self.txt_etimologia.setPlaceholderText(aviso)
         self.txt_descricao.setPlaceholderText(aviso)
         self.status_bar.showMessage("WikiAves indisponível. Demais dados carregados normalmente.", 8000)
@@ -522,7 +522,7 @@ class JanelaPrincipal(QMainWindow):
         layout_textos_header = QVBoxLayout()
         layout_textos_header.setSpacing(0)
         
-        lbl_subtitulo = QLabel("IA para Birdwatching")
+        lbl_subtitulo = QLabel("Identifique e organize suas fotos de aves")
         lbl_subtitulo.setObjectName("lbl_slogan")
         
         layout_textos_header.addWidget(lbl_subtitulo)
@@ -608,7 +608,7 @@ class JanelaPrincipal(QMainWindow):
         layout_res.setContentsMargins(12, 18, 12, 12)
         
         self.lbl_nome_comum = QLabel()
-        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", self.PLACEHOLDER_TEXT, is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", self.PLACEHOLDER_TEXT, is_placeholder=True))
         self.lbl_nome_comum.setObjectName("lbl_nome_comum")
         self.lbl_nome_comum.setWordWrap(True)
         self.lbl_nome_comum.setTextFormat(Qt.RichText)
@@ -635,11 +635,11 @@ class JanelaPrincipal(QMainWindow):
         self.barra_candidatas.setVisible(False)
 
         self.lbl_nome_ingles = QLabel()
-        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", self.PLACEHOLDER_TEXT, is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", self.PLACEHOLDER_TEXT, is_placeholder=True))
         self.lbl_nome_ingles.setWordWrap(True)
         self.lbl_nome_ingles.setTextFormat(Qt.RichText)
         
-        lbl_titulo_nc = QLabel("Nome Científico")
+        lbl_titulo_nc = QLabel("Nome científico")
         lbl_titulo_nc.setProperty("class", "lbl-titulo-sessao")
         layout_res.addWidget(lbl_titulo_nc)
 
@@ -723,7 +723,7 @@ class JanelaPrincipal(QMainWindow):
         layout_cons = QVBoxLayout(grupo_conservacao)
         layout_cons.setContentsMargins(12, 18, 12, 12)
         
-        lbl_titulo_cons = QLabel("Status de Conservação")
+        lbl_titulo_cons = QLabel("Status de conservação")
         lbl_titulo_cons.setProperty("class", "lbl-titulo-sessao")
         layout_cons.addWidget(lbl_titulo_cons)
         
@@ -756,7 +756,7 @@ class JanelaPrincipal(QMainWindow):
         self.btn_google_lens.setEnabled(False)
         self.btn_google_lens.clicked.connect(self._abrir_google_lens)
         
-        self.btn_fonte = QPushButton("Abrir Fonte")
+        self.btn_fonte = QPushButton("Ver origem da foto")
         self.btn_fonte.setCursor(Qt.PointingHandCursor)
         self.btn_fonte.setEnabled(False)
         self.btn_fonte.clicked.connect(lambda: QDesktopServices.openUrl(self.btn_fonte.property("url_alvo")))
@@ -773,10 +773,10 @@ class JanelaPrincipal(QMainWindow):
         layout_buscas.addWidget(self.btn_google)
 
         # [FILA 2] Ações Finais
-        self.btn_nova = QPushButton("Nova Identificação")
+        self.btn_nova = QPushButton("Nova identificação")
         self.btn_nova.setCursor(Qt.PointingHandCursor)
         self.btn_nova.clicked.connect(self._ao_clicar_nova_identificacao)
-        self.btn_gravar_exif = QPushButton("Gravar Dados na Fotografia")
+        self.btn_gravar_exif = QPushButton("Gravar na foto")
         self.btn_gravar_exif.setProperty("class", "primario")  # ação principal da tela
         self.btn_gravar_exif.setCursor(Qt.PointingHandCursor)
         self.btn_gravar_exif.setEnabled(False)
@@ -795,7 +795,7 @@ class JanelaPrincipal(QMainWindow):
         layout_mapa_card = QVBoxLayout(self.grupo_mapa_card)
         layout_mapa_card.setContentsMargins(12, 18, 12, 12)
 
-        lbl_titulo_geo = QLabel("Localização Geográfica")
+        lbl_titulo_geo = QLabel("Localização geográfica")
         lbl_titulo_geo.setProperty("class", "lbl-titulo-sessao")
         layout_mapa_card.addWidget(lbl_titulo_geo)
         
@@ -810,7 +810,7 @@ class JanelaPrincipal(QMainWindow):
 
         grupo_geo = QFrame(); grupo_geo.setProperty("class", "painel"); StyleManager.apply_shadow(grupo_geo)
         layout_geo_det = QVBoxLayout(grupo_geo); layout_geo_det.setContentsMargins(12, 18, 12, 12)
-        lbl_titulo_geo_card = QLabel("Dados Geográficos"); lbl_titulo_geo_card.setProperty("class", "lbl-titulo-sessao")
+        lbl_titulo_geo_card = QLabel("Dados geográficos"); lbl_titulo_geo_card.setProperty("class", "lbl-titulo-sessao")
         layout_geo_det.addWidget(lbl_titulo_geo_card)
         self.lbl_geo_details = QLabel(self.PLACEHOLDER_TEXT); self.lbl_geo_details.setWordWrap(True)
         self.lbl_geo_details.setProperty("class", "container-borda-cinza-fill lbl-placeholder")
@@ -1167,7 +1167,7 @@ class JanelaPrincipal(QMainWindow):
         self.dados_identificacao_atual["nome_cientifico"] = sci_formatted
         self.especie_em_processamento = sci_formatted # Persistência Atômica v0.6.8
         self.estado.especie_digitada(sci_formatted)
-        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", ""))
+        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", ""))
         self.lbl_nome_comum.setVisible(True)
         self.txt_descricao.setHtml("<i>Identificado pelo usuário.</i>")
         self.txt_descricao.setVisible(True)
@@ -1443,8 +1443,8 @@ class JanelaPrincipal(QMainWindow):
              msg.exec()
              return
 
-        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", self.PLACEHOLDER_TEXT, is_placeholder=True))
-        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", self.PLACEHOLDER_TEXT, is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", self.PLACEHOLDER_TEXT, is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", self.PLACEHOLDER_TEXT, is_placeholder=True))
         
         self.txt_etimologia.clear()
         self.txt_etimologia.setPlaceholderText(self.PLACEHOLDER_TEXT)
@@ -1579,8 +1579,8 @@ class JanelaPrincipal(QMainWindow):
             self.card_ref.set_pixmap(None)
             self.card_ref.set_overlay_text(None)
             
-            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", "Identificação Inconclusiva"))
-            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", "---"))
+            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", "Identificação Inconclusiva"))
+            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", "---"))
             self.btn_google_lens.setEnabled(True)
 
         else:
@@ -1602,8 +1602,8 @@ class JanelaPrincipal(QMainWindow):
     def _ao_erro_identificacao(self, erro_msg):
         self.status_bar.showMessage("Erro na identificação.")
         self.card_user.setAcceptDrops(True)
-        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", erro_msg))
-        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", erro_msg))
+        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", erro_msg))
+        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", erro_msg))
         self.lbl_etimologia_texto.setText("Ocorreu um erro durante a identificação local.")
         
     # --- Áudio Player (v0.4.0) ---
@@ -1864,12 +1864,12 @@ class JanelaPrincipal(QMainWindow):
         # Nome popular do iNaturalist, caso o WikiAves já tenha falhado
         nc = results.get("nome_comum")
         if nc and "Não encontrado" in self.lbl_nome_comum.text():
-            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", nc))
+            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", nc))
 
         # Nome em inglês da taxonomia eBird, caso o WikiAves ainda não tenha preenchido
         ni = results.get("nome_ingles")
         if ni and ni != "Desconhecido" and self.PLACEHOLDER_TEXT in self.lbl_nome_ingles.text():
-            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", ni))
+            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", ni))
 
         if hasattr(self, 'lbl_taxonomia_texto'):
             ordem_vis = results.get('ordem') if (results.get('ordem') and results.get('ordem') != "Desconhecida") else self.dados_identificacao_atual.get("ordem")
@@ -1949,7 +1949,7 @@ class JanelaPrincipal(QMainWindow):
         last_folder = settings.value("last_folder", "")
         
         path, _ = QFileDialog.getOpenFileName(
-            self, "Nova Identificação", last_folder, "Imagens (*.png *.jpg *.jpeg)"
+            self, "Nova identificação", last_folder, "Imagens (*.png *.jpg *.jpeg)"
         )
         if path:
             self._carregar_imagem(path)
@@ -2023,8 +2023,8 @@ class JanelaPrincipal(QMainWindow):
         self.input_especie.style().unpolish(self.input_especie)
         self.input_especie.style().polish(self.input_especie)
         
-        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", "Aguardando identificação....", is_placeholder=True))
-        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", "Aguardando identificação....", is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", "Aguardando identificação....", is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", "Aguardando identificação....", is_placeholder=True))
         
         # Reset de Confiança e Candidatos (v0.8.7)
         StyleManager.definir_texto(self.lbl_certeza, "")

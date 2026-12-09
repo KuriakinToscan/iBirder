@@ -45,7 +45,7 @@ class ManualUsuarioDialog(QDialog):
         header_layout = QHBoxLayout(header)
         header_layout.setContentsMargins(25, 0, 25, 0)
         
-        lbl_title = QLabel("Manual de Instruções")
+        lbl_title = QLabel("Manual de instruções")
         StyleManager.estilizar(lbl_title, "font-size: 18px; font-weight: bold; color: var(--texto); border: none;")
         header_layout.addWidget(lbl_title)
         
