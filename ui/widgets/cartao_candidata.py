@@ -247,6 +247,8 @@ class CartaoCandidata(QFrame):
     def marcar_escolhida(self, escolhida):
         """Espécie confirmada: o botão vira o selo "✓ Escolhida"."""
         self.btn_esta.setText("✓ Escolhida" if escolhida else "É esta")
+        self.btn_esta.setEnabled(not escolhida)
+        self.btn_esta.setToolTip("Espécie escolhida" if escolhida else f"Confirmar {self.nome}")
         valor = "true" if escolhida else "false"
         if self.property("escolhida") != valor:
             self.setProperty("escolhida", valor)

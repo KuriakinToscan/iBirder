@@ -52,6 +52,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; (ex.: bibliotecas Qt removidas na v1.3) não ficam para trás. Os dados do usuário ficam em
 ; %APPDATA%\iBirder e não são tocados.
 Type: filesandordirs; Name: "{app}\_internal"
+; Ícone antigo (até a v1.6), substituído por assets\marca\ibirder.ico
+Type: files; Name: "{app}\assets\logo_ave.ico"
 
 [Files]
 Source: "dist\iBirder\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

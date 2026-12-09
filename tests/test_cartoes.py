@@ -227,6 +227,7 @@ def test_cartao_confirmado_mostra_escolhida_e_nenhum_botao_cheio(app):
     assert all(c.btn_esta.property("class") == "secundario" for c in painel.cartoes)
     estado.confirmar()
     assert painel.cartoes[0].btn_esta.text() == "✓ Escolhida"
+    assert not painel.cartoes[0].btn_esta.isEnabled()  # selo, não ação
     assert all(c.btn_esta.text() == "É esta" for c in painel.cartoes[1:])
     assert all(c.btn_esta.property("class") == "secundario" for c in painel.cartoes)
     estado.limpar()

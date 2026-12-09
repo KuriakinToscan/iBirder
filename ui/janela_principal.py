@@ -57,6 +57,18 @@ from ui.widgets.painel_fila import PainelFila
 
 # GeoWorker migrado para o Orchestrator v0.4.2
 
+def alvo_foco_inicial(layout):
+    """
+    Onde o foco começa (revisão de 09/12/2026): nunca no Recomeçar do cabeçalho. Nos layouts com
+    fila, na fila (o campo da espécie tomaria as setas ← →); nos Cartões, no próprio layout.
+    """
+    if "fila" in layout.paineis_extras:
+        return "fila"
+    if "cartoes" in layout.paineis_extras:
+        return "raiz"
+    return "campo"
+
+
 class JanelaPrincipal(QMainWindow):
     """
     Controlador Principal da Interface Gráfica (View).
@@ -505,7 +517,7 @@ class JanelaPrincipal(QMainWindow):
         # 1. Cards de Imagem
         self.card_user = ImageCardWidget()
         self.card_user.set_placeholder("Arraste e solte uma foto aqui\n\nou clique para selecionar")
-        self.card_user.set_on_drop(self._carregar_imagem)
+        self.card_user.set_on_drop(self._ao_soltar_foto)
         self.card_user.set_on_click(self._abrir_seletor_arquivo)
         
         self.card_ref = ImageCardWidget()
@@ -852,8 +864,8 @@ class JanelaPrincipal(QMainWindow):
                 painel.setParent(self)
         self.setCentralWidget(central)
         self.layout_atual = layout
-        if "cartoes" in layout.paineis_extras and hasattr(self, "barra_candidatas"):
-            self.barra_candidatas.setVisible(False)
+        if hasattr(self, "barra_candidatas"):
+            self._refazer_candidatos()
         QTimer.singleShot(0, self._focar_inicio)
         logging.info(f"Layout da janela principal: {layout.nome}")
 
@@ -863,14 +875,18 @@ class JanelaPrincipal(QMainWindow):
         Vai para o campo da espécie, se visível; senão, para o próprio layout (sem anel).
         """
         central = self.centralWidget()
-        if central is None:
+        if central is None or self.layout_atual is None:
             return
+        alvo = alvo_foco_inicial(self.layout_atual)
         campo = getattr(self, "input_especie", None)
-        if campo is not None and campo.isVisible():
+        lista = getattr(getattr(self, "painel_fila", None), "lista", None)
+        if alvo == "campo" and campo is not None and campo.isVisible():
             campo.setFocus(Qt.OtherFocusReason)
-            return
-        central.setFocusPolicy(Qt.StrongFocus)
-        central.setFocus(Qt.OtherFocusReason)
+        elif alvo == "fila" and lista is not None and lista.isVisible():
+            lista.setFocus(Qt.OtherFocusReason)
+        else:
+            central.setFocusPolicy(Qt.ClickFocus)
+            central.setFocus(Qt.OtherFocusReason)
 
     @staticmethod
     def _desligar_controles(central):
@@ -1045,6 +1061,8 @@ class JanelaPrincipal(QMainWindow):
         manual. O rótulo acima mostra o aviso (se houver) e o título.
         """
         from modules.step3_geography import listas_conservacao as listas
+        # Guardados para refazer na troca de layout (com ou sem cartões)
+        self._ultimos_candidatos = (titulo, list(candidatos or []), marcar_sem_registro, aviso_html)
         # Com os cartões de candidatas na tela, os chips repetiriam a mesma lista (revisão de 09/12/2026)
         layout = getattr(self, "layout_atual", None)
         if layout is not None and "cartoes" in layout.paineis_extras:
@@ -1071,6 +1089,12 @@ class JanelaPrincipal(QMainWindow):
             botao.clicked.connect(lambda _=False, n=nome: self._buscar_candidato(n))
             self.layout_candidatas.addWidget(botao)
         self.barra_candidatas.setVisible(self.layout_candidatas.count() > 0)
+
+    def _refazer_candidatos(self):
+        """Mostra de novo os últimos candidatos no formato do layout atual (chips ou só o aviso)."""
+        ultimos = getattr(self, "_ultimos_candidatos", None)
+        if ultimos:
+            self._mostrar_candidatos(*ultimos)
 
     def _limpar_candidatos(self):
         while self.layout_candidatas.count():
@@ -1200,6 +1224,11 @@ class JanelaPrincipal(QMainWindow):
         self.raise_()
         self.activateWindow()
         if caminho and os.path.exists(caminho):
+            self._ao_soltar_foto(caminho)
+
+    def _ao_soltar_foto(self, caminho):
+        """Foto arrastada ou aberta de fora: pergunta antes de descartar uma conferência não gravada."""
+        if self._confirmar_recomeco():
             self._carregar_imagem(caminho)
 
     def avisar_config_corrompido(self, copia):
@@ -1903,6 +1932,8 @@ class JanelaPrincipal(QMainWindow):
         self._abrir_seletor_arquivo()
 
     def _abrir_seletor_arquivo(self):
+        if not self._confirmar_recomeco():
+            return
         self.activateWindow()
         self.raise_()
         

@@ -96,6 +96,10 @@ class _JanelaFalsa:
         while self.layout_candidatas.count():
             self.layout_candidatas.takeAt(0).widget().deleteLater()
 
+    def _mostrar_candidatos(self, *args, **kwargs):
+        from ui.janela_principal import JanelaPrincipal
+        JanelaPrincipal._mostrar_candidatos(self, *args, **kwargs)
+
 
 @pytest.mark.parametrize("id_layout,chips", [("completo", True), ("ficha", True), ("trilha", False),
                                              ("mesa_luz", False), ("foco", False), ("cartoes", False)])
@@ -166,3 +170,44 @@ def test_convite_do_mapa_cabe_no_mapa(largura):
     assert x >= 48 and x + w <= largura - 48  # livre dos controles de zoom (canto esquerdo)
     assert w >= 120
     assert map_widget.TEXTO_CONVITE.startswith("Onde foi a foto?")
+
+
+class _JanelaRecomeco:
+    def __init__(self, confirma):
+        self.confirma, self.carregadas, self.seletor = confirma, [], 0
+
+    def _confirmar_recomeco(self):
+        return self.confirma
+
+    def _carregar_imagem(self, caminho):
+        self.carregadas.append(caminho)
+
+
+@pytest.mark.parametrize("confirma", (True, False))
+def test_soltar_outra_foto_pergunta_antes(confirma):
+    """Revisão de código (09/12): arrastar ou abrir outra foto também descartava a conferência sem perguntar."""
+    from ui.janela_principal import JanelaPrincipal
+    falsa = _JanelaRecomeco(confirma)
+    JanelaPrincipal._ao_soltar_foto(falsa, "b.jpg")
+    assert falsa.carregadas == (["b.jpg"] if confirma else [])
+
+
+@pytest.mark.parametrize("id_layout,alvo", [("completo", "campo"), ("ficha", "campo"), ("trilha", "fila"),
+                                            ("mesa_luz", "fila"), ("foco", "fila"), ("cartoes", "raiz")])
+def test_foco_inicial_nao_rouba_os_atalhos(id_layout, alvo):
+    """Revisão de código (09/12): com o foco no campo, as setas ← → da Mesa de luz moviam o cursor."""
+    from ui.janela_principal import alvo_foco_inicial
+    assert alvo_foco_inicial(LAYOUTS[id_layout]) == alvo
+
+
+def test_chips_voltam_ao_trocar_para_layout_sem_cartoes(app):
+    """Revisão de código (09/12): os chips sumiam para sempre e o título ficava sozinho."""
+    from ui.janela_principal import JanelaPrincipal
+    falsa = _JanelaFalsa(LAYOUTS["trilha"])
+    candidatos = [{"nome_cientifico": "Piaya cayana", "confianca": 0.9}]
+    JanelaPrincipal._mostrar_candidatos(falsa, "<b>Outras candidatas</b>", candidatos)
+    assert "Outras candidatas" not in falsa.lbl_candidatos.text()
+    falsa.layout_atual = LAYOUTS["completo"]
+    JanelaPrincipal._refazer_candidatos(falsa)
+    assert falsa.layout_candidatas.count() == 1
+    assert "Outras candidatas" in falsa.lbl_candidatos.text()

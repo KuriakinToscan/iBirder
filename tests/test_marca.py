@@ -75,7 +75,9 @@ def test_codigo_nao_cita_os_logos_antigos():
             if antigos.search(arq.read_text(encoding="utf-8")):
                 achados.append(str(arq.relative_to(RAIZ)))
     for arq in ("main.py", "ibirder.spec", "instalador_ibirder.iss"):
-        if antigos.search((RAIZ / arq).read_text(encoding="utf-8-sig")):
+        linhas = (RAIZ / arq).read_text(encoding="utf-8-sig").splitlines()
+        # Exceção: o [InstallDelete] que apaga o ícone antigo numa atualização
+        if any(antigos.search(l) for l in linhas if not l.startswith("Type: files;")):
             achados.append(arq)
     assert not achados
     assert not list((RAIZ / "assets").glob("logo_ave*"))
