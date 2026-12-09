@@ -35,6 +35,15 @@ PARES_TEXTO = [
     ("alerta_texto", "alerta_fundo"), ("sucesso_texto", "sucesso_fundo"),
     ("erro_texto", "erro_fundo"), ("texto_barra_titulo", "barra_titulo"),
     ("texto", "hover"), ("texto", "selecao"),  # item sob o mouse e item selecionado nas listas
+    ("texto_suave", "fundo"),  # notas e placeholders sobre o fundo da janela
+    ("principal_texto", "principal_fundo"), ("principal_texto", "principal_hover"),
+]
+
+# (cor, fundo): contornos de controle e anel de foco precisam de 3:1 (WCAG 2.1, 1.4.11)
+PARES_CONTROLE = [
+    ("foco", "fundo"), ("foco", "superficie"),
+    ("borda_controle", "superficie"), ("borda_controle", "fundo"),
+    ("principal_fundo", "superficie"), ("principal_fundo", "fundo"),
 ]
 
 IDS_COMBINACOES = [f"{t.id}-{t.modo}" for t in COMBINACOES]
@@ -58,6 +67,32 @@ def test_contraste_minimo(tema, texto, fundo):
     minimo = PALETAS[tema.id].contraste_minimo
     razao = temas.contraste(tema[texto], tema[fundo])
     assert razao >= minimo, f"{tema.id} ({tema.modo}): {texto} sobre {fundo} = {razao:.2f}:1"
+
+
+@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
+@pytest.mark.parametrize("cor,fundo", PARES_CONTROLE)
+def test_contraste_controles(tema, cor, fundo):
+    razao = temas.contraste(tema[cor], tema[fundo])
+    assert razao >= 3, f"{tema.id} ({tema.modo}): {cor} sobre {fundo} = {razao:.2f}:1"
+
+
+@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
+def test_principal_difere_do_comum(tema):
+    """O botão principal não pode ter a mesma cor do botão comum (Off-White da v1.4 tinha)."""
+    assert tema["principal_fundo"] != tema["botao_fundo"]
+    assert temas.contraste(tema["principal_fundo"], tema["botao_fundo"]) >= 1.5
+
+
+@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
+def test_foco_difere_do_principal_no_alto_contraste(tema):
+    """No Alto contraste o anel de foco não pode ser o amarelo/preto do botão principal."""
+    if tema.id == "contraste":
+        assert tema["foco"] != tema["principal_fundo"]
+
+
+@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
+def test_botoes_com_32_px(tema):
+    assert tema["altura_botao"] >= 32
 
 
 @pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)

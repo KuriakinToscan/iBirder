@@ -80,6 +80,11 @@ TOKENS_COR = (
     "erro_texto",
     "barra_titulo",        # barra de título do Windows (DWM)
     "texto_barra_titulo",
+    "foco",                # anel de foco do teclado (>= 3:1 no fundo e na superfície)
+    "borda_controle",      # contorno de botões e campos (>= 3:1)
+    "principal_fundo",     # botão da ação principal (classe "primario")
+    "principal_texto",
+    "principal_hover",
 )
 TOKENS_TEXTO = ("fonte", "fonte_titulo")
 TOKENS_NUMERO = ("raio", "raio_botao", "altura_botao")
@@ -177,6 +182,15 @@ ESTADOS = {
 }
 
 
+def _ate_contraste(cor, alvo, fundos, minimo=3.0):
+    """Mistura `cor` em direção a `alvo` até ter `minimo`:1 contra todos os `fundos`."""
+    for passo in range(0, 101, 2):
+        c = misturar(cor, alvo, passo / 100)
+        if all(contraste(c, f) >= minimo for f in fundos):
+            return c
+    return alvo
+
+
 def derivar_tokens(base, modo):
     """
     Completa as cores-base de uma paleta com os tokens derivados. O que a paleta já
@@ -210,6 +224,14 @@ def derivar_tokens(base, modo):
     t.setdefault("link_hover", misturar(t["link"], x, 0.25))
     t.setdefault("barra_titulo", s)
     t.setdefault("texto_barra_titulo", x)
+    # Controles (revisão de estilos de 08/12/2026): contorno e foco com 3:1, ação principal própria
+    fundos = (s, t["fundo"])
+    t.setdefault("borda_controle", _ate_contraste(t["borda"], x, fundos))
+    destaque_visivel = all(contraste(t["destaque"], f) >= 3 for f in fundos)
+    t.setdefault("foco", t["destaque"] if destaque_visivel else _ate_contraste(t["destaque"], x, fundos))
+    t.setdefault("principal_fundo", t["destaque"])
+    t.setdefault("principal_texto", t["texto_destaque"])
+    t.setdefault("principal_hover", t["destaque_hover"])
     return t
 
 
@@ -223,14 +245,10 @@ _OFFWHITE_CLARO = {
     "borda_suave": "#E5E7EB",
     "texto": "#1F2937",
     "texto_secundario": "#4B5563",
-    "texto_suave": "#6B7280",
+    "texto_suave": "#5F6672",
     "titulo_sessao": "#4B5563",
     "hover": "#F3F4F6",
     "selecao": "#E5E7EB",
-    "botao_fundo": "#374151",
-    "botao_texto": "#FFFFFF",
-    "botao_borda": "#374151",
-    "botao_hover": "#1F2937",
     "destaque": "#374151",
     "destaque_hover": "#1F2937",
     "texto_destaque": "#FFFFFF",
@@ -259,10 +277,6 @@ _OFFWHITE_ESCURO = {
     "texto_suave": "#9BA2AC",
     "destaque": "#D7DBE0",
     "texto_destaque": "#15171B",
-    "botao_fundo": "#D7DBE0",
-    "botao_texto": "#15171B",
-    "botao_borda": "#D7DBE0",
-    "botao_hover": "#F3F4F6",
     "destaque_hover": "#F3F4F6",
     "selecao": "#343941",
     "link": "#7DB9F2",
@@ -456,6 +470,7 @@ _CONTRASTE_CLARO = {
     "erro_texto": "#7A0000",
     "barra_titulo": "#000000",
     "texto_barra_titulo": "#FFE600",
+    "foco": "#0000B3",  # azul do link: não se confunde com o botão principal preto
 }
 
 _CONTRASTE_ESCURO = {
@@ -485,9 +500,10 @@ _CONTRASTE_ESCURO = {
     "erro_fundo": "#2B0000", "erro_texto": "#FFB3B3",
     "barra_titulo": "#000000",
     "texto_barra_titulo": "#FFE600",
+    "foco": "#FFFFFF",  # branco: não se confunde com o botão principal amarelo
 }
 
-_SEGOE = {"fonte": "Segoe UI", "fonte_titulo": "Segoe UI", "raio": 12, "raio_botao": 8, "altura_botao": 26}
+_SEGOE = {"fonte": "Segoe UI", "fonte_titulo": "Segoe UI", "raio": 12, "raio_botao": 8, "altura_botao": 32}
 _FIGTREE = {"fonte": "Figtree", "fonte_titulo": "Figtree", "raio": 12, "raio_botao": 8, "altura_botao": 32}
 
 PALETAS = {p.id: p for p in (
