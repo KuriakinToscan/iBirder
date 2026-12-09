@@ -852,6 +852,8 @@ class JanelaPrincipal(QMainWindow):
                 painel.setParent(self)
         self.setCentralWidget(central)
         self.layout_atual = layout
+        if "cartoes" in layout.paineis_extras and hasattr(self, "barra_candidatas"):
+            self.barra_candidatas.setVisible(False)
         logging.info(f"Layout da janela principal: {layout.nome}")
 
     @staticmethod
@@ -1027,6 +1029,10 @@ class JanelaPrincipal(QMainWindow):
         manual. O rótulo acima mostra o aviso (se houver) e o título.
         """
         from modules.step3_geography import listas_conservacao as listas
+        # Com os cartões de candidatas na tela, os chips repetiriam a mesma lista (revisão de 09/12/2026)
+        layout = getattr(self, "layout_atual", None)
+        if layout is not None and "cartoes" in layout.paineis_extras:
+            candidatos = []
         html = aviso_html
         if candidatos:
             html += f'<div style="font-size: 12px; color: var(--texto);">{titulo}</div>'

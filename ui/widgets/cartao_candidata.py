@@ -159,7 +159,8 @@ class CartaoCandidata(QFrame):
             self.lbl_credito.hide()
         layout.addWidget(textos, 1)
 
-        self.btn_esta = QPushButton()
+        self.btn_esta = QPushButton("É esta")
+        self.btn_esta.setProperty("class", "secundario")
         self.destacada = None
         self.definir_destaque(principal)
         self.btn_esta.setCursor(Qt.PointingHandCursor)
@@ -230,20 +231,20 @@ class CartaoCandidata(QFrame):
 
     def definir_destaque(self, destacada):
         """
-        Destaque da espécie em conferência (borda e "✓ É esta" no botão principal): a sugestão
-        da IA, ou a espécie da busca manual quando ela é uma das candidatas.
+        Destaque da espécie em conferência (borda do cartão): a sugestão da IA, ou a espécie da
+        busca manual quando ela é uma das candidatas. O botão fica vazado: a única ação cheia
+        da tela é a do rodapé (revisão dos layouts de 09/12/2026).
         """
         if destacada == self.destacada:
             return
         self.destacada = destacada
-        self.btn_esta.setText("✓  É esta" if destacada else "É esta")
-        self.btn_esta.setProperty("class", "primario" if destacada else "secundario")
         self.setProperty("principal", "true" if destacada else "false")
-        for widget in (self, self.btn_esta):
-            widget.style().unpolish(widget)
-            widget.style().polish(widget)
+        self.style().unpolish(self)
+        self.style().polish(self)
 
     def marcar_escolhida(self, escolhida):
+        """Espécie confirmada: o botão vira o selo "✓ Escolhida"."""
+        self.btn_esta.setText("✓ Escolhida" if escolhida else "É esta")
         valor = "true" if escolhida else "false"
         if self.property("escolhida") != valor:
             self.setProperty("escolhida", valor)

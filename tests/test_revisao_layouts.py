@@ -80,3 +80,30 @@ def test_nova_identificacao_longe_do_gravar(app, id_layout, largura, altura):
         assert fundo.y() <= altura  # dentro da janela, sem rolar
     finally:
         raiz.close()
+
+
+class _JanelaFalsa:
+    """O mínimo de JanelaPrincipal que _mostrar_candidatos usa."""
+
+    def __init__(self, layout):
+        from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+        self.layout_atual = layout
+        self.lbl_candidatos = QLabel()
+        self.barra_candidatas = QWidget()
+        self.layout_candidatas = QHBoxLayout(self.barra_candidatas)
+
+    def _limpar_candidatos(self):
+        while self.layout_candidatas.count():
+            self.layout_candidatas.takeAt(0).widget().deleteLater()
+
+
+@pytest.mark.parametrize("id_layout,chips", [("completo", True), ("ficha", True), ("trilha", False),
+                                             ("mesa_luz", False), ("foco", False), ("cartoes", False)])
+def test_chips_so_onde_nao_ha_cartoes(app, id_layout, chips):
+    """Achado 4: com os cartões de candidatas na tela, os chips repetiam a mesma lista."""
+    from ui.janela_principal import JanelaPrincipal
+    falsa = _JanelaFalsa(LAYOUTS[id_layout])
+    candidatos = [{"nome_cientifico": "Piaya cayana", "confianca": 0.9},
+                  {"nome_cientifico": "Turdus leucomelas", "confianca": 0.05}]
+    JanelaPrincipal._mostrar_candidatos(falsa, "<b>Outras candidatas</b>", candidatos)
+    assert (falsa.layout_candidatas.count() > 0) == chips
