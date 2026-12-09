@@ -35,6 +35,7 @@ from datetime import datetime
 from modules.step3_geography.geo_utils import extract_lat_lon
 from ui.dialogo_aviso import DialogoAviso
 from modules.step1_identity.worker_referencia import ReferenceImageWorker
+from core.rotulo_certeza import html_certeza
 from core.style_manager import StyleManager
 from ui.dialogs.exif_config_dialog import ExifConfigDialog
 from modules.step6_persistence.exif_manager import EXIFManager
@@ -1508,14 +1509,13 @@ class JanelaPrincipal(QMainWindow):
         else:
             sci = sci_clean.strip()
             
-        conf = dados.get("confianca", 0.0)
         status_msg = dados.get("status_msg", "")
         top_candidates = dados.get("top3") or dados.get("top_candidates", [])
         
-        # Exibição da Certeza (v1.1): Cor padronizada e metadados da IA dinâmico
-        modelo_ia = dados.get("modelo_ia", "BioCLIP (Local)")
-        StyleManager.definir_texto(self.lbl_certeza, f'<span style="color: var(--texto_secundario); font-weight: bold; font-size: 12px;">Certeza:</span>&nbsp;&nbsp;'
-                                 f'<span style="color: var(--texto_secundario); font-weight: 500; font-size: 13px;">{conf*100:.1f}% ({modelo_ia})</span>')
+        # Certeza dita pela origem (revisão de estilos, item 6): o modelo fica no tooltip
+        html_cert, dica_cert = html_certeza(dados)
+        StyleManager.definir_texto(self.lbl_certeza, html_cert)
+        self.lbl_certeza.setToolTip(dica_cert)
         self.lbl_certeza.setVisible(True)
 
         if "Inconclusiva" not in status_msg and "Baixa" not in status_msg and sci:

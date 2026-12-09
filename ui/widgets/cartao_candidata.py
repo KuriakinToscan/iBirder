@@ -25,6 +25,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QBoxLayout, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton,
                                QSizePolicy, QVBoxLayout, QWidget)
 
+from core.rotulo_certeza import formatar_percentual
 from core import catalogo_especies
 from core import fotos_referencia as fr
 from core.style_manager import StyleManager
@@ -112,7 +113,7 @@ class CartaoCandidata(QFrame):
         layout_textos.setContentsMargins(pad, 0, pad, pad)
         layout_textos.setSpacing(2)
         mais_provavel = "  ·  mais provável" if principal and horizontal else ""
-        self.lbl_certeza = QLabel(f"{confianca * 100:.0f}%{mais_provavel}")
+        self.lbl_certeza = QLabel(f"{formatar_percentual(confianca)}{mais_provavel}")
         self.lbl_certeza.setObjectName("cartao_certeza")
         self.lbl_comum = QLabel(ingles or " ")
         self.lbl_comum.setObjectName("cartao_nome_comum")
@@ -250,7 +251,7 @@ class CartaoCandidata(QFrame):
             self.style().polish(self)
 
     def _atualizar_dica(self):
-        partes = [self.nome, f"certeza da IA: {self.confianca * 100:.0f}%"]
+        partes = [self.nome, f"certeza da IA: {formatar_percentual(self.confianca)}"]
         if self.familia:
             partes.append(f"família {self.familia}")
         partes.append("registrada no Brasil" if self.no_brasil else "sem registro no Brasil")

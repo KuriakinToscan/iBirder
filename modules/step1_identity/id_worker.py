@@ -115,7 +115,7 @@ def ranking_por_especie(rotulos, saida, permitidas=None):
 # (300 fotos do iNaturalist no Brasil), o BioCLIP acertou 46,7% e, mesmo com confiança >= 0,95,
 # 85% (abaixo dos 90% pedidos). Sem nuvem, abaixo deste piso a identificação é inconclusiva;
 # acima, vira uma sugestão para a pessoa conferir.
-LIMIAR_SUGESTAO = 0.30
+from core.rotulo_certeza import LIMIAR_SUGESTAO  # noqa: E402  (fonte única do limiar)
 
 
 def bonus_da_memoria(emb, config):
