@@ -17,7 +17,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from core.style_manager import StyleManager
-from ui.layouts.base import Layout, Paineis
+from ui.layouts.base import Layout, Paineis, barra_acoes
 
 
 def _titulo(texto):
@@ -60,8 +60,6 @@ class LayoutCompleto(Layout):
         margem = StyleManager.SPACING_MD
         mestre.setContentsMargins(margem, margem, margem, margem)
         mestre.setSpacing(StyleManager.SPACING_SM)
-        mestre.addWidget(p.cabecalho)
-        mestre.addSpacing(StyleManager.SPACING_LG)
 
         grade = QGridLayout()
         grade.setSpacing(15)
@@ -85,13 +83,27 @@ class LayoutCompleto(Layout):
         grade.addWidget(p.descricao, 3, 0, 1, 2, Qt.AlignTop)
         grade.addWidget(p.conservacao, 3, 2, Qt.AlignTop)
 
-        grade.addWidget(p.btn_nova, 4, 0)
-        grade.addWidget(p.btn_publicar, 4, 1)
-        grade.addWidget(p.btn_gravar, 4, 2)
-
-        grade.addWidget(p.mapa, 5, 0, 2, 2)
-        grade.addWidget(_coluna(p.geo, p.sons), 5, 2, 2, 1)
+        grade.addWidget(p.mapa, 4, 0, 2, 2)
+        grade.addWidget(_coluna(p.geo, p.sons), 4, 2, 2, 1)
 
         mestre.addLayout(grade)
         mestre.addStretch()
-        return rolagem
+
+        # Ações fora da rolagem (revisão de 09/12/2026: o Gravar ficava abaixo da dobra)
+        raiz = QWidget()
+        raiz.setObjectName("container_rolagem")
+        layout_raiz = QVBoxLayout(raiz)
+        layout_raiz.setContentsMargins(0, 0, 0, 0)
+        layout_raiz.setSpacing(0)
+        topo = QWidget()
+        layout_topo = QVBoxLayout(topo)
+        layout_topo.setContentsMargins(margem, margem, margem, 0)
+        layout_topo.addWidget(p.cabecalho)
+        layout_raiz.addWidget(topo)
+        layout_raiz.addWidget(rolagem, 1)
+        rodape = QWidget()
+        layout_rodape = barra_acoes(p)
+        layout_rodape.setContentsMargins(margem, StyleManager.SPACING_SM, margem, margem)
+        rodape.setLayout(layout_rodape)
+        layout_raiz.addWidget(rodape)
+        return raiz

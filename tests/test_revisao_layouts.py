@@ -1,0 +1,82 @@
+"""
+Revisão dos layouts (rebranding, PR 2; plano aprovado em 09/12/2026, rebranding/revisao_layouts/plano.md).
+Achados de três especialistas (UI/UX, acessibilidade, usuário leigo) sobre os 6 layouts.
+"""
+import math
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PySide6.QtWidgets")
+
+from PySide6.QtCore import QPoint  # noqa: E402
+from PySide6.QtWidgets import QApplication, QScrollArea  # noqa: E402
+from test_diagramacao import _paineis  # noqa: E402
+
+from ui import estado_identificacao as ei  # noqa: E402
+from ui.layouts import LAYOUTS  # noqa: E402
+
+# Layouts em que Gravar fica numa barra de ações (a Trilha tem o próprio rodapé por etapa)
+COM_BARRA = ("completo", "ficha", "mesa_luz", "foco", "cartoes")
+
+
+@pytest.fixture
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+def _montar(id_layout, largura, altura):
+    paineis = _paineis()
+    estado = ei.EstadoIdentificacao()
+    raiz = LAYOUTS[id_layout].montar(paineis, estado)
+    raiz.resize(largura, altura)
+    raiz.show()
+    controle = getattr(raiz, "controle_cartoes", None)
+    if controle is not None and hasattr(controle, "ir_para"):
+        controle.ir_para(controle.PAGINA_FICHA) if hasattr(controle, "PAGINA_FICHA") else None
+    QApplication.processEvents()
+    return raiz, paineis
+
+
+def _centro(widget, raiz):
+    return widget.mapTo(raiz, QPoint(widget.width() // 2, widget.height() // 2))
+
+
+def _dentro_de_rolagem(widget):
+    pai = widget.parentWidget()
+    while pai is not None:
+        if isinstance(pai, QScrollArea):
+            return True
+        pai = pai.parentWidget()
+    return False
+
+
+@pytest.mark.parametrize("id_layout", COM_BARRA)
+def test_gravar_fora_da_rolagem(app, id_layout):
+    """Achado 1: o botão Gravar nunca depende de rolar a tela (Completo o escondia nos 3 tamanhos)."""
+    raiz, p = _montar(id_layout, 1366, 705)
+    try:
+        assert not _dentro_de_rolagem(p.btn_gravar)
+    finally:
+        raiz.close()
+
+
+@pytest.mark.parametrize("id_layout", ("completo", "ficha", "mesa_luz"))
+@pytest.mark.parametrize("largura,altura", ((1366, 705), (1000, 680)))
+def test_nova_identificacao_longe_do_gravar(app, id_layout, largura, altura):
+    """Achado 9: "Nova identificação" à esquerda e mais longe do Gravar do que o Publicar."""
+    raiz, p = _montar(id_layout, largura, altura)
+    try:
+        gravar, nova, publicar = (_centro(b, raiz) for b in (p.btn_gravar, p.btn_nova, p.btn_publicar))
+        assert p.btn_gravar.isVisible() and p.btn_nova.isVisible()
+        assert nova.x() < gravar.x()
+        assert math.dist((nova.x(), nova.y()), (gravar.x(), gravar.y())) > \
+            math.dist((publicar.x(), publicar.y()), (gravar.x(), gravar.y()))
+        if abs(nova.y() - publicar.y()) < 8:  # na mesma linha: com folga (não colado)
+            direita_nova = p.btn_nova.mapTo(raiz, QPoint(p.btn_nova.width(), 0)).x()
+            assert p.btn_publicar.mapTo(raiz, QPoint(0, 0)).x() - direita_nova >= 24
+        fundo = p.btn_gravar.mapTo(raiz, QPoint(0, p.btn_gravar.height()))
+        assert fundo.y() <= altura  # dentro da janela, sem rolar
+    finally:
+        raiz.close()
