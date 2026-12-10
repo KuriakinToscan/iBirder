@@ -1,5 +1,9 @@
-# iBirder 🐦
-**IA para Birdwatching — Inteligência Artificial local a serviço da ciência cidadã.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/marca/ibirder_lockup_horizontal_sem_slogan_escuro.svg">
+  <img alt="iBirder" src="assets/marca/ibirder_lockup_horizontal_sem_slogan_claro.svg" width="320">
+</picture>
+
+**Identifique e organize suas fotos de aves.** IA local a serviço da ciência cidadã.
 
 ## 📖 Sobre o Projeto
 O **iBirder** é uma ferramenta de código aberto para observadores de aves, ornitólogos e fotógrafos de natureza. Ele sugere a espécie a partir de uma foto, reúne informações de bases científicas, mostra o contexto geográfico do registro e grava tudo nos metadados da imagem.
@@ -102,7 +106,7 @@ Também funciona em ambientes **conda** ou **venv**: basta `pip install -r requi
 3. O GitHub Actions testa, gera o instalador e cria a Release automaticamente. A tag precisa ser igual a `v` + `APP_VERSION`.
 
 ## ⚖️ Licença
-Este software é distribuído sob a licença **GNU GPL v3**. Componentes de terceiros: ExifTool (Artistic/GPL), Leaflet (BSD-2), PySide6/Qt (LGPL), modelo BioCLIP da Imageomics (MIT; aviso em `assets/models/LICENCA_BIOCLIP.txt`) e, só na ferramenta de avaliação, modelo Birds V1 do Google (Apache 2.0).
+Este software é distribuído sob a licença **GNU GPL v3**. O nome, o logo e o ícone do iBirder (`assets/marca/`, guia em `docs/marca.md`) não fazem parte da GPL: todos os direitos reservados, com uso livre para se referir ao projeto (ver `assets/marca/LICENCA.md`). Componentes de terceiros: ExifTool (Artistic/GPL), Leaflet (BSD-2), PySide6/Qt (LGPL), modelo BioCLIP da Imageomics (MIT; aviso em `assets/models/LICENCA_BIOCLIP.txt`) e, só na ferramenta de avaliação, modelo Birds V1 do Google (Apache 2.0).
 
 ---
 *Desenvolvido por Kuriakin Toscan | 2026*

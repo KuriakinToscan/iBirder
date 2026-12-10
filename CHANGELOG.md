@@ -2,6 +2,23 @@
 
 ## Próxima versão (em desenvolvimento)
 
+### Marca nova e revisão dos layouts (rebranding de 12/2026)
+- **Logo novo**: a ave do logo original, agora pousada num galho com folha, ao lado do nome. Ícone do Windows
+  (quadrado teal com a ave em branco, 16 a 256 px), pino do mapa e imagens do instalador com a marca. O logo segue
+  o modo claro/escuro (uma cor no Alto contraste). Saíram os logos recoloridos por paleta e o pino de 4,4 MB.
+- **Cabeçalho de 56 px** (antes ~97 px) com o slogan ao lado do logo quando há espaço.
+- **Gravar sempre à vista** no Painel completo; "Nova identificação" longe do Gravar em todos os layouts.
+- **Uma só ação em destaque por tela**: o cartão sugerido ganha borda, o "É esta" fica vazado e a espécie
+  confirmada vira o selo "✓ Escolhida"; nos layouts com cartões, sem os chips que repetiam a lista.
+- **Nome popular em português** nos cartões de candidatas.
+- **Proteção do trabalho**: recomeçar, abrir ou arrastar outra foto perguntam antes de descartar uma conferência
+  não gravada; o foco inicial não cai mais no botão Recomeçar.
+- **Acessibilidade**: nome para o Narrador nos botões só de ícone; ordem do Tab pela tarefa nos 6 layouts; barra de
+  rolagem de 12 px com contraste de 3:1; convite do mapa sem local que cabe no mapa.
+- **Trilha em janela estreita** (< 1100 px): sem a coluna das etapas, para comparar as fotos lado a lado.
+- **Licença da marca**: nome, logo e ícone com todos os direitos reservados (`assets/marca/LICENCA.md`); o código
+  segue GPL v3.
+
 ### Estilo e textos mais claros (revisão de estilos de 08/12/2026)
 - **Foco visível**: todo botão, campo, lista e caixa de marcação mostra um anel de 2 px quando recebe o foco do teclado (antes, nenhum mostrava).
 - **Botão principal distinto**: no Off-White os botões comuns eram iguais ao principal; agora o comum é contornado e só a ação principal é cheia, em todas as paletas. Contornos de botões e campos com contraste de 3:1; botões com 32 px de altura em todas as paletas.
