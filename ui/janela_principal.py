@@ -49,6 +49,7 @@ from core.session_logger import SessionLogger
 from core.config import carregar_config
 from ui.estado_identificacao import EstadoIdentificacao
 from ui.layouts import PAINEIS_EXTRAS, Paineis, obter_layout
+from ui.layouts.base import encadear_tab
 from ui.widgets.busca_especies import BuscaEspecies
 from ui.widgets.layout_fluxo import LayoutFluxo
 from ui.widgets.cartao_candidata import PainelCartoes
@@ -864,6 +865,7 @@ class JanelaPrincipal(QMainWindow):
                 painel.setParent(self)
         self.setCentralWidget(central)
         self.layout_atual = layout
+        encadear_tab(self.paineis)
         if hasattr(self, "barra_candidatas"):
             self._refazer_candidatos()
         QTimer.singleShot(0, self._focar_inicio)

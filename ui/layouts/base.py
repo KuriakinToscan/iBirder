@@ -86,6 +86,28 @@ def barra_acoes(p, *meio):
     return barra
 
 
+def encadear_tab(p):
+    """
+    Ordem do Tab pela tarefa, igual em todos os layouts (revisão dos layouts de 09/12/2026):
+    cabeçalho, fila, sua foto, referência, identificação e candidatas, ficha, e por fim as ações
+    (Nova identificação, Publicar, Gravar). Sem isso o Tab seguia a ordem de criação dos painéis.
+    """
+    ordem = [p.cabecalho, p.fila, p.foto, p.btn_lens, p.referencia, p.btn_fonte, p.identificacao,
+             p.cartoes, p.buscas, p.descricao, p.etimologia, p.taxonomia, p.conservacao, p.mapa,
+             p.geo, p.sons, p.btn_nova, p.btn_publicar, p.btn_gravar]
+    focaveis, vistos = [], set()
+    for painel in ordem:
+        if painel is None:
+            continue
+        for widget in [painel, *painel.findChildren(QWidget)]:
+            if widget.focusPolicy() & Qt.TabFocus and id(widget) not in vistos:
+                vistos.add(id(widget))
+                focaveis.append(widget)
+    for anterior, seguinte in zip(focaveis, focaveis[1:]):
+        if anterior.window() is seguinte.window():
+            QWidget.setTabOrder(anterior, seguinte)
+
+
 def coluna_rolavel(*widgets, margem=8, espaco=12):
     """
     Coluna de painéis com rolagem própria, para layouts em que a janela não rola

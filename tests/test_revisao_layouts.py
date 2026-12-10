@@ -211,3 +211,53 @@ def test_chips_voltam_ao_trocar_para_layout_sem_cartoes(app):
     JanelaPrincipal._refazer_candidatos(falsa)
     assert falsa.layout_candidatas.count() == 1
     assert "Outras candidatas" in falsa.lbl_candidatos.text()
+
+
+@pytest.mark.parametrize("largura,lateral", ((1366, True), (1000, False)))
+def test_trilha_estreita_compara_fotos_lado_a_lado(app, largura, lateral):
+    """Achado 12: a 1000 px a referência ia para baixo da sua foto; sem a trilha lateral, ficam lado a lado."""
+    from ui.widgets.componentes_layout import FotosLadoALado
+    raiz, p = _montar("trilha", largura, 680)
+    try:
+        controle = raiz.controle_trilha
+        controle.pilha.setCurrentIndex(2)  # Conferir
+        QApplication.processEvents()
+        assert controle.lateral.isVisible() == lateral
+        assert p.btn_nova.isVisible()  # sem a lateral, "Nova identificação" vai para o rodapé
+        fotos = raiz.findChild(FotosLadoALado)
+        assert fotos.lado_a_lado()
+    finally:
+        raiz.close()
+
+
+@pytest.mark.parametrize("id_layout", list(LAYOUTS))
+def test_ordem_do_tab_segue_a_tarefa(app, id_layout):
+    """Achado 7: sem setTabOrder, o Tab seguia a ordem de criação dos painéis, não a tarefa."""
+    from ui.layouts.base import encadear_tab
+    raiz, p = _montar(id_layout, 1366, 705)
+    try:
+        encadear_tab(p)
+        ordem, w = [], p.btn_lens
+        for _ in range(400):
+            ordem.append(w)
+            w = w.nextInFocusChain()
+            if w is p.btn_lens:
+                break
+        esperada = [p.btn_lens, p.btn_fonte, p.btn_nova, p.btn_publicar, p.btn_gravar]
+        posicoes = [ordem.index(b) for b in esperada]
+        assert posicoes == sorted(posicoes), [b.text() for b in esperada]
+    finally:
+        raiz.close()
+
+
+def test_lens_no_foco_fica_com_a_sua_foto(app):
+    """Achado 10: no Foco, "Pesquisar com Google Lens" (que pesquisa a SUA foto) ficava na aba da referência."""
+    from PySide6.QtWidgets import QTabWidget
+    raiz, p = _montar("foco", 1366, 705)
+    try:
+        pai = p.btn_lens.parentWidget()
+        while pai is not None:
+            assert not isinstance(pai, QTabWidget)
+            pai = pai.parentWidget()
+    finally:
+        raiz.close()

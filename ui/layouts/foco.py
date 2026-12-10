@@ -361,7 +361,6 @@ class LayoutFoco(Layout):
         layout_botoes_ref.setContentsMargins(0, 0, 0, 0)
         layout_botoes_ref.setSpacing(StyleManager.SPACING_SM)
         layout_botoes_ref.addWidget(p.btn_fonte)
-        layout_botoes_ref.addWidget(p.btn_lens)
         abas = QTabWidget()
         abas.setObjectName("abas_especie")
         abas.addTab(coluna_rolavel(ColunaFotos([p.referencia], botoes_ref), margem=4), "Referência")
@@ -377,6 +376,8 @@ class LayoutFoco(Layout):
         layout_ficha.addLayout(acoes)
         paginas.addWidget(ficha)  # PAGINA_FICHA
         layout_coluna.addWidget(paginas, 1)
+        # O Lens pesquisa a SUA foto (a do palco): fica fora da aba da referência (revisão de 09/12/2026)
+        layout_coluna.addWidget(p.btn_lens)
 
         btn_ficha = QPushButton("Ficha  ›")
         btn_ficha.setCursor(Qt.PointingHandCursor)
