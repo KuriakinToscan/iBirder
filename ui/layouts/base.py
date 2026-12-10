@@ -14,7 +14,7 @@ montar outro widget com os mesmos painéis, sem perder o que já está na tela.
 from dataclasses import dataclass, fields
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 
 @dataclass
@@ -63,6 +63,49 @@ class Layout:
         `estado` (EstadoIdentificacao, opcional) serve aos layouts que mudam conforme a etapa.
         """
         raise NotImplementedError
+
+
+# Folga mínima entre "Nova identificação" e as ações de concluir (revisão dos layouts, 09/12/2026)
+FOLGA_NOVA = 24
+
+
+def barra_acoes(p, *meio):
+    """
+    Barra de ações no padrão da Ficha (fora de qualquer rolagem): "Nova identificação" à esquerda,
+    `meio` (ex.: as buscas) depois de uma folga, e Publicar | Gravar à direita.
+    """
+    barra = QHBoxLayout()
+    barra.setSpacing(8)
+    barra.addWidget(p.btn_nova)
+    barra.addSpacing(FOLGA_NOVA)
+    for widget in meio:
+        barra.addWidget(widget)
+    barra.addStretch()
+    barra.addWidget(p.btn_publicar)
+    barra.addWidget(p.btn_gravar)
+    return barra
+
+
+def encadear_tab(p):
+    """
+    Ordem do Tab pela tarefa, igual em todos os layouts (revisão dos layouts de 09/12/2026):
+    cabeçalho, fila, sua foto, referência, identificação e candidatas, ficha, e por fim as ações
+    (Nova identificação, Publicar, Gravar). Sem isso o Tab seguia a ordem de criação dos painéis.
+    """
+    ordem = [p.cabecalho, p.fila, p.foto, p.btn_lens, p.referencia, p.btn_fonte, p.identificacao,
+             p.cartoes, p.buscas, p.descricao, p.etimologia, p.taxonomia, p.conservacao, p.mapa,
+             p.geo, p.sons, p.btn_nova, p.btn_publicar, p.btn_gravar]
+    focaveis, vistos = [], set()
+    for painel in ordem:
+        if painel is None:
+            continue
+        for widget in [painel, *painel.findChildren(QWidget)]:
+            if widget.focusPolicy() & Qt.TabFocus and id(widget) not in vistos:
+                vistos.add(id(widget))
+                focaveis.append(widget)
+    for anterior, seguinte in zip(focaveis, focaveis[1:]):
+        if anterior.window() is seguinte.window():
+            QWidget.setTabOrder(anterior, seguinte)
 
 
 def coluna_rolavel(*widgets, margem=8, espaco=12):

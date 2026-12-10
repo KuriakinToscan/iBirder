@@ -3,7 +3,7 @@
 #  Licença GNU GPL v3 (veja main.py)
 
 """
-Sugestões de espécies no campo "Nome Científico" (busca rápida, Ctrl+K).
+Sugestões de espécies no campo "Nome científico" (busca rápida, Ctrl+K).
 
 Enquanto a pessoa digita, mostra até 12 espécies do catálogo embarcado
 (core/catalogo_especies.py) que casam com o nome científico, o nome em inglês ou o nome

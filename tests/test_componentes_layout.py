@@ -186,3 +186,60 @@ def test_tira_cresce_com_a_altura_da_janela(app, tmp_path):
     assert paineis.fila.lista.height() >= paineis.fila.lista.gridSize().height()
     raiz.close()
     paineis.fila.encerrar()
+
+
+def test_tira_vazia_mostra_a_dica_inteira(app):
+    """Mesa de luz sem pasta: a dica da fila cabe na barra (em uma linha), sem ser cortada."""
+    from dataclasses import fields
+
+    from PySide6.QtWidgets import QApplication, QLabel
+    from ui.layouts import LAYOUTS, Paineis
+    from ui.widgets.painel_fila import PainelFila
+
+    paineis = Paineis(**{f.name: QLabel(f.name) for f in fields(Paineis)})
+    paineis.fila = PainelFila()
+    raiz = LAYOUTS["mesa_luz"].montar(paineis)
+    raiz.resize(1366, 690)
+    raiz.show()
+    try:
+        QApplication.processEvents()
+        dica = paineis.fila.lbl_pasta
+        assert not dica.wordWrap()
+        assert dica.height() >= dica.sizeHint().height()
+        assert dica.width() >= dica.sizeHint().width()
+    finally:
+        raiz.close()
+        raiz.deleteLater()
+
+
+def test_dica_da_tira_nao_impoe_largura_minima(app):
+    """A dica em uma linha não pode exigir a largura do texto todo (no Windows a Mesa de luz passava de 1366 px)."""
+    from dataclasses import fields
+
+    from PySide6.QtWidgets import QLabel
+    from ui.layouts import LAYOUTS, Paineis
+    from ui.widgets.painel_fila import PainelFila
+
+    paineis = Paineis(**{f.name: QLabel(f.name) for f in fields(Paineis)})
+    paineis.fila = PainelFila()
+    raiz = LAYOUTS["mesa_luz"].montar(paineis)
+    try:
+        dica = paineis.fila.lbl_pasta
+        dica.setText("Abra uma pasta " * 30)
+        assert dica.minimumSizeHint().width() < 400
+        assert dica.toolTip()  # o texto inteiro continua acessível
+    finally:
+        raiz.close()
+        raiz.deleteLater()
+
+
+def test_dica_da_fila_e_curta(app):
+    """No CI (Windows, Segoe UI) a dica de 50 caracteres media 588 px e a barra da tira tinha 480 px a 1366."""
+    from ui.widgets.painel_fila import PainelFila
+
+    fila = PainelFila()
+    try:
+        assert len(fila.lbl_pasta.text()) <= 30
+    finally:
+        fila.close()
+        fila.deleteLater()

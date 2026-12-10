@@ -114,10 +114,10 @@ class PlayerAudio(QWidget):
         self.barra.sliderReleased.connect(self._soltar_barra)
 
         self.lbl_tempo = QLabel("0:00 / 0:00", self)
-        StyleManager.estilizar(self.lbl_tempo, "color: var(--texto_secundario); font-size: 11px;")
+        StyleManager.estilizar(self.lbl_tempo, "color: var(--texto_secundario); font-size: 12px;")
 
         self.lbl_status = QLabel("Carregando áudio...", self)
-        StyleManager.estilizar(self.lbl_status, "color: var(--texto_suave); font-size: 11px;")
+        StyleManager.estilizar(self.lbl_status, "color: var(--texto_suave); font-size: 12px;")
         self.lbl_status.setAlignment(Qt.AlignCenter)
 
         self.btn_navegador = QPushButton("Abrir no navegador", self)

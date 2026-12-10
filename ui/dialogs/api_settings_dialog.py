@@ -209,8 +209,8 @@ class APISettingsDialog(QDialog):
         self.input_google.setPlaceholderText("Cole sua chave de API do Google Cloud Vision aqui")
         self.input_google.setEchoMode(QLineEdit.EchoMode.PasswordEchoOnEdit)
         
-        form_layout.addRow(QLabel("Token iNaturalist (Opcional):"), self.input_inat)
-        form_layout.addRow(QLabel("Chave Google Vision (Opcional):"), self.input_google)
+        form_layout.addRow(QLabel("Token iNaturalist (opcional):"), self.input_inat)
+        form_layout.addRow(QLabel("Chave Google Vision (opcional):"), self.input_google)
         
         layout_geral.addLayout(form_layout)
         
@@ -229,7 +229,7 @@ class APISettingsDialog(QDialog):
 
         # Botoes
         btn_layout = QHBoxLayout()
-        self.btn_test = QPushButton("Testar Chaves")
+        self.btn_test = QPushButton("Testar chaves")
         self.btn_save = QPushButton("Salvar")
         self.btn_save.setProperty("class", "primario")
         self.btn_cancel = QPushButton("Cancelar")
@@ -241,7 +241,7 @@ class APISettingsDialog(QDialog):
         
         layout.addLayout(btn_layout)
         
-        # "Testar Chaves" só faz sentido na aba das integrações
+        # "Testar chaves" só faz sentido na aba das integrações
         self.abas.currentChanged.connect(lambda indice: self.btn_test.setVisible(indice == 1))
         self.btn_test.setVisible(self.abas.currentIndex() == 1)
         self.btn_test.clicked.connect(self.test_keys)

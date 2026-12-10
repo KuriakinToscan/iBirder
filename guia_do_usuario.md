@@ -22,18 +22,18 @@ A identificação acontece **no seu computador**, com uma rede neural (**BioCLIP
 ## 2. Passo a passo
 
 ### [ETAPA 1] Abrir a fotografia
-Arraste a foto para a área **Imagem Pesquisada** ou clique em **Nova Identificação**. Também é possível usar **Abrir com > iBirder** no Windows Explorer.
+Arraste a foto para a área **Sua foto** ou clique em **Nova identificação**. Também é possível usar **Abrir com > iBirder** no Windows Explorer.
 
 O iBirder lê os metadados da foto: **coordenadas GPS**, **autor** e **data/hora** do registro. Fotos verticais são analisadas na orientação correta.
 
 **Foto já processada:** se a foto já tiver dados gravados pelo iBirder, uma janela mostra **o que foi gravado** (espécie, local, conservação, comentário) e **quando** (data e versão do iBirder). Escolha **Processar novamente** para refazer a análise ou **Ignorar** para deixar a foto como está. Ao gravar de novo, os dados antigos do iBirder são substituídos, sem duplicar.
 
 ### [ETAPA 2] Identificação da espécie
-A IA local analisa a ave e mostra o **nome científico** e a **Certeza** (por exemplo, `92.3% (BioCLIP (Local))`). Se você roda o iBirder pelo código-fonte, a primeira identificação baixa o modelo (cerca de 90 MB); o instalador já o traz.
+A IA local analisa a ave e mostra o **nome científico** e a **certeza** dita pela origem: **Confirmada pela nuvem**, **Sugestão a conferir**, **Inconclusiva** ou **Só até o nível de gênero**, com o percentual ao lado (por exemplo, `Sugestão a conferir 92%`). Pare o mouse sobre ela para ver qual modelo identificou. Se você roda o iBirder pelo código-fonte, a primeira identificação baixa o modelo (cerca de 90 MB); o instalador já o traz.
 
 Se você configurou uma chave da nuvem (veja a seção 4), o iBirder **sempre** confirma a espécie na nuvem, porque a certeza da IA local não basta para separar acerto de erro. Sem nuvem (ou sem internet), o resultado local aparece como **sugestão**, com um aviso em amarelo para você conferir, e as outras candidatas como botões. Se a certeza local ficar abaixo de 30%, a identificação aparece como **inconclusiva**. Nesse caso:
 
-- digite parte do nome científico, do nome popular ("sabiá", "joao de barro", sem precisar de acento ou hífen) ou do nome em inglês no campo **Nome Científico** (atalho **Ctrl+K**) e escolha uma das sugestões, ou digite o nome completo e pressione Enter. Se o nome popular vale para mais de uma espécie ("sanhaço", "periquito"), o Enter só abre a lista para você escolher; ou
+- digite parte do nome científico, do nome popular ("sabiá", "joao de barro", sem precisar de acento ou hífen) ou do nome em inglês no campo **Nome científico** (atalho **Ctrl+K**) e escolha uma das sugestões, ou digite o nome completo e pressione Enter. Se o nome popular vale para mais de uma espécie ("sanhaço", "periquito"), o Enter só abre a lista para você escolher; ou
 - use o botão **Pesquisar com Google Lens**: a página do Lens abre no navegador; arraste a foto do iBirder para ela. **Nesse caso, a foto é enviada ao Google.**
 
 Os **candidatos** sugeridos pela IA aparecem como botões, com a certeza de cada um: clique em um deles para buscar as informações dessa espécie.
@@ -49,7 +49,7 @@ Com GPS na foto, o pino vermelho marca o local no mapa. Sem GPS, aparece o aviso
 
 **Arraste o pino** para ajustar o local; os dados geográficos e as vocalizações são recalculados. No canto do mapa, escolha as camadas **Mapa** ou **Satélite** e ative **Dist. Geográfica (GBIF)** (densidade de registros da espécie) e **Vocalizações** (local das gravações).
 
-O card **Dados Geográficos** mostra país, estado e município (OpenStreetMap), o **bioma** (polígonos do IBGE, calculado no próprio computador) e se a espécie é **endêmica do Brasil**, nativa ou introduzida (iNaturalist).
+O card **Dados geográficos** mostra país, estado e município (OpenStreetMap), o **bioma** (polígonos do IBGE, calculado no próprio computador) e se a espécie é **endêmica do Brasil**, nativa ou introduzida (iNaturalist).
 
 ### [ETAPA 4] Informações da espécie
 Ao mesmo tempo, o iBirder busca:
@@ -63,7 +63,7 @@ Se o WikiAves estiver indisponível, os campos mostram o aviso e as demais infor
 ### [ETAPA 5] Vocalizações
 O iBirder seleciona **3 gravações do iNaturalist**, priorizando as mais próximas do local da foto: mesmo município, mesmo estado, até 150 km, Brasil e, por fim, outros países. Entre as próximas, ficam as mais bem avaliadas.
 
-Clique em uma vocalização para abrir os detalhes: o player toca gravações **M4A, MP3 e WAV**, e o botão **Abrir Registro** leva à observação original no iNaturalist.
+Clique em uma vocalização para abrir os detalhes: o player toca gravações **M4A, MP3 e WAV**, e o botão **Abrir registro** leva à observação original no iNaturalist.
 
 ### [ETAPA 6] Conservação
 - **IUCN (global):** categoria da Lista Vermelha (via iNaturalist).
@@ -74,7 +74,7 @@ Clique em uma vocalização para abrir os detalhes: o player toca gravações **
 As listas instaladas são atualizadas a cada nova versão do iBirder.
 
 ### [ETAPA 7] Gravar na fotografia
-Clique em **Gravar Dados na Fotografia** e escolha os campos que deseja gravar. Só os campos marcados e com informação conhecida são gravados.
+Clique em **Gravar na foto** e escolha os campos que deseja gravar. Só os campos marcados e com informação conhecida são gravados.
 
 O iBirder usa o **ExifTool** e grava:
 
@@ -136,7 +136,7 @@ Ao terminar, o número da observação é gravado na foto (*iBirder > Publicacao
 
 - **Ctrl+O:** abrir uma foto.
 - **Ctrl+S:** gravar os dados na fotografia (quando o botão Gravar está liberado).
-- **Ctrl+K:** ir para o campo **Nome Científico** e buscar uma espécie.
+- **Ctrl+K:** ir para o campo **Nome científico** e buscar uma espécie.
 - **Ctrl+Shift+O:** abrir uma pasta na fila de fotos (layouts **Trilha**, **Mesa de luz** e **Foco**).
 - **←** e **→:** foto anterior e seguinte da pasta (layouts **Mesa de luz** e **Foco**).
 - No layout **Foco**: **I** abre e fecha a ficha, **F** mostra ou esconde a fila, **+**, **−** e **0** dão zoom na foto (ou a roda do mouse), **?** ou **F1** mostra a lista de atalhos e **Esc** fecha o que estiver aberto.
@@ -177,7 +177,7 @@ Modo, paleta e layout mudam na hora, enquanto você escolhe. **Animações** lig
 
 1. Nos layouts **Trilha**, **Mesa de luz** ou **Foco**, clique em **Abrir pasta...** no painel **Fila de fotos** (ou **Ctrl+Shift+O**).
 2. O iBirder lista as fotos JPG e PNG da pasta (sem subpastas), com miniaturas, e confere quais já têm dados gravados pelo iBirder: essas aparecem como **✓ Já tinha registro** e ficam fora da fila.
-3. A primeira foto pendente abre sozinha. Confira a espécie e clique em **Gravar Dados na Fotografia** (**Ctrl+S**).
+3. A primeira foto pendente abre sozinha. Confira a espécie e clique em **Gravar na foto** (**Ctrl+S**).
 4. Com **Ir para a próxima ao gravar** marcado, a próxima foto pendente abre logo depois da gravação, sem o aviso de sucesso a cada foto. A lista mostra cada foto como **✓ Gravada**, com a espécie e o novo nome, se ela foi renomeada.
 5. **Pular** deixa a foto para depois. Para voltar a qualquer foto, clique duas vezes nela na lista.
 
@@ -198,7 +198,7 @@ Ao abrir, o iBirder confere no GitHub, no máximo uma vez por dia, se há versã
 
 Com uma chave configurada, o iBirder confirma toda identificação no **iNaturalist** (recomendado, grátis) e, se preciso, no **Google Cloud Vision** (exige conta com faturamento no Google Cloud). Você usa as **suas próprias chaves**, e só uma cópia reduzida da foto (até 1024 pixels, sem metadados) é enviada.
 
-Para configurar, clique na **engrenagem (⚙)** e depois em **"Como obter essas chaves? (passo a passo)"**. O botão **Testar Chaves** diz exatamente o que falta quando algo não está certo.
+Para configurar, clique na **engrenagem (⚙)** e depois em **"Como obter essas chaves? (passo a passo)"**. O botão **Testar chaves** diz exatamente o que falta quando algo não está certo.
 
 > **DICA PRO:** no Brasil, configurar o iNaturalist faz bastante diferença, porque a IA local acerta cerca de metade das fotos e a nuvem confirma a espécie.
 
@@ -223,6 +223,6 @@ Para configurar, clique na **engrenagem (⚙)** e depois em **"Como obter essas 
 - **Ave vagante ou foto do exterior sem GPS:** a IA local só sugere aves com registro no Brasil. Use a Busca Manual, ou desmarque a opção de fotos sem GPS em Configurações (⚙).
 - **Identificação inconclusiva em espécie comum:** a foto pode estar distante, escura ou com a ave encoberta. Use a Busca Manual ou configure o iNaturalist.
 - **Vocalização não toca:** a janela mostra o motivo e o botão **Abrir no navegador**.
-- **Erro ao testar as chaves:** siga a mensagem do botão **Testar Chaves** e o passo a passo da engrenagem (⚙).
+- **Erro ao testar as chaves:** siga a mensagem do botão **Testar chaves** e o passo a passo da engrenagem (⚙).
 - **Publicação no iNaturalist:** "porta 8913 ocupada" significa que outro programa usa a porta do retorno da autorização: feche-o e tente de novo. Se a foto não for enviada, a observação já existe: anexe a foto pela página da observação, sem publicar de novo. Se aparecer "Publicação indisponível", esta versão do iBirder ainda não foi registrada no iNaturalist.
 - **Qualquer outro problema:** use **Ajuda (?) > Copiar diagnóstico** e envie o texto ao suporte.

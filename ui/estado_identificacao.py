@@ -123,6 +123,10 @@ class EstadoIdentificacao(QObject):
         self.alterado.emit()
         self.especie_confirmada.emit(self.nome_cientifico)
 
+    def tem_trabalho_nao_gravado(self):
+        """Há identificação em andamento ou a conferir que se perderia ao recomeçar."""
+        return self.etapa in (IDENTIFICANDO, CONFERIR, INCONCLUSIVA)
+
     def gravada(self, caminho=None):
         """Dados gravados na foto (o caminho muda se a foto foi renomeada)."""
         if caminho:
