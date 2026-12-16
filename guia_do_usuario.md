@@ -195,7 +195,7 @@ Para um acervo com muitas pastas (viagens, dias, cartões de memória), o iBirde
 3. Clique no título de uma coluna para ordenar (por exemplo, as pastas com mais fotos novas primeiro). **Mostrar também as pastas sem fotos novas** inclui as que já estão em dia.
 4. Selecione uma pasta e clique em **Abrir na fila** (ou clique duas vezes) para trabalhá-la foto por foto (layouts **Trilha**, **Mesa de luz** e **Foco**), ou em **Mostrar no Explorador**.
 
-Conta como processada a foto que tem os dados gravados pelo iBirder (**Gravar Dados na Fotografia**), o mesmo critério do **✓ Já tinha registro** da fila. Só entram fotos JPG e PNG; pastas ocultas e de sistema (como a Lixeira) ficam de fora, e atalhos de pasta não são seguidos. Pastas que o Windows não deixa ler aparecem listadas no fim, e a busca continua nas outras. Nada é alterado nas fotos.
+Conta como processada a foto que tem os dados gravados pelo iBirder (**Gravar na foto**), o mesmo critério do **✓ Já tinha registro** da fila. Só entram fotos JPG e PNG; pastas ocultas e de sistema (como a Lixeira) ficam de fora, e atalhos de pasta não são seguidos. Pastas que o Windows não deixa ler aparecem listadas no fim, e a busca continua nas outras. Nada é alterado nas fotos.
 
 ### Novas versões
 
