@@ -108,12 +108,23 @@ def _ler_asset(*partes, binario=False):
 
 def html_base(lat, lon, zoom, escuro=False):
     """Página do mapa com Leaflet embutido e a API window.ibirder (escuro: modo escuro do app)."""
-    pin_audio = base64.b64encode(_ler_asset("vocal_pin_base.png", binario=True)).decode()
+    pin_audio = base64.b64encode(_ler_asset("marca", "ibirder_pino_mapa.svg", binario=True)).decode()
     return _TEMPLATE.replace("/*LEAFLET_CSS*/", _ler_asset("leaflet", "leaflet.css")) \
                     .replace("/*LEAFLET_JS*/", _ler_asset("leaflet", "leaflet.js")) \
                     .replace("__PIN_AUDIO__", pin_audio) \
                     .replace("__VISTA__", json.dumps([lat, lon, zoom])) \
                     .replace("__CLASSE_MODO__", "escuro" if escuro else "")
+
+
+# Mapa sem localização (revisão de 09/12/2026): convite que quebra a linha, longe do zoom
+TEXTO_CONVITE = "Onde foi a foto? Clique aqui para indicar o local."
+MARGEM_CONVITE = 56   # o controle de zoom do Leaflet ocupa ~44 px no canto esquerdo
+
+
+def geometria_convite(largura_mapa):
+    """(x, y, largura) do convite: centrado, até 420 px, sem cobrir o zoom."""
+    largura = max(120, min(420, largura_mapa - 2 * MARGEM_CONVITE))
+    return (largura_mapa - largura) // 2, 20, largura
 
 
 class MapWidget(QWebEngineView):
@@ -150,9 +161,10 @@ class MapWidget(QWebEngineView):
 
         layout = QVBoxLayout(self.alert_frame)
         layout.setContentsMargins(20, 12, 20, 12)
-        lbl_alert = QLabel("Sem dados de localização, indique manualmente aqui", self.alert_frame)
+        lbl_alert = QLabel(TEXTO_CONVITE, self.alert_frame)
         lbl_alert.setObjectName("alert_text")
         lbl_alert.setAlignment(Qt.AlignCenter)
+        lbl_alert.setWordWrap(True)  # em mapa estreito quebra a linha em vez de ser cortado
         layout.addWidget(lbl_alert)
 
         shadow = QGraphicsDropShadowEffect()
@@ -165,9 +177,10 @@ class MapWidget(QWebEngineView):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, 'alert_frame'):
+            x, y, largura = geometria_convite(self.width())
+            self.alert_frame.setFixedWidth(largura)
             self.alert_frame.adjustSize()
-            x = (self.width() - self.alert_frame.width()) // 2
-            self.alert_frame.move(x, 20)
+            self.alert_frame.move(x, y)
 
     # ---------- página e JavaScript ----------
 
@@ -314,13 +327,13 @@ _TEMPLATE = r"""<!DOCTYPE html>
              padding: 10px; display: none; font-family: 'Segoe UI', sans-serif; }
   #legenda i { width: 10px; height: 10px; display: inline-block; margin-right: 5px; }
   /* Mapa pequeno: legenda compacta no canto, sem tampar o mapa */
-  body.mapa-pequeno #legenda { bottom: 28px; right: 8px; width: auto; font-size: 11px; padding: 4px 8px;
+  body.mapa-pequeno #legenda { bottom: 28px; right: 8px; width: auto; font-size: 12px; padding: 4px 8px;
              border-width: 1px; border-radius: 6px; }
   .pino-audio { position: relative; width: 44px; height: 44px; cursor: pointer; }
   .pino-audio img { width: 44px; height: 44px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
   .pino-audio span { position: absolute; top: -2px; right: -2px; background-color: #ef4444; color: white;
              border: 1.5px solid white; border-radius: 50%; width: 20px; height: 20px; display: flex;
-             align-items: center; justify-content: center; font-weight: bold; font-size: 11px;
+             align-items: center; justify-content: center; font-weight: bold; font-size: 12px;
              box-shadow: 0 1px 3px rgba(0,0,0,0.4); pointer-events: none; font-family: 'Segoe UI', sans-serif; }
   /* Modo escuro (v1.6): só os controles e a legenda escurecem. O mapa do OpenStreetMap fica
      com as cores originais (invertido, ficava estranho: teste do mantenedor em 18/11/2026) */
@@ -411,7 +424,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
     audios: function(lista) {
       camadaAudios.clearLayers();
       lista.forEach(function(a) {
-        var html = '<div class="pino-audio"><img src="data:image/png;base64,__PIN_AUDIO__"><span>' + a.ranking + '</span></div>';
+        var html = '<div class="pino-audio"><img src="data:image/svg+xml;base64,__PIN_AUDIO__"><span>' + a.ranking + '</span></div>';
         L.marker([a.lat, a.lon], {icon: L.divIcon({html: html, className: '', iconSize: [44, 44], iconAnchor: [22, 44]})})
           .bindTooltip(a.dica)
           .on('click', function() { if (ponte) { ponte.audio_clicado(String(a.id)); } })

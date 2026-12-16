@@ -1,5 +1,9 @@
-# iBirder 🐦
-**IA para Birdwatching — Inteligência Artificial local a serviço da ciência cidadã.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/marca/ibirder_lockup_horizontal_sem_slogan_escuro.svg">
+  <img alt="iBirder" src="assets/marca/ibirder_lockup_horizontal_sem_slogan_claro.svg" width="320">
+</picture>
+
+**Identifique e organize suas fotos de aves.** IA local a serviço da ciência cidadã.
 
 ## 📖 Sobre o Projeto
 O **iBirder** é uma ferramenta de código aberto para observadores de aves, ornitólogos e fotógrafos de natureza. Ele sugere a espécie a partir de uma foto, reúne informações de bases científicas, mostra o contexto geográfico do registro e grava tudo nos metadados da imagem.
@@ -42,7 +46,7 @@ A identificação roda **no seu computador**. Quando a IA local fica em dúvida,
 - **Metadados corrigidos**: Darwin Core gravado de fato; GPS no hemisfério correto; palavras-chave sem duplicação; os campos desmarcados no diálogo não são mais gravados; o autor da foto e os dados da câmera não são mais sobrescritos.
 - **Mapa incremental**: carregado uma única vez, GBIF em segundo plano; arrastar o pino e clicar nos áudios voltaram a funcionar.
 - **eBird embarcado**: link oficial, código e nome em inglês de 11 mil espécies sem internet.
-- **Chaves de API**: novo passo a passo para leigos (inclui o faturamento exigido pelo Google) e botão **Testar Chaves** que explica o erro; antes, uma chave inválida do Google aparecia como válida.
+- **Chaves de API**: novo passo a passo para leigos (inclui o faturamento exigido pelo Google) e botão **Testar chaves** que explica o erro; antes, uma chave inválida do Google aparecia como válida.
 - **Estabilidade**: resultados de uma foto anterior não se misturam com a atual; logs com rotação, chaves mascaradas e **Copiar diagnóstico** no menu de ajuda.
 - **Segurança**: chaves de API não são mais distribuídas no instalador.
 - **Build automático**: testes, autoteste do executável e instalador gerados pelo GitHub Actions.
@@ -75,7 +79,7 @@ A identificação roda **no seu computador**. Quando a IA local fica em dúvida,
 ### Para usuários (Windows 10/11, 64 bits)
 1. Instale o **Google Chrome**, se ainda não tiver (usado para consultar o WikiAves).
 2. Baixe o instalador mais recente em [Releases](https://github.com/KuriakinToscan/iBirder/releases) e execute `Instalador_iBirder_v1.4.exe`.
-3. Abra uma foto arrastando-a para a janela, pelo botão **Nova Identificação** ou por **Abrir com > iBirder** no Windows Explorer.
+3. Abra uma foto arrastando-a para a janela, pelo botão **Nova identificação** ou por **Abrir com > iBirder** no Windows Explorer.
 4. (Opcional) Configure a identificação em nuvem na **engrenagem (⚙)**. O passo a passo está em [manual_apis_nuvem.md](manual_apis_nuvem.md).
 
 O guia completo está no app (botão **?** > **Manual do usuário**) e em [guia_do_usuario.md](guia_do_usuario.md).
@@ -102,7 +106,7 @@ Também funciona em ambientes **conda** ou **venv**: basta `pip install -r requi
 3. O GitHub Actions testa, gera o instalador e cria a Release automaticamente. A tag precisa ser igual a `v` + `APP_VERSION`.
 
 ## ⚖️ Licença
-Este software é distribuído sob a licença **GNU GPL v3**. Componentes de terceiros: ExifTool (Artistic/GPL), Leaflet (BSD-2), PySide6/Qt (LGPL), modelo BioCLIP da Imageomics (MIT; aviso em `assets/models/LICENCA_BIOCLIP.txt`) e, só na ferramenta de avaliação, modelo Birds V1 do Google (Apache 2.0).
+Este software é distribuído sob a licença **GNU GPL v3**. O nome, o logo e o ícone do iBirder (`assets/marca/`, guia em `docs/marca.md`) não fazem parte da GPL: todos os direitos reservados, com uso livre para se referir ao projeto (ver `assets/marca/LICENCA.md`). Componentes de terceiros: ExifTool (Artistic/GPL), Leaflet (BSD-2), PySide6/Qt (LGPL), modelo BioCLIP da Imageomics (MIT; aviso em `assets/models/LICENCA_BIOCLIP.txt`) e, só na ferramenta de avaliação, modelo Birds V1 do Google (Apache 2.0).
 
 ---
 *Desenvolvido por Kuriakin Toscan | 2026*

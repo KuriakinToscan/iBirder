@@ -88,7 +88,7 @@ class LocationDialog(BaseDialog):
         self.main_layout.addLayout(container_coords)
         
         # --- Confirmar ---
-        self.btn_confirmar = QPushButton("Confirmar Localização")
+        self.btn_confirmar = QPushButton("Confirmar localização")
         self.btn_confirmar.setCursor(Qt.PointingHandCursor)
         self.btn_confirmar.setEnabled(False)
         self.btn_confirmar.clicked.connect(self._confirmar)

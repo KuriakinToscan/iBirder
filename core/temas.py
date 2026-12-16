@@ -80,6 +80,11 @@ TOKENS_COR = (
     "erro_texto",
     "barra_titulo",        # barra de título do Windows (DWM)
     "texto_barra_titulo",
+    "foco",                # anel de foco do teclado (>= 3:1 no fundo e na superfície)
+    "borda_controle",      # contorno de botões e campos (>= 3:1)
+    "principal_fundo",     # botão da ação principal (classe "primario")
+    "principal_texto",
+    "principal_hover",
 )
 TOKENS_TEXTO = ("fonte", "fonte_titulo")
 TOKENS_NUMERO = ("raio", "raio_botao", "altura_botao")
@@ -92,11 +97,10 @@ _RE_VAR = re.compile(r"var\(--([a-z_]+)\)")
 
 @dataclass(frozen=True)
 class Tema:
-    """Uma paleta resolvida num modo: identificador da paleta, nome, tokens e logo."""
+    """Uma paleta resolvida num modo: identificador da paleta, nome e tokens (o logo: core/marca.py)."""
     id: str                        # id da paleta (o mesmo nos dois modos)
     nome: str
     descricao: str
-    logo: str                      # arquivo em assets/ (logo original recolorido)
     tokens: dict = field(default_factory=dict)
     modo: str = "claro"
 
@@ -110,18 +114,13 @@ class Tema:
 
 @dataclass(frozen=True)
 class Paleta:
-    """Cores-base de cada modo, estilo (fontes e raios) e logo de cada modo."""
+    """Cores-base de cada modo e estilo (fontes e raios)."""
     id: str
     nome: str
     descricao: str
     estilo: dict
     claro: dict
     escuro: dict
-    logo_claro: str
-    logo_escuro: str
-    # Cores do logo em duotone (sombra, luz) por modo, usadas por tools/gerar_logos.py.
-    # None = usa o arquivo como está (o logo original do Off-White claro).
-    cores_logo: dict = field(default_factory=dict)
     contraste_minimo: float = 4.5
 
     def tema(self, modo="claro"):
@@ -177,6 +176,15 @@ ESTADOS = {
 }
 
 
+def _ate_contraste(cor, alvo, fundos, minimo=3.0):
+    """Mistura `cor` em direção a `alvo` até ter `minimo`:1 contra todos os `fundos`."""
+    for passo in range(0, 101, 2):
+        c = misturar(cor, alvo, passo / 100)
+        if all(contraste(c, f) >= minimo for f in fundos):
+            return c
+    return alvo
+
+
 def derivar_tokens(base, modo):
     """
     Completa as cores-base de uma paleta com os tokens derivados. O que a paleta já
@@ -210,6 +218,14 @@ def derivar_tokens(base, modo):
     t.setdefault("link_hover", misturar(t["link"], x, 0.25))
     t.setdefault("barra_titulo", s)
     t.setdefault("texto_barra_titulo", x)
+    # Controles (revisão de estilos de 08/12/2026): contorno e foco com 3:1, ação principal própria
+    fundos = (s, t["fundo"])
+    t.setdefault("borda_controle", _ate_contraste(t["borda"], x, fundos))
+    destaque_visivel = all(contraste(t["destaque"], f) >= 3 for f in fundos)
+    t.setdefault("foco", t["destaque"] if destaque_visivel else _ate_contraste(t["destaque"], x, fundos))
+    t.setdefault("principal_fundo", t["destaque"])
+    t.setdefault("principal_texto", t["texto_destaque"])
+    t.setdefault("principal_hover", t["destaque_hover"])
     return t
 
 
@@ -223,14 +239,10 @@ _OFFWHITE_CLARO = {
     "borda_suave": "#E5E7EB",
     "texto": "#1F2937",
     "texto_secundario": "#4B5563",
-    "texto_suave": "#6B7280",
+    "texto_suave": "#5F6672",
     "titulo_sessao": "#4B5563",
     "hover": "#F3F4F6",
     "selecao": "#E5E7EB",
-    "botao_fundo": "#374151",
-    "botao_texto": "#FFFFFF",
-    "botao_borda": "#374151",
-    "botao_hover": "#1F2937",
     "destaque": "#374151",
     "destaque_hover": "#1F2937",
     "texto_destaque": "#FFFFFF",
@@ -259,10 +271,6 @@ _OFFWHITE_ESCURO = {
     "texto_suave": "#9BA2AC",
     "destaque": "#D7DBE0",
     "texto_destaque": "#15171B",
-    "botao_fundo": "#D7DBE0",
-    "botao_texto": "#15171B",
-    "botao_borda": "#D7DBE0",
-    "botao_hover": "#F3F4F6",
     "destaque_hover": "#F3F4F6",
     "selecao": "#343941",
     "link": "#7DB9F2",
@@ -456,6 +464,7 @@ _CONTRASTE_CLARO = {
     "erro_texto": "#7A0000",
     "barra_titulo": "#000000",
     "texto_barra_titulo": "#FFE600",
+    "foco": "#0000B3",  # azul do link: não se confunde com o botão principal preto
 }
 
 _CONTRASTE_ESCURO = {
@@ -485,9 +494,10 @@ _CONTRASTE_ESCURO = {
     "erro_fundo": "#2B0000", "erro_texto": "#FFB3B3",
     "barra_titulo": "#000000",
     "texto_barra_titulo": "#FFE600",
+    "foco": "#FFFFFF",  # branco: não se confunde com o botão principal amarelo
 }
 
-_SEGOE = {"fonte": "Segoe UI", "fonte_titulo": "Segoe UI", "raio": 12, "raio_botao": 8, "altura_botao": 26}
+_SEGOE = {"fonte": "Segoe UI", "fonte_titulo": "Segoe UI", "raio": 12, "raio_botao": 8, "altura_botao": 32}
 _FIGTREE = {"fonte": "Figtree", "fonte_titulo": "Figtree", "raio": 12, "raio_botao": 8, "altura_botao": 32}
 
 PALETAS = {p.id: p for p in (
@@ -495,45 +505,33 @@ PALETAS = {p.id: p for p in (
         id="offwhite", nome="Off-White",
         descricao="O visual clássico do iBirder: cinza-grafite sobre fundo claro.",
         estilo=_SEGOE, claro=_OFFWHITE_CLARO, escuro=_OFFWHITE_ESCURO,
-        logo_claro="logo_ave.svg", logo_escuro="temas/logo_offwhite_escuro.png",
-        cores_logo={"escuro": ("#F3F4F6", "#6B7280")},
     ),
     Paleta(
         id="clean", nome="Clean",
         descricao="Leve e moderno: fonte Figtree e verde-petróleo só nas ações principais.",
         estilo=_FIGTREE, claro=_CLEAN_CLARO, escuro=_CLEAN_ESCURO,
-        logo_claro="temas/logo_clean.png", logo_escuro="temas/logo_clean_escuro.png",
-        cores_logo={"claro": ("#134E4A", "#E6F4F1"), "escuro": ("#D5F2EC", "#3BB8A8")},
     ),
     Paleta(
         id="classico", nome="Clássico",
         descricao="Inspirado nos guias de campo: papel creme, títulos com serifa e verde-musgo.",
         estilo={"fonte": "Segoe UI", "fonte_titulo": "Georgia", "raio": 4, "raio_botao": 3, "altura_botao": 32},
         claro=_CLASSICO_CLARO, escuro=_CLASSICO_ESCURO,
-        logo_claro="temas/logo_classico.png", logo_escuro="temas/logo_classico_escuro.png",
-        cores_logo={"claro": ("#2E4A3B", "#F5F0E6"), "escuro": ("#F5F0E6", "#94BBA3")},
     ),
     Paleta(
         id="gralha", nome="Gralha-azul",
         descricao="Azul da gralha-azul, ave símbolo do Paraná, sobre fundo neutro.",
         estilo=_FIGTREE, claro=_GRALHA_CLARO, escuro=_GRALHA_ESCURO,
-        logo_claro="temas/logo_gralha.png", logo_escuro="temas/logo_gralha_escuro.png",
-        cores_logo={"claro": ("#1E3A8A", "#E8EEFC"), "escuro": ("#E5EAF3", "#7FA6F8")},
     ),
     Paleta(
         id="sabia", nome="Sabiá",
         descricao="Ferrugem do peito do sabiá-laranjeira, sobre fundo areia.",
         estilo=_FIGTREE, claro=_SABIA_CLARO, escuro=_SABIA_ESCURO,
-        logo_claro="temas/logo_sabia.png", logo_escuro="temas/logo_sabia_escuro.png",
-        cores_logo={"claro": ("#6B2C0E", "#FBEDE3"), "escuro": ("#F1E8DF", "#E58A4E")},
     ),
     Paleta(
         id="contraste", nome="Alto contraste",
         descricao="Preto, branco e amarelo, para baixa visão (contraste mínimo de 7:1).",
         estilo={"fonte": "Segoe UI", "fonte_titulo": "Segoe UI", "raio": 6, "raio_botao": 4, "altura_botao": 32},
         claro=_CONTRASTE_CLARO, escuro=_CONTRASTE_ESCURO,
-        logo_claro="temas/logo_contraste.png", logo_escuro="temas/logo_contraste_escuro.png",
-        cores_logo={"claro": ("#000000", "#FFFFFF"), "escuro": ("#FFFFFF", "#FFE600")},
         contraste_minimo=7.0,
     ),
 )}
@@ -544,8 +542,7 @@ def _resolver(id_paleta, modo):
     p = PALETAS[id_paleta]
     tokens = derivar_tokens(p.claro if modo == "claro" else p.escuro, modo)
     tokens.update(p.estilo)
-    logo = p.logo_claro if modo == "claro" else p.logo_escuro
-    return Tema(id=p.id, nome=p.nome, descricao=p.descricao, logo=logo, tokens=tokens, modo=modo)
+    return Tema(id=p.id, nome=p.nome, descricao=p.descricao, tokens=tokens, modo=modo)
 
 
 # Compatibilidade (v1.4): temas claros por id

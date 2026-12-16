@@ -39,7 +39,7 @@ ESTILO_CAIXA = "QCheckBox { font-family: 'var(--fonte)'; font-size: 14px; color:
 QSS_LISTA = """
     QWidget#exif_lista { background: transparent; }
     QLabel#exif_grupo {
-        color: var(--texto_secundario); font-size: 11px; font-weight: 600;
+        color: var(--texto_secundario); font-size: 12px; font-weight: 600;
         letter-spacing: 1px; padding: 10px 8px 4px 8px;
     }
     QFrame#exif_linha {
@@ -58,7 +58,7 @@ QSS_LISTA = """
     QFrame#exif_linha QCheckBox:disabled { color: var(--texto_suave); }
     QLabel#exif_valor { font-size: 14px; color: var(--texto_secundario); background: transparent; }
     QFrame#exif_linha[marcada="true"] QLabel#exif_valor { color: var(--texto); font-weight: 600; }
-    QLabel#exif_valor:disabled { color: var(--texto_suave); font-style: italic; }
+    QLabel#exif_valor:disabled { color: var(--texto_suave); }
 """
 
 
@@ -187,7 +187,7 @@ class ExifConfigDialog(QDialog):
         self.layout_checks.setSpacing(2)
 
         self.lista_opcoes = [
-            ("Nome Científico", "nome_cientifico", True),
+            ("Nome científico", "nome_cientifico", True),
             ("Nome Comum", "nome_comum", True),
             ("Nome em Inglês", "nome_ingles", True),
             ("Classe", "classe", True),
@@ -256,7 +256,7 @@ class ExifConfigDialog(QDialog):
         StyleManager.estilizar(btn_cancelar, "background-color: transparent; border: 1px solid var(--texto_suave); color: var(--texto_secundario);")
         btn_cancelar.clicked.connect(self.reject)
         
-        btn_gravar = QPushButton("Gravar Dados na Fotografia")
+        btn_gravar = QPushButton("Gravar na foto")
         btn_gravar.setCursor(Qt.PointingHandCursor)
         btn_gravar.setProperty("class", "btn-acao-alinhado primario")
         btn_gravar.style().unpolish(btn_gravar)

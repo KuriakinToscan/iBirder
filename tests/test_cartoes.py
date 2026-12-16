@@ -191,7 +191,9 @@ def test_busca_manual_tira_o_destaque_da_sugestao_da_ia(app):
     estado.identificacao_concluida(DADOS)
     destaques = lambda: [c.destacada for c in painel.cartoes]  # noqa: E731
     assert destaques() == [True, False, False]
-    assert painel.cartoes[0].btn_esta.text().startswith("✓")
+    # Revisão de 09/12/2026: o destaque é a borda; o botão continua vazado (uma só ação cheia por tela)
+    assert painel.cartoes[0].property("principal") == "true"
+    assert painel.cartoes[0].btn_esta.property("class") == "secundario"
 
     # Espécie que não está entre as candidatas: nenhum cartão em destaque
     estado.limpar(manter_foto=True)
@@ -205,10 +207,38 @@ def test_busca_manual_tira_o_destaque_da_sugestao_da_ia(app):
     estado.limpar(manter_foto=True)
     estado.especie_digitada("Turdus leucomelas")
     assert destaques() == [False, True, False]
-    assert painel.cartoes[1].btn_esta.property("class") == "primario"
+    assert painel.cartoes[1].property("principal") == "true"
 
     # Nova identificação: volta para a sugestão da IA
     estado.foto_aberta("outra.jpg")
     estado.identificacao_concluida(DADOS)
     assert destaques() == [True, False, False]
     estado.limpar()
+
+
+def test_cartao_confirmado_mostra_escolhida_e_nenhum_botao_cheio(app):
+    """Revisão de 09/12/2026: nenhum "É esta" cheio; a espécie confirmada mostra "✓ Escolhida"."""
+    from ui.widgets.cartao_candidata import PainelCartoes
+
+    estado = ei.EstadoIdentificacao()
+    painel = PainelCartoes(estado, baixar_fotos=False)
+    estado.foto_aberta("ave.jpg")
+    estado.identificacao_concluida(DADOS)
+    assert all(c.btn_esta.property("class") == "secundario" for c in painel.cartoes)
+    estado.confirmar()
+    assert painel.cartoes[0].btn_esta.text() == "✓ Escolhida"
+    assert not painel.cartoes[0].btn_esta.isEnabled()  # selo, não ação
+    assert all(c.btn_esta.text() == "É esta" for c in painel.cartoes[1:])
+    assert all(c.btn_esta.property("class") == "secundario" for c in painel.cartoes)
+    estado.limpar()
+
+
+def test_cartao_mostra_nome_popular_em_portugues(app):
+    """Revisão de 09/12/2026 (achado 8): nome popular pt-BR no título; inglês só sem nome em português."""
+    from ui.widgets.cartao_candidata import CartaoCandidata
+    cartao = CartaoCandidata("Piaya cayana", 0.9)
+    assert cartao.lbl_comum.text() == "Alma-de-gato"
+    sem_pt = CartaoCandidata("Haemorhous cassinii", 0.1)
+    assert sem_pt.lbl_comum.text() == "Cassin's Finch"
+    cartao.deleteLater()
+    sem_pt.deleteLater()

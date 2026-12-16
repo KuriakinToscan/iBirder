@@ -115,7 +115,7 @@ def ranking_por_especie(rotulos, saida, permitidas=None):
 # (300 fotos do iNaturalist no Brasil), o BioCLIP acertou 46,7% e, mesmo com confiança >= 0,95,
 # 85% (abaixo dos 90% pedidos). Sem nuvem, abaixo deste piso a identificação é inconclusiva;
 # acima, vira uma sugestão para a pessoa conferir.
-LIMIAR_SUGESTAO = 0.30
+from core.rotulo_certeza import LIMIAR_SUGESTAO  # noqa: E402  (fonte única do limiar)
 
 
 def bonus_da_memoria(emb, config):
@@ -238,8 +238,7 @@ def resultado_local(ranking, config=None):
         "top3": top3,
         "modelo_ia": MODELO_IA,
         "status_msg": "Sugestão local",
-        "aviso_sugestao": ("Sugestão da IA local, sem confirmação da nuvem: confira a espécie "
-                           "(a IA local acerta cerca de metade das fotos)."),
+        "aviso_sugestao": "Sugestão da IA local, sem confirmação da nuvem: confira com a foto de referência.",
     }
 
 class LocalIdentificationWorker(QThread):

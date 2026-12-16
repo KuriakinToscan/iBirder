@@ -49,13 +49,13 @@ class VocalDetailDialog(BaseDialog):
         
         # 0.1 Créditos (v0.8.2 - Movido para baixo do player)
         self.lbl_creditos = QLabel("")
-        StyleManager.estilizar(self.lbl_creditos, "font-size: 11px; color: var(--texto_secundario); font-style: italic; margin-bottom: 5px;")
+        StyleManager.estilizar(self.lbl_creditos, "font-size: 12px; color: var(--texto_secundario); margin-bottom: 5px;")
         self.lbl_creditos.setWordWrap(True)
         self.lbl_creditos.setAlignment(Qt.AlignCenter)
         self.main_layout.addWidget(self.lbl_creditos)
 
         # 1. Identificação do Registro
-        lbl_instrucao = QLabel("Identificação do Registro:")
+        lbl_instrucao = QLabel("Identificação do registro:")
         StyleManager.estilizar(lbl_instrucao, "font-weight: bold; color: var(--texto); margin-top: 5px;")
         self.main_layout.addWidget(lbl_instrucao)
         
@@ -75,12 +75,12 @@ class VocalDetailDialog(BaseDialog):
         self.main_layout.addLayout(container_id)
         
         # 2. Localização do Registro (v0.8.2)
-        lbl_loc_title = QLabel("Localização do Registro:")
+        lbl_loc_title = QLabel("Localização do registro:")
         StyleManager.estilizar(lbl_loc_title, "font-weight: bold; color: var(--texto); margin-top: 10px;")
         self.main_layout.addWidget(lbl_loc_title)
         
         self.lbl_localizacao = QLabel("Desconhecida")
-        StyleManager.estilizar(self.lbl_localizacao, "color: var(--texto_secundario); font-size: 11px; margin-bottom: 10px;")
+        StyleManager.estilizar(self.lbl_localizacao, "color: var(--texto_secundario); font-size: 12px; margin-bottom: 10px;")
         self.lbl_localizacao.setWordWrap(True)
         self.main_layout.addWidget(self.lbl_localizacao)
 
@@ -88,7 +88,7 @@ class VocalDetailDialog(BaseDialog):
         self.main_layout.addStretch()
         layout_botoes = QHBoxLayout()
         
-        self.btn_registro = QPushButton("Abrir Registro")
+        self.btn_registro = QPushButton("Abrir registro")
         self.btn_registro.setCursor(Qt.PointingHandCursor)
         self.btn_registro.clicked.connect(self._abrir_registro)
         self.btn_registro.setFixedHeight(32)

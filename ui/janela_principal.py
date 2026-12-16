@@ -23,10 +23,10 @@ import urllib.parse
 from pathlib import Path
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                              QHBoxLayout, QPushButton, QLabel, QFileDialog,
-                             QScrollArea, QFrame, QMessageBox, QLineEdit, QStatusBar, QSizePolicy, QCheckBox, QStackedWidget,
-                             QTabWidget)
-from PySide6.QtCore import Qt, QSize, QTimer, QSettings, QUrl
-from PySide6.QtGui import (QIcon, QFont, QDesktopServices, QKeySequence, QShortcut
+                             QScrollArea, QFrame, QMessageBox, QLineEdit, QStatusBar, QCheckBox, QStackedWidget,
+                             QTabWidget, QDialog)
+from PySide6.QtCore import Qt, QTimer, QSettings, QUrl
+from PySide6.QtGui import (QDesktopServices, QKeySequence, QShortcut
 )
 from PIL import Image, ExifTags
 from datetime import datetime
@@ -34,7 +34,9 @@ from datetime import datetime
 # Importações do Core
 from modules.step3_geography.geo_utils import extract_lat_lon
 from ui.dialogo_aviso import DialogoAviso
+from ui.widgets.cabecalho import Cabecalho
 from modules.step1_identity.worker_referencia import ReferenceImageWorker
+from core.rotulo_certeza import html_certeza
 from core.style_manager import StyleManager
 from ui.dialogs.exif_config_dialog import ExifConfigDialog
 from modules.step6_persistence.exif_manager import EXIFManager
@@ -47,6 +49,7 @@ from core.session_logger import SessionLogger
 from core.config import carregar_config
 from ui.estado_identificacao import EstadoIdentificacao
 from ui.layouts import PAINEIS_EXTRAS, Paineis, obter_layout
+from ui.layouts.base import encadear_tab
 from ui.widgets.busca_especies import BuscaEspecies
 from ui.widgets.layout_fluxo import LayoutFluxo
 from ui.widgets.cartao_candidata import PainelCartoes
@@ -54,6 +57,18 @@ from ui.widgets.componentes_layout import Gaveta, SecaoRecolhivel, TextoAutoAltu
 from ui.widgets.painel_fila import PainelFila
 
 # GeoWorker migrado para o Orchestrator v0.4.2
+
+def alvo_foco_inicial(layout):
+    """
+    Onde o foco começa (revisão de 09/12/2026): nunca no Recomeçar do cabeçalho. Nos layouts com
+    fila, na fila (o campo da espécie tomaria as setas ← →); nos Cartões, no próprio layout.
+    """
+    if "fila" in layout.paineis_extras:
+        return "fila"
+    if "cartoes" in layout.paineis_extras:
+        return "raiz"
+    return "campo"
+
 
 class JanelaPrincipal(QMainWindow):
     """
@@ -70,7 +85,7 @@ class JanelaPrincipal(QMainWindow):
     # Espécie já definida (IA ou busca manual), esperando a resposta do WikiAves
     CONSULTANDO_WIKIAVES = "Consultando o WikiAves..."
 
-    def __init__(self, nome_icone_janela="logo_ave.svg", modo_inicial="online", ai_status="READY", imagem_inicial=None):
+    def __init__(self, nome_icone_janela="marca/ibirder_icone_app.svg", modo_inicial="online", ai_status="READY", imagem_inicial=None):
         super().__init__()
         
         # Trava de Estilo (v0.6.9): Impede recursão infinita no changeEvent
@@ -111,10 +126,8 @@ class JanelaPrincipal(QMainWindow):
         
         self.setWindowTitle("iBirder")
         
-        # Define o ícone da aplicação na barra de títulos da Janela Principal
-        icon_path = self._obter_caminho_asset("logo_ave.ico")
-        if icon_path:
-            self.setWindowIcon(QIcon(icon_path))
+        # Ícone da marca na barra de título
+        StyleManager.set_app_icon(self)
         
         # Inicialização da UI (v1.1): Deve ocorrer ANTES do resize/show
         self._configurar_ui()
@@ -160,24 +173,14 @@ class JanelaPrincipal(QMainWindow):
         return str(base_path / nome_arquivo)
 
     def _ao_mudar_tema(self, _id_tema):
-        """Troca de tema sem reiniciar: logo e barra de título (o resto o StyleManager refaz)."""
-        self._atualizar_logo()
+        """Troca de tema sem reiniciar: barra de título (o logo o Cabecalho troca sozinho)."""
         StyleManager.setup_window_theme(self)
 
-    def _atualizar_logo(self):
-        """Mostra o logo do painel na cor do tema ativo."""
-        caminho_logo_painel = StyleManager.caminho_logo()
-        if os.path.exists(caminho_logo_painel):
-            self.lbl_logo.setPixmap(QIcon(caminho_logo_painel).pixmap(QSize(130, 130)))
-        else:
-            self.lbl_logo.setText("🐦")
-            self.lbl_logo.setFont(QFont("Segoe UI Emoji", 32))
-
     def _format_nome_ave(self, prefixo, valor, is_placeholder=False):
-        """Formata o prefixo e o valor com o estilo exato do Nome Científico ou Placeholder."""
+        """Formata o prefixo e o valor com o estilo exato do Nome científico ou Placeholder."""
         cor_valor = "var(--texto_suave)" if is_placeholder else "var(--texto)"
-        span_prefixo = f"<span style=\"font-family: 'var(--fonte)'; font-weight: bold; color: var(--texto_secundario); font-size: 11px;\">{prefixo}</span>"
-        span_valor = f"<span style=\"font-family: 'var(--fonte_titulo)'; font-style: italic; font-weight: 500; color: {cor_valor}; font-size: 13px;\">{valor}</span>"
+        span_prefixo = f"<span style=\"font-family: 'var(--fonte)'; font-weight: bold; color: var(--texto_secundario); font-size: 12px;\">{prefixo}</span>"
+        span_valor = f"<span style=\"font-family: 'var(--fonte_titulo)'; font-weight: 500; color: {cor_valor}; font-size: 13px;\">{valor}</span>"
         return f"{span_prefixo}&nbsp;&nbsp;{span_valor}"
 
     def _set_placeholder_style(self, label, active=True):
@@ -214,7 +217,7 @@ class JanelaPrincipal(QMainWindow):
         # A espécie já está definida: nome comum, etimologia e descrição dependem só do
         # WikiAves (chamado antes da resposta dele, que chega depois pelo Orchestrator)
         StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave(
-            "Nome Comum:", self.CONSULTANDO_WIKIAVES, is_placeholder=True))
+            "Nome comum:", self.CONSULTANDO_WIKIAVES, is_placeholder=True))
         self.txt_etimologia.clear()
         self.txt_etimologia.setPlaceholderText(self.CONSULTANDO_WIKIAVES)
         self.lbl_titulo_etimologia.setVisible(True)
@@ -309,7 +312,7 @@ class JanelaPrincipal(QMainWindow):
         if url_fonte:
             self.btn_fonte.setProperty("url_alvo", url_fonte)
             self.btn_fonte.setEnabled(True)
-            self.btn_fonte.setText("Abrir Fonte")
+            self.btn_fonte.setText("Ver origem da foto")
         else:
             self.btn_fonte.setEnabled(False)
 
@@ -355,20 +358,20 @@ class JanelaPrincipal(QMainWindow):
         if dados.get("rank", "especie") != "especie":
             from modules.step1_identity.hierarquia import NOMES_RANK
             StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave(
-                "Nome Comum:", f"{dados.get('rotulo_taxon', '')} (nível de {NOMES_RANK[dados['rank']]})"))
-            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", "-"))
+                "Nome comum:", f"{dados.get('rotulo_taxon', '')} (nível de {NOMES_RANK[dados['rank']]})"))
+            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", "-"))
         elif nc and nc.lower() not in ["nome comum não encontrado", "não encontrado"]:
-            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", nc))
+            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", nc))
         else:
-            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", "Não encontrado"))
+            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", "Não encontrado"))
 
         # UI Update: Nome em Inglês (v0.8.5 - Agora via WikiAves)
         ni = dados.get("nome_ingles", "")
         if ni and ni.lower() not in ["desconhecido", "unknown"]:
-            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", ni))
+            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", ni))
         elif nc and self.PLACEHOLDER_TEXT in self.lbl_nome_ingles.text():
             # Não sobrescreve o nome em inglês já preenchido pela taxonomia eBird
-            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", "Desconhecido"))
+            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", "Desconhecido"))
 
         # Atualiza Campo Etimologia
         # Atualiza Campo Etimologia
@@ -462,7 +465,7 @@ class JanelaPrincipal(QMainWindow):
                 or self.CONSULTANDO_WIKIAVES in self.lbl_nome_comum.text()):
             ultimo = self.session_logger.buffer[-1] if self.session_logger.buffer else {}
             # Usa o nome popular do iNaturalist, se a taxonomia já o trouxe
-            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", ultimo.get("nome_comum") or "Não encontrado"))
+            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", ultimo.get("nome_comum") or "Não encontrado"))
         self.txt_etimologia.setPlaceholderText(aviso)
         self.txt_descricao.setPlaceholderText(aviso)
         self.status_bar.showMessage("WikiAves indisponível. Demais dados carregados normalmente.", 8000)
@@ -498,100 +501,24 @@ class JanelaPrincipal(QMainWindow):
         # Os painéis são criados aqui; quem os arruma na tela é o layout escolhido
         # (ui/layouts/), montado no fim deste método por _aplicar_layout().
 
-        # --- HEADER GLOBAL (Branding + Actions) ---
-        cabecalho = QWidget()
-        layout_header = QHBoxLayout(cabecalho)
-        layout_header.setContentsMargins(0, 0, 0, 0)
-        layout_header.setSpacing(StyleManager.SPACING_MD)
-        
-        # Branding 
-        layout_branding = QHBoxLayout()
-        layout_branding.setSpacing(StyleManager.SPACING_MD * 2)
-        layout_branding.setAlignment(Qt.AlignLeft)
-        
-        # Logo original, na cor do tema ativo (troca junto com o tema)
-        lbl_logo = QLabel()
-        lbl_logo.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        self.lbl_logo = lbl_logo
-        self._atualizar_logo()
-        StyleManager.sinal_tema_alterado().connect(self._ao_mudar_tema)
-        
-        layout_branding.addWidget(lbl_logo)
-        
-        layout_textos_header = QVBoxLayout()
-        layout_textos_header.setSpacing(0)
-        
-        lbl_subtitulo = QLabel("IA para Birdwatching")
-        lbl_subtitulo.setObjectName("lbl_slogan")
-        
-        layout_textos_header.addWidget(lbl_subtitulo)
-        
-        layout_branding.addLayout(layout_textos_header)
-        layout_header.addLayout(layout_branding)
-        
-        # Espaçador Central
-        layout_header.addStretch()
-
-        # Botões Header (Reload, Ajuda, Config)
-        layout_ajuda = QHBoxLayout()
-        
-        self.btn_reload = QPushButton()
-        self.btn_reload.setFixedSize(40, 40)
-        self.btn_reload.setProperty("class", "icon-btn")
-        self.btn_reload.setCursor(Qt.PointingHandCursor)
-        self.btn_reload.setToolTip("Recarregar / Limpar")
-        caminho_reload = self._obter_caminho_asset("icon_reload.svg")
-        if os.path.exists(caminho_reload):
-            StyleManager.definir_icone(self.btn_reload, caminho_reload)
-            self.btn_reload.setIconSize(QSize(24, 24))
-        else:
-            self.btn_reload.setText("⟳")
-            self.btn_reload.setFont(QFont("Segoe UI", 16, QFont.Bold))
-        self.btn_reload.clicked.connect(self._resetar_interface)
-        
-        layout_ajuda.addWidget(self.btn_reload)
-        
-        self.btn_ajuda = QPushButton()
-        self.btn_ajuda.setFixedSize(40, 40)
-        self.btn_ajuda.setProperty("class", "icon-btn")
-        self.btn_ajuda.setCursor(Qt.PointingHandCursor)
-        self.btn_ajuda.setToolTip("Ajuda: manual e diagnóstico")
-        caminho_help = self._obter_caminho_asset("icon_help.svg")
-        if os.path.exists(caminho_help):
-            StyleManager.definir_icone(self.btn_ajuda, caminho_help)
-            self.btn_ajuda.setIconSize(QSize(24, 24))
-        else:
-             self.btn_ajuda.setText("?")
-             self.btn_ajuda.setFont(QFont("Segoe UI", 16, QFont.Bold))
+        # --- CABEÇALHO (marca, slogan e botões; ui/widgets/cabecalho.py) ---
+        cabecalho = Cabecalho()
+        self.lbl_logo = cabecalho.lbl_logo
+        self.lbl_slogan = cabecalho.lbl_slogan
+        self.btn_reload = cabecalho.btn_reload
+        self.btn_ajuda = cabecalho.btn_ajuda
+        self.btn_config = cabecalho.btn_config
+        self.btn_reload.clicked.connect(self._ao_clicar_recomecar)
         self.btn_ajuda.clicked.connect(self._abrir_menu_ajuda)
-        
-        layout_ajuda.addWidget(self.btn_ajuda)
-        
-        # Novo: Botão de Configurações
-        self.btn_config = QPushButton()
-        self.btn_config.setFixedSize(40, 40)
-        self.btn_config.setProperty("class", "icon-btn")
-        self.btn_config.setCursor(Qt.PointingHandCursor)
-        self.btn_config.setToolTip("Configurações: aparência e integrações")
-        caminho_config = self._obter_caminho_asset("icon_config.svg")
-        if os.path.exists(caminho_config):
-            StyleManager.definir_icone(self.btn_config, caminho_config)
-            self.btn_config.setIconSize(QSize(24, 24))
-        else:
-            self.btn_config.setText("⚙")
-            self.btn_config.setFont(QFont("Segoe UI", 16, QFont.Bold))
         self.btn_config.clicked.connect(self._abrir_configuracoes)
-        
-        layout_ajuda.addWidget(self.btn_config)
-        # --- SOLDA CIRÚRGICA DE BRANDING PERDIDA NA FASE L ---
-        layout_header.addLayout(layout_ajuda)
+        StyleManager.sinal_tema_alterado().connect(self._ao_mudar_tema)
 
         # --- CRIAÇÃO DOS WIDGETS ---
         
         # 1. Cards de Imagem
         self.card_user = ImageCardWidget()
         self.card_user.set_placeholder("Arraste e solte uma foto aqui\n\nou clique para selecionar")
-        self.card_user.set_on_drop(self._carregar_imagem)
+        self.card_user.set_on_drop(self._ao_soltar_foto)
         self.card_user.set_on_click(self._abrir_seletor_arquivo)
         
         self.card_ref = ImageCardWidget()
@@ -607,7 +534,7 @@ class JanelaPrincipal(QMainWindow):
         layout_res.setContentsMargins(12, 18, 12, 12)
         
         self.lbl_nome_comum = QLabel()
-        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", self.PLACEHOLDER_TEXT, is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", self.PLACEHOLDER_TEXT, is_placeholder=True))
         self.lbl_nome_comum.setObjectName("lbl_nome_comum")
         self.lbl_nome_comum.setWordWrap(True)
         self.lbl_nome_comum.setTextFormat(Qt.RichText)
@@ -634,11 +561,11 @@ class JanelaPrincipal(QMainWindow):
         self.barra_candidatas.setVisible(False)
 
         self.lbl_nome_ingles = QLabel()
-        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", self.PLACEHOLDER_TEXT, is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", self.PLACEHOLDER_TEXT, is_placeholder=True))
         self.lbl_nome_ingles.setWordWrap(True)
         self.lbl_nome_ingles.setTextFormat(Qt.RichText)
         
-        lbl_titulo_nc = QLabel("Nome Científico")
+        lbl_titulo_nc = QLabel("Nome científico")
         lbl_titulo_nc.setProperty("class", "lbl-titulo-sessao")
         layout_res.addWidget(lbl_titulo_nc)
 
@@ -722,7 +649,7 @@ class JanelaPrincipal(QMainWindow):
         layout_cons = QVBoxLayout(grupo_conservacao)
         layout_cons.setContentsMargins(12, 18, 12, 12)
         
-        lbl_titulo_cons = QLabel("Status de Conservação")
+        lbl_titulo_cons = QLabel("Status de conservação")
         lbl_titulo_cons.setProperty("class", "lbl-titulo-sessao")
         layout_cons.addWidget(lbl_titulo_cons)
         
@@ -755,7 +682,7 @@ class JanelaPrincipal(QMainWindow):
         self.btn_google_lens.setEnabled(False)
         self.btn_google_lens.clicked.connect(self._abrir_google_lens)
         
-        self.btn_fonte = QPushButton("Abrir Fonte")
+        self.btn_fonte = QPushButton("Ver origem da foto")
         self.btn_fonte.setCursor(Qt.PointingHandCursor)
         self.btn_fonte.setEnabled(False)
         self.btn_fonte.clicked.connect(lambda: QDesktopServices.openUrl(self.btn_fonte.property("url_alvo")))
@@ -771,11 +698,22 @@ class JanelaPrincipal(QMainWindow):
         layout_buscas.addWidget(self.btn_ebird)
         layout_buscas.addWidget(self.btn_google)
 
+        # Sites externos com aparência de link e ícone de "abre fora" (revisão de estilos, item 10):
+        # não competem com as ações do app (Gravar, Nova identificação)
+        icone_externo = self._obter_caminho_asset("icon_externo.svg")
+        for botao in (self.btn_wiki, self.btn_ebird, self.btn_google, self.btn_google_lens, self.btn_fonte):
+            botao.setProperty("class", "btn-link")
+            botao.setCursor(Qt.PointingHandCursor)
+            StyleManager.definir_icone(botao, icone_externo)
+        self.btn_google_lens.setToolTip("Abre a sua foto no Google Lens, no navegador. "
+                                        "Fica disponível depois que uma foto é aberta.")
+        self.btn_fonte.setToolTip("Abre a página de onde veio a foto de referência.")
+
         # [FILA 2] Ações Finais
-        self.btn_nova = QPushButton("Nova Identificação")
+        self.btn_nova = QPushButton("Nova identificação")
         self.btn_nova.setCursor(Qt.PointingHandCursor)
         self.btn_nova.clicked.connect(self._ao_clicar_nova_identificacao)
-        self.btn_gravar_exif = QPushButton("Gravar Dados na Fotografia")
+        self.btn_gravar_exif = QPushButton("Gravar na foto")
         self.btn_gravar_exif.setProperty("class", "primario")  # ação principal da tela
         self.btn_gravar_exif.setCursor(Qt.PointingHandCursor)
         self.btn_gravar_exif.setEnabled(False)
@@ -794,7 +732,7 @@ class JanelaPrincipal(QMainWindow):
         layout_mapa_card = QVBoxLayout(self.grupo_mapa_card)
         layout_mapa_card.setContentsMargins(12, 18, 12, 12)
 
-        lbl_titulo_geo = QLabel("Localização Geográfica")
+        lbl_titulo_geo = QLabel("Localização geográfica")
         lbl_titulo_geo.setProperty("class", "lbl-titulo-sessao")
         layout_mapa_card.addWidget(lbl_titulo_geo)
         
@@ -809,7 +747,7 @@ class JanelaPrincipal(QMainWindow):
 
         grupo_geo = QFrame(); grupo_geo.setProperty("class", "painel"); StyleManager.apply_shadow(grupo_geo)
         layout_geo_det = QVBoxLayout(grupo_geo); layout_geo_det.setContentsMargins(12, 18, 12, 12)
-        lbl_titulo_geo_card = QLabel("Dados Geográficos"); lbl_titulo_geo_card.setProperty("class", "lbl-titulo-sessao")
+        lbl_titulo_geo_card = QLabel("Dados geográficos"); lbl_titulo_geo_card.setProperty("class", "lbl-titulo-sessao")
         layout_geo_det.addWidget(lbl_titulo_geo_card)
         self.lbl_geo_details = QLabel(self.PLACEHOLDER_TEXT); self.lbl_geo_details.setWordWrap(True)
         self.lbl_geo_details.setProperty("class", "container-borda-cinza-fill lbl-placeholder")
@@ -927,7 +865,30 @@ class JanelaPrincipal(QMainWindow):
                 painel.setParent(self)
         self.setCentralWidget(central)
         self.layout_atual = layout
+        encadear_tab(self.paineis)
+        if hasattr(self, "barra_candidatas"):
+            self._refazer_candidatos()
+        QTimer.singleShot(0, self._focar_inicio)
         logging.info(f"Layout da janela principal: {layout.nome}")
+
+    def _focar_inicio(self):
+        """
+        Foco inicial fora do cabeçalho: no Qt ele caía no Recomeçar (Enter apagava o trabalho).
+        Vai para o campo da espécie, se visível; senão, para o próprio layout (sem anel).
+        """
+        central = self.centralWidget()
+        if central is None or self.layout_atual is None:
+            return
+        alvo = alvo_foco_inicial(self.layout_atual)
+        campo = getattr(self, "input_especie", None)
+        lista = getattr(getattr(self, "painel_fila", None), "lista", None)
+        if alvo == "campo" and campo is not None and campo.isVisible():
+            campo.setFocus(Qt.OtherFocusReason)
+        elif alvo == "fila" and lista is not None and lista.isVisible():
+            lista.setFocus(Qt.OtherFocusReason)
+        else:
+            central.setFocusPolicy(Qt.ClickFocus)
+            central.setFocus(Qt.OtherFocusReason)
 
     @staticmethod
     def _desligar_controles(central):
@@ -1102,6 +1063,12 @@ class JanelaPrincipal(QMainWindow):
         manual. O rótulo acima mostra o aviso (se houver) e o título.
         """
         from modules.step3_geography import listas_conservacao as listas
+        # Guardados para refazer na troca de layout (com ou sem cartões)
+        self._ultimos_candidatos = (titulo, list(candidatos or []), marcar_sem_registro, aviso_html)
+        # Com os cartões de candidatas na tela, os chips repetiriam a mesma lista (revisão de 09/12/2026)
+        layout = getattr(self, "layout_atual", None)
+        if layout is not None and "cartoes" in layout.paineis_extras:
+            candidatos = []
         html = aviso_html
         if candidatos:
             html += f'<div style="font-size: 12px; color: var(--texto);">{titulo}</div>'
@@ -1124,6 +1091,12 @@ class JanelaPrincipal(QMainWindow):
             botao.clicked.connect(lambda _=False, n=nome: self._buscar_candidato(n))
             self.layout_candidatas.addWidget(botao)
         self.barra_candidatas.setVisible(self.layout_candidatas.count() > 0)
+
+    def _refazer_candidatos(self):
+        """Mostra de novo os últimos candidatos no formato do layout atual (chips ou só o aviso)."""
+        ultimos = getattr(self, "_ultimos_candidatos", None)
+        if ultimos:
+            self._mostrar_candidatos(*ultimos)
 
     def _limpar_candidatos(self):
         while self.layout_candidatas.count():
@@ -1166,7 +1139,7 @@ class JanelaPrincipal(QMainWindow):
         self.dados_identificacao_atual["nome_cientifico"] = sci_formatted
         self.especie_em_processamento = sci_formatted # Persistência Atômica v0.6.8
         self.estado.especie_digitada(sci_formatted)
-        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", ""))
+        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", ""))
         self.lbl_nome_comum.setVisible(True)
         self.txt_descricao.setHtml("<i>Identificado pelo usuário.</i>")
         self.txt_descricao.setVisible(True)
@@ -1225,7 +1198,7 @@ class JanelaPrincipal(QMainWindow):
             QCheckBox {
                 background-color: transparent;
                 color: var(--texto_secundario);
-                font-size: 11px;
+                font-size: 12px;
                 margin-top: 10px;
             }
         """))
@@ -1234,7 +1207,7 @@ class JanelaPrincipal(QMainWindow):
         msg.setInformativeText(StyleManager.render(
             "Agora, <b>arraste a foto do iBirder</b> ou copie e cole (Ctrl+V) a imagem na página para identificar.<br><br>"
             "<i>(O caminho da imagem foi copiado para sua área de transferência)</i>"
-            "<br><br><span style='font-size: 10px; color: var(--texto_suave);'>Nota: A imagem foi otimizada para garantir a compatibilidade com o Google.</span>"
+            "<br><br><span style='font-size: 12px; color: var(--texto_suave);'>Nota: A imagem foi otimizada para garantir a compatibilidade com o Google.</span>"
         ))
         msg.setIcon(QMessageBox.Information)
         msg.addButton("Entendi", QMessageBox.AcceptRole)
@@ -1253,6 +1226,11 @@ class JanelaPrincipal(QMainWindow):
         self.raise_()
         self.activateWindow()
         if caminho and os.path.exists(caminho):
+            self._ao_soltar_foto(caminho)
+
+    def _ao_soltar_foto(self, caminho):
+        """Foto arrastada ou aberta de fora: pergunta antes de descartar uma conferência não gravada."""
+        if self._confirmar_recomeco():
             self._carregar_imagem(caminho)
 
     def avisar_config_corrompido(self, copia):
@@ -1442,8 +1420,8 @@ class JanelaPrincipal(QMainWindow):
              msg.exec()
              return
 
-        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", self.PLACEHOLDER_TEXT, is_placeholder=True))
-        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", self.PLACEHOLDER_TEXT, is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", self.PLACEHOLDER_TEXT, is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", self.PLACEHOLDER_TEXT, is_placeholder=True))
         
         self.txt_etimologia.clear()
         self.txt_etimologia.setPlaceholderText(self.PLACEHOLDER_TEXT)
@@ -1508,14 +1486,13 @@ class JanelaPrincipal(QMainWindow):
         else:
             sci = sci_clean.strip()
             
-        conf = dados.get("confianca", 0.0)
         status_msg = dados.get("status_msg", "")
         top_candidates = dados.get("top3") or dados.get("top_candidates", [])
         
-        # Exibição da Certeza (v1.1): Cor padronizada e metadados da IA dinâmico
-        modelo_ia = dados.get("modelo_ia", "BioCLIP (Local)")
-        StyleManager.definir_texto(self.lbl_certeza, f'<span style="color: var(--texto_secundario); font-weight: bold; font-size: 11px;">Certeza:</span>&nbsp;&nbsp;'
-                                 f'<span style="color: var(--texto_secundario); font-weight: 500; font-size: 13px;">{conf*100:.1f}% ({modelo_ia})</span>')
+        # Certeza dita pela origem (revisão de estilos, item 6): o modelo fica no tooltip
+        html_cert, dica_cert = html_certeza(dados)
+        StyleManager.definir_texto(self.lbl_certeza, html_cert)
+        self.lbl_certeza.setToolTip(dica_cert)
         self.lbl_certeza.setVisible(True)
 
         if "Inconclusiva" not in status_msg and "Baixa" not in status_msg and sci:
@@ -1579,8 +1556,8 @@ class JanelaPrincipal(QMainWindow):
             self.card_ref.set_pixmap(None)
             self.card_ref.set_overlay_text(None)
             
-            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", "Identificação Inconclusiva"))
-            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", "---"))
+            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", "Identificação Inconclusiva"))
+            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", "---"))
             self.btn_google_lens.setEnabled(True)
 
         else:
@@ -1602,8 +1579,8 @@ class JanelaPrincipal(QMainWindow):
     def _ao_erro_identificacao(self, erro_msg):
         self.status_bar.showMessage("Erro na identificação.")
         self.card_user.setAcceptDrops(True)
-        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", erro_msg))
-        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", erro_msg))
+        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", erro_msg))
+        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", erro_msg))
         self.lbl_etimologia_texto.setText("Ocorreu um erro durante a identificação local.")
         
     # --- Áudio Player (v0.4.0) ---
@@ -1768,7 +1745,7 @@ class JanelaPrincipal(QMainWindow):
         
         endemismo = cons_data.get("endemismo")
         if endemismo is None:
-            endemismo_str = '<span style="color: var(--texto_suave); font-style: italic;">Consultando...</span>'
+            endemismo_str = '<span style="color: var(--texto_suave);">Consultando...</span>'
         else:
             ocorrencia = cons_data.get("ocorrencia_brasil")
             # Ex.: "Não (Nativa)", "Não (Introduzida)"; "Sim" já significa endêmica
@@ -1864,12 +1841,12 @@ class JanelaPrincipal(QMainWindow):
         # Nome popular do iNaturalist, caso o WikiAves já tenha falhado
         nc = results.get("nome_comum")
         if nc and "Não encontrado" in self.lbl_nome_comum.text():
-            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", nc))
+            StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", nc))
 
         # Nome em inglês da taxonomia eBird, caso o WikiAves ainda não tenha preenchido
         ni = results.get("nome_ingles")
         if ni and ni != "Desconhecido" and self.PLACEHOLDER_TEXT in self.lbl_nome_ingles.text():
-            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", ni))
+            StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", ni))
 
         if hasattr(self, 'lbl_taxonomia_texto'):
             ordem_vis = results.get('ordem') if (results.get('ordem') and results.get('ordem') != "Desconhecida") else self.dados_identificacao_atual.get("ordem")
@@ -1936,12 +1913,29 @@ class JanelaPrincipal(QMainWindow):
         if hasattr(self, 'session_logger'):
              self.session_logger.atualizar_ultimo_registro(dados_consolidados)
 
+    def _confirmar_recomeco(self):
+        """Pergunta antes de descartar uma identificação não gravada (revisão de 09/12/2026)."""
+        if not self.estado.tem_trabalho_nao_gravado():
+            return True
+        dialogo = DialogoAviso("Recomeçar?",
+                               "A identificação desta foto ainda não foi gravada e será descartada. "
+                               "Recomeçar mesmo assim?", self, tipo="pergunta")
+        return dialogo.exec() == QDialog.Accepted
+
+    def _ao_clicar_recomecar(self):
+        if self._confirmar_recomeco():
+            self._resetar_interface(manter_imagem=False)
+
     def _ao_clicar_nova_identificacao(self):
         """Dispara um reset completo antes de abrir o seletor (v0.8.10)."""
+        if not self._confirmar_recomeco():
+            return
         self._resetar_interface(manter_imagem=False)
         self._abrir_seletor_arquivo()
 
     def _abrir_seletor_arquivo(self):
+        if not self._confirmar_recomeco():
+            return
         self.activateWindow()
         self.raise_()
         
@@ -1949,7 +1943,7 @@ class JanelaPrincipal(QMainWindow):
         last_folder = settings.value("last_folder", "")
         
         path, _ = QFileDialog.getOpenFileName(
-            self, "Nova Identificação", last_folder, "Imagens (*.png *.jpg *.jpeg)"
+            self, "Nova identificação", last_folder, "Imagens (*.png *.jpg *.jpeg)"
         )
         if path:
             self._carregar_imagem(path)
@@ -2023,8 +2017,8 @@ class JanelaPrincipal(QMainWindow):
         self.input_especie.style().unpolish(self.input_especie)
         self.input_especie.style().polish(self.input_especie)
         
-        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome Comum:", "Aguardando identificação....", is_placeholder=True))
-        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em Inglês:", "Aguardando identificação....", is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_comum, self._format_nome_ave("Nome comum:", "Aguardando identificação....", is_placeholder=True))
+        StyleManager.definir_texto(self.lbl_nome_ingles, self._format_nome_ave("Nome em inglês:", "Aguardando identificação....", is_placeholder=True))
         
         # Reset de Confiança e Candidatos (v0.8.7)
         StyleManager.definir_texto(self.lbl_certeza, "")

@@ -14,9 +14,7 @@
 #  Você deve ter recebido uma cópia da Licença Pública Geral GNU 
 #  junto com este programa. Se não, veja <https://www.gnu.org/licenses/>.
 
-import os
 from PySide6.QtWidgets import QDialog, QVBoxLayout
-from PySide6.QtGui import QIcon
 from core.style_manager import StyleManager
 
 class BaseDialog(QDialog):
@@ -36,14 +34,7 @@ class BaseDialog(QDialog):
         #    sem reiniciar); um setStyleSheet aqui congelaria o tema do momento da abertura
         
         # 2. Configurando Icone Oficial Adaptativo (v0.3.43 / v0.3.44.1 - WinReg)
-        if StyleManager.detect_dark_mode():
-            icon_file = "logo_ave_claro.svg" 
-        else:
-            icon_file = "logo_ave_escuro.svg"
-
-        icon_path = self._obter_caminho_asset(icon_file)
-        if os.path.exists(icon_path):
-             self.setWindowIcon(QIcon(icon_path))
+        StyleManager.set_app_icon(self)
              
         # 3. Layout Mestre Padrão Abstrato
         self.main_layout = QVBoxLayout(self)
