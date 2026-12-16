@@ -28,13 +28,20 @@ DisableDirPage=auto
 UsePreviousAppDir=yes
 ; Fecha o iBirder aberto antes de substituir os arquivos (padrão do Inno Setup, explícito aqui)
 CloseApplications=yes
-; Marca (rebranding de 12/2026): ícone do Setup e imagens do assistente em 100%, 150% e 200%
+; Marca (rebranding de 12/2026): ícone do Setup e imagens do assistente de 100% a 250%. O Inno Setup 6.6+
+; amplia o assistente a 120% (WizardSizePercent): sem o tamanho exato, ele estica a imagem mais próxima.
 SetupIconFile=assets\marca\ibirder.ico
-WizardImageFile=assets\instalador\wizard_grande_164x314.bmp,assets\instalador\wizard_grande_246x459.bmp,assets\instalador\wizard_grande_328x628.bmp
-WizardSmallImageFile=assets\instalador\wizard_pequena_55x55.bmp,assets\instalador\wizard_pequena_83x80.bmp,assets\instalador\wizard_pequena_110x106.bmp
+WizardImageFile=assets\instalador\wizard_grande_164x314.bmp,assets\instalador\wizard_grande_192x386.bmp,assets\instalador\wizard_grande_246x459.bmp,assets\instalador\wizard_grande_273x556.bmp,assets\instalador\wizard_grande_328x628.bmp,assets\instalador\wizard_grande_355x725.bmp,assets\instalador\wizard_grande_410x797.bmp
+WizardSmallImageFile=assets\instalador\wizard_pequena_55x55.bmp,assets\instalador\wizard_pequena_64x68.bmp,assets\instalador\wizard_pequena_83x80.bmp,assets\instalador\wizard_pequena_92x97.bmp,assets\instalador\wizard_pequena_110x106.bmp,assets\instalador\wizard_pequena_119x123.bmp,assets\instalador\wizard_pequena_138x140.bmp
+; Tela de Boas-vindas com o painel da marca (o padrão do Inno Setup desde a 5.5.7 é escondê-la)
+DisableWelcomePage=no
 
 [Languages]
 Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+
+[Messages]
+WelcomeLabel1=Bem-vindo ao assistente de instalação do [name]
+WelcomeLabel2=Identifique e organize suas fotos de aves.%n%nO assistente vai instalar o [name/ver] no seu computador.%n%nFeche os outros programas antes de continuar.
 
 [CustomMessages]
 AvisoAtualizar=O iBirder %1 já está instalado neste computador.%n%nEle será atualizado para a versão %2, na mesma pasta. Suas configurações e chaves de API são mantidas, e suas fotos não são alteradas.%n%nDeseja continuar?

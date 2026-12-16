@@ -6,6 +6,9 @@
 - **Logo novo**: a ave do logo original, agora pousada num galho com folha, ao lado do nome. Ícone do Windows
   (quadrado teal com a ave em branco, 16 a 256 px), pino do mapa e imagens do instalador com a marca. O logo segue
   o modo claro/escuro (uma cor no Alto contraste). Saíram os logos recoloridos por paleta e o pino de 4,4 MB.
+- **Instalador com a tela de Boas-vindas da marca**: painel teal com o logo e o slogan no texto, como no mockup
+  aprovado (o Inno Setup esconde essa tela por padrão). Imagens do assistente em 7 escalas (100% a 250%), sem
+  esticar no Inno Setup 6.6+, que amplia o assistente a 120%.
 - **Cabeçalho de 56 px** (antes ~97 px) com o slogan ao lado do logo quando há espaço.
 - **Gravar sempre à vista** no Painel completo; "Nova identificação" longe do Gravar em todos os layouts.
 - **Uma só ação em destaque por tela**: o cartão sugerido ganha borda, o "É esta" fica vazado e a espécie
