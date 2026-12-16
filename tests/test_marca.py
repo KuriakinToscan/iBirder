@@ -114,13 +114,48 @@ def test_cabecalho_compacto_com_logo_legivel(app, largura, slogan):
 
 
 def test_instalador_usa_a_marca():
-    """Inno Setup: ícone do Setup e imagens do assistente da marca (100%, 150% e 200%)."""
+    """Inno Setup: ícone do Setup e imagens do assistente da marca (100% a 250%)."""
     iss = (RAIZ / "instalador_ibirder.iss").read_text(encoding="utf-8-sig")
     assert "SetupIconFile=assets\\marca\\ibirder.ico" in iss
     for chave in ("WizardImageFile", "WizardSmallImageFile"):
         linha = re.search(rf"^{chave}=(.+)$", iss, re.M)
         assert linha, chave
         arquivos = [a.strip() for a in linha.group(1).split(",")]
-        assert len(arquivos) == 3
+        assert len(arquivos) == 7  # 100% a 250%: o Inno Setup 6.6+ amplia o assistente a 120%
         for arq in arquivos:
             assert (RAIZ / arq.replace("\\", "/")).is_file(), arq
+
+
+# Tamanhos do Inno Setup para 100, 125, 150, 175, 200, 225 e 250% (ajuda do WizardImageFile)
+TAMANHOS_GRANDE = ["164x314", "192x386", "246x459", "273x556", "328x628", "355x725", "410x797"]
+TAMANHOS_PEQUENA = ["55x55", "64x68", "83x80", "92x97", "110x106", "119x123", "138x140"]
+
+
+def test_instalador_lista_os_sete_tamanhos_das_imagens():
+    """Cada escala tem a imagem do seu tamanho exato, para o Inno Setup não esticar nenhuma."""
+    from PIL import Image
+
+    iss = (RAIZ / "instalador_ibirder.iss").read_text(encoding="utf-8-sig")
+    for chave, prefixo, tamanhos in (
+        ("WizardImageFile", "wizard_grande", TAMANHOS_GRANDE),
+        ("WizardSmallImageFile", "wizard_pequena", TAMANHOS_PEQUENA),
+    ):
+        linha = re.search(rf"^{chave}=(.+)$", iss, re.M).group(1)
+        esperado = [f"assets\\instalador\\{prefixo}_{t}.bmp" for t in tamanhos]
+        assert [a.strip() for a in linha.split(",")] == esperado
+        for t in tamanhos:
+            largura, altura = (int(n) for n in t.split("x"))
+            with Image.open(RAIZ / "assets" / "instalador" / f"{prefixo}_{t}.bmp") as img:
+                assert img.size == (largura, altura)
+
+
+def test_instalador_mostra_boas_vindas_com_o_slogan():
+    """Mockup aprovado: tela de Boas-vindas com o painel teal e o slogan no texto."""
+    iss = (RAIZ / "instalador_ibirder.iss").read_text(encoding="utf-8-sig")
+    assert re.search(r"^DisableWelcomePage=no$", iss, re.M)
+    secao = re.search(r"^\[Messages\]$(.*?)(?=^\[|\Z)", iss, re.M | re.S)
+    assert secao, "falta a seção [Messages]"
+    rotulo2 = re.search(r"^WelcomeLabel2=(.+)$", secao.group(1), re.M)
+    assert rotulo2, "falta WelcomeLabel2"
+    assert rotulo2.group(1).startswith("Identifique e organize suas fotos de aves.")
+    assert "[name/ver]" in rotulo2.group(1)
