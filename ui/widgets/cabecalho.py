@@ -41,7 +41,7 @@ class Cabecalho(QWidget):
 
         self.btn_reload = self._botao("icon_reload.svg", "⟳", "Recomeçar",
                                       "Recomeçar: limpa a identificação atual")
-        self.btn_ajuda = self._botao("icon_help.svg", "?", "Ajuda", "Ajuda: manual e diagnóstico")
+        self.btn_ajuda = self._botao("icon_help.svg", "?", "Ajuda", "Ajuda: manual, procurar fotos novas e diagnóstico")
         self.btn_config = self._botao("icon_config.svg", "⚙", "Configurações",
                                       "Configurações: aparência e integrações")
         for botao in (self.btn_reload, self.btn_ajuda, self.btn_config):
