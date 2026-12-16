@@ -238,7 +238,7 @@ class LayoutCartoes(Layout):
         porta_sua = PortaFoto()
         porta_sua.setFixedHeight(LARGURA_SUA_FOTO)
         portas[ESCOLHER] = porta_sua
-        rotulo_sua = QLabel("SUA FOTO")
+        rotulo_sua = QLabel("Sua foto")
         rotulo_sua.setObjectName("trilha_sobretitulo")
         coluna_sua = _coluna(rotulo_sua, porta_sua, p.btn_lens)
         coluna_sua.setFixedWidth(LARGURA_SUA_FOTO)

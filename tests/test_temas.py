@@ -35,6 +35,15 @@ PARES_TEXTO = [
     ("alerta_texto", "alerta_fundo"), ("sucesso_texto", "sucesso_fundo"),
     ("erro_texto", "erro_fundo"), ("texto_barra_titulo", "barra_titulo"),
     ("texto", "hover"), ("texto", "selecao"),  # item sob o mouse e item selecionado nas listas
+    ("texto_suave", "fundo"),  # notas e placeholders sobre o fundo da janela
+    ("principal_texto", "principal_fundo"), ("principal_texto", "principal_hover"),
+]
+
+# (cor, fundo): contornos de controle e anel de foco precisam de 3:1 (WCAG 2.1, 1.4.11)
+PARES_CONTROLE = [
+    ("foco", "fundo"), ("foco", "superficie"),
+    ("borda_controle", "superficie"), ("borda_controle", "fundo"),
+    ("principal_fundo", "superficie"), ("principal_fundo", "fundo"),
 ]
 
 IDS_COMBINACOES = [f"{t.id}-{t.modo}" for t in COMBINACOES]
@@ -61,8 +70,29 @@ def test_contraste_minimo(tema, texto, fundo):
 
 
 @pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
-def test_logo_do_tema_existe(tema):
-    assert (RAIZ / "assets" / tema.logo).is_file()
+@pytest.mark.parametrize("cor,fundo", PARES_CONTROLE)
+def test_contraste_controles(tema, cor, fundo):
+    razao = temas.contraste(tema[cor], tema[fundo])
+    assert razao >= 3, f"{tema.id} ({tema.modo}): {cor} sobre {fundo} = {razao:.2f}:1"
+
+
+@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
+def test_principal_difere_do_comum(tema):
+    """O botão principal não pode ter a mesma cor do botão comum (Off-White da v1.4 tinha)."""
+    assert tema["principal_fundo"] != tema["botao_fundo"]
+    assert temas.contraste(tema["principal_fundo"], tema["botao_fundo"]) >= 1.5
+
+
+@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
+def test_foco_difere_do_principal_no_alto_contraste(tema):
+    """No Alto contraste o anel de foco não pode ser o amarelo/preto do botão principal."""
+    if tema.id == "contraste":
+        assert tema["foco"] != tema["principal_fundo"]
+
+
+@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
+def test_botoes_com_32_px(tema):
+    assert tema["altura_botao"] >= 32
 
 
 @pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
@@ -85,7 +115,6 @@ def test_paletas_da_v14_continuam_iguais_no_claro():
     assert TEMAS["offwhite"]["destaque"] == "#374151"
     assert TEMAS["clean"]["selecao"] == "#E3F2EF"
     assert TEMAS["classico"]["fonte_titulo"] == "Georgia"
-    assert TEMAS["offwhite"].logo == "logo_ave.svg"
 
 
 def test_modo_efetivo_e_preferencia():
@@ -235,3 +264,46 @@ def test_interface_compila():
     """A suíte não importa a janela principal (QtWebEngine); ao menos garante a sintaxe."""
     for arquivo in sorted((RAIZ / "ui").rglob("*.py")):
         compile(arquivo.read_text(encoding="utf-8"), str(arquivo), "exec")
+
+
+def _qss(tema):
+    from core.style_manager import QSS_GLOBAL
+    return temas.renderizar(QSS_GLOBAL, tema)
+
+
+def _regra(qss, seletor):
+    """Corpo da primeira regra cujo seletor (lista separada por vírgulas) contém `seletor`."""
+    qss = re.sub(r"/\*.*?\*/", "", qss, flags=re.S)
+    for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", qss):
+        seletores = [s.strip() for s in m.group(1).split(",")]
+        if seletor in seletores:
+            return m.group(2)
+    return None
+
+
+@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
+def test_qss_tem_foco_visivel(tema):
+    """Revisão de estilos (item 1): todo controle mostra onde está o foco do teclado."""
+    qss = _qss(tema)
+    for seletor in ("QPushButton:focus", "QLineEdit:focus", "QTextEdit:focus", "QListView:focus",
+                    "QAbstractItemView::item:focus", "QCheckBox:focus", "QRadioButton:focus", "QComboBox:focus"):
+        corpo = _regra(qss, seletor)
+        assert corpo is not None, f"sem regra {seletor}"
+        assert tema["foco"] in corpo, f"{seletor} não usa a cor de foco"
+    if "outline: none" in qss:
+        assert _regra(qss, "QListView:focus") is not None
+
+
+@pytest.mark.parametrize("tema", COMBINACOES, ids=IDS_COMBINACOES)
+def test_qss_botoes_usam_tokens_novos(tema):
+    """Item 2: principal com tokens próprios; item 3: contorno do botão com 3:1."""
+    qss = _qss(tema)
+    assert tema["borda_controle"] in _regra(qss, "QPushButton")
+    principal = _regra(qss, "QPushButton.primario")
+    assert tema["principal_fundo"] in principal and tema["principal_texto"] in principal
+    assert tema["borda_controle"] in _regra(qss, "QLineEdit")
+
+
+def test_qss_passo_atual_da_trilha_tem_marca_lateral():
+    corpo = _regra(_qss(TEMAS["clean"]), 'QPushButton#trilha_passo[situacao="atual"]')
+    assert "border-left: 3px solid" in corpo and "600" in corpo

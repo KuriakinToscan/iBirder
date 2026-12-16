@@ -25,6 +25,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QBoxLayout, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton,
                                QSizePolicy, QVBoxLayout, QWidget)
 
+from core.rotulo_certeza import formatar_percentual
 from core import catalogo_especies
 from core import fotos_referencia as fr
 from core.style_manager import StyleManager
@@ -62,7 +63,7 @@ class _CarregadorFotos(QThread):
 
 
 def _info_catalogo(nome):
-    """Família, nome em inglês e registro no Brasil, do catálogo embarcado (sem rede)."""
+    """Família, nome comum (português; senão inglês) e registro no Brasil, do catálogo embarcado (sem rede)."""
     from modules.step1_identity.hierarquia import NOMES_RANK, rank_por_nome, taxonomia_embarcada
     rank = rank_por_nome(nome)
     if rank != "especie":
@@ -70,7 +71,9 @@ def _info_catalogo(nome):
         familia = taxonomia_embarcada().superiores(nome, rank).get("familia") or ""
         return (familia if rank == "genero" else ""), f"Só o {NOMES_RANK[rank]}", None
     especie = catalogo_especies.obter(nome) or {}
-    return especie.get("familia", ""), especie.get("nome_ingles", ""), bool(especie.get("no_brasil"))
+    # Nome popular em português primeiro (revisão de 09/12/2026); o inglês só quando não há
+    nome_comum = especie.get("nome_popular") or especie.get("nome_ingles", "")
+    return especie.get("familia", ""), nome_comum, bool(especie.get("no_brasil"))
 
 
 class CartaoCandidata(QFrame):
@@ -87,7 +90,7 @@ class CartaoCandidata(QFrame):
         self.orientacao = orientacao
         self.setProperty("principal", "true" if principal else "false")
         familia, ingles, no_brasil = _info_catalogo(nome)
-        self.familia, self.nome_ingles, self.no_brasil = familia, ingles, no_brasil
+        self.familia, self.nome_comum, self.no_brasil = familia, ingles, no_brasil
 
         horizontal = orientacao == "horizontal"
         layout = QVBoxLayout(self) if horizontal else QHBoxLayout(self)
@@ -112,7 +115,7 @@ class CartaoCandidata(QFrame):
         layout_textos.setContentsMargins(pad, 0, pad, pad)
         layout_textos.setSpacing(2)
         mais_provavel = "  ·  mais provável" if principal and horizontal else ""
-        self.lbl_certeza = QLabel(f"{confianca * 100:.0f}%{mais_provavel}")
+        self.lbl_certeza = QLabel(f"{formatar_percentual(confianca)}{mais_provavel}")
         self.lbl_certeza.setObjectName("cartao_certeza")
         self.lbl_comum = QLabel(ingles or " ")
         self.lbl_comum.setObjectName("cartao_nome_comum")
@@ -158,7 +161,8 @@ class CartaoCandidata(QFrame):
             self.lbl_credito.hide()
         layout.addWidget(textos, 1)
 
-        self.btn_esta = QPushButton()
+        self.btn_esta = QPushButton("É esta")
+        self.btn_esta.setProperty("class", "secundario")
         self.destacada = None
         self.definir_destaque(principal)
         self.btn_esta.setCursor(Qt.PointingHandCursor)
@@ -229,20 +233,22 @@ class CartaoCandidata(QFrame):
 
     def definir_destaque(self, destacada):
         """
-        Destaque da espécie em conferência (borda e "✓ É esta" no botão principal): a sugestão
-        da IA, ou a espécie da busca manual quando ela é uma das candidatas.
+        Destaque da espécie em conferência (borda do cartão): a sugestão da IA, ou a espécie da
+        busca manual quando ela é uma das candidatas. O botão fica vazado: a única ação cheia
+        da tela é a do rodapé (revisão dos layouts de 09/12/2026).
         """
         if destacada == self.destacada:
             return
         self.destacada = destacada
-        self.btn_esta.setText("✓  É esta" if destacada else "É esta")
-        self.btn_esta.setProperty("class", "primario" if destacada else "secundario")
         self.setProperty("principal", "true" if destacada else "false")
-        for widget in (self, self.btn_esta):
-            widget.style().unpolish(widget)
-            widget.style().polish(widget)
+        self.style().unpolish(self)
+        self.style().polish(self)
 
     def marcar_escolhida(self, escolhida):
+        """Espécie confirmada: o botão vira o selo "✓ Escolhida"."""
+        self.btn_esta.setText("✓ Escolhida" if escolhida else "É esta")
+        self.btn_esta.setEnabled(not escolhida)
+        self.btn_esta.setToolTip("Espécie escolhida" if escolhida else f"Confirmar {self.nome}")
         valor = "true" if escolhida else "false"
         if self.property("escolhida") != valor:
             self.setProperty("escolhida", valor)
@@ -250,7 +256,7 @@ class CartaoCandidata(QFrame):
             self.style().polish(self)
 
     def _atualizar_dica(self):
-        partes = [self.nome, f"certeza da IA: {self.confianca * 100:.0f}%"]
+        partes = [self.nome, f"certeza da IA: {formatar_percentual(self.confianca)}"]
         if self.familia:
             partes.append(f"família {self.familia}")
         partes.append("registrada no Brasil" if self.no_brasil else "sem registro no Brasil")

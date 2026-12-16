@@ -27,7 +27,7 @@ O iBirder identifica a ave **no seu computador**, sem internet. Com **uma chave 
 1. Entre na sua conta em [inaturalist.org](https://www.inaturalist.org). Se não tiver conta, crie uma (é grátis).
 2. Com a conta aberta, acesse [inaturalist.org/users/api_token](https://www.inaturalist.org/users/api_token).
 3. Aparece uma página quase em branco com um texto longo, começando com `{"api_token":"eyJ...`. Selecione **tudo** (Ctrl+A) e copie (Ctrl+C). O iBirder separa o código sozinho.
-4. No iBirder, clique na **engrenagem (⚙)**, cole o código em **"Token iNaturalist"** e clique em **Testar Chaves**.
+4. No iBirder, clique na **engrenagem (⚙)**, cole o código em **"Token iNaturalist"** e clique em **Testar chaves**.
 5. Se aparecer ✅, clique em **Salvar**.
 
 > **Atenção:** esse código **vale por cerca de 24 horas**. Quando expirar, o teste mostra "Token inválido ou expirado": basta repetir os passos 2 a 5.
@@ -79,13 +79,13 @@ Você recebe um e-mail se houver qualquer cobrança perto desse valor.
 
 ### Passo 7: colar no iBirder
 1. No iBirder, clique na **engrenagem (⚙)** e cole a chave em **"Chave Google Vision"**.
-2. Clique em **Testar Chaves**. Se aparecer ✅, clique em **Salvar**.
+2. Clique em **Testar chaves**. Se aparecer ✅, clique em **Salvar**.
 
 ---
 
 ## Se o teste mostrar ❌
 
-O botão **Testar Chaves** diz exatamente o que falta:
+O botão **Testar chaves** diz exatamente o que falta:
 
 | Mensagem | O que fazer |
 |---|---|

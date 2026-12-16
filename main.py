@@ -171,9 +171,9 @@ if __name__ == "__main__":
         
         # Ícone global da aplicação (barra de tarefas do Windows)
         if getattr(sys, 'frozen', False):
-            icon_path = os.path.join(sys._MEIPASS, 'assets', 'logo_ave.ico')
+            icon_path = os.path.join(sys._MEIPASS, 'assets', 'marca', 'ibirder.ico')
         else:
-            icon_path = os.path.join(os.path.dirname(__file__), 'assets', 'logo_ave.ico')
+            icon_path = os.path.join(os.path.dirname(__file__), 'assets', 'marca', 'ibirder.ico')
         if os.path.exists(icon_path):
             app.setWindowIcon(QIcon(icon_path))
         

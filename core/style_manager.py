@@ -217,13 +217,10 @@ class StyleManager:
         botao.setIcon(StyleManager.icone(caminho))
 
     @staticmethod
-    def caminho_logo():
-        """Logo do painel para o tema ativo (o original, recolorido); cai no original se faltar."""
-        base = _caminho_assets()
-        caminho = base / StyleManager._tema.logo
-        if not caminho.exists():
-            caminho = base / "logo_ave.svg"
-        return str(caminho)
+    def caminho_logo(variante="horizontal"):
+        """Logo da marca para o tema ativo (segue o modo; uma cor no Alto contraste)."""
+        from core import marca
+        return str(_caminho_assets() / marca.arquivo_logo(StyleManager._tema, variante))
 
     @staticmethod
     def _registrar_fontes():
@@ -382,39 +379,16 @@ class StyleManager:
         return StyleManager.detect_dark_mode()
 
     @staticmethod
-    def get_app_icon_name(dark_mode=None):
-        """Retorna o nome do ícone baseado no tema (v0.6.5)."""
-        if dark_mode is None:
-            dark_mode = StyleManager.detect_dark_mode()
-        return "logo_ave_claro.svg" if dark_mode else "logo_ave_escuro.svg"
-
-    @staticmethod
     def set_app_icon(window, dark_mode=None):
-        """Aplica o ícone correto à janela conforme o tema (v0.6.5)."""
+        """Ícone da marca na janela (quadrado teal com a ave: o mesmo no claro e no escuro)."""
         from PySide6.QtGui import QIcon
-        import os
-        import sys
 
-        if dark_mode is None:
-            dark_mode = StyleManager.detect_dark_mode()
-
-        icon_name = StyleManager.get_app_icon_name(dark_mode)
-
-        # Obter caminho (Adaptado da JanelaPrincipal)
-        if getattr(sys, 'frozen', False):
-            base_path = Path(sys._MEIPASS)
-        else:
-            base_path = Path(__file__).parent.parent / 'assets'
-
-        caminho_svg = str(base_path / icon_name)
-        caminho_ico = str(base_path / "logo_ave.ico")
-
+        from core import marca
         icone = QIcon()
-        if os.path.exists(caminho_svg):
-            icone.addFile(caminho_svg)
-        if os.path.exists(caminho_ico):
-            icone.addFile(caminho_ico) # Fallback para Titlebar
-
+        for arquivo in (marca.ICONE_SVG, marca.ICONE_ICO):
+            caminho = _caminho_assets() / arquivo
+            if caminho.exists():
+                icone.addFile(str(caminho))
         if not icone.isNull():
             window.setWindowIcon(icone)
 
@@ -484,8 +458,9 @@ class StyleManager:
             logging.error(f"Erro ao ajustar Title Bar: {e}")
 
 
-# QSS global, escrito com tokens (core/temas.py). Botão comum usa botao_*; o principal
-# de cada tela leva a classe "primario" (no Off-White os dois são iguais).
+# QSS global, escrito com tokens (core/temas.py). Botão comum usa botao_* com contorno
+# borda_controle (3:1); o principal de cada tela leva a classe "primario" (principal_*).
+# Foco do teclado: anel de 2 px em var(--foco) em todo controle (revisão de 08/12/2026).
 QSS_GLOBAL = """
     QMainWindow { background-color: var(--fundo); }
     QDialog { background-color: var(--fundo); }
@@ -516,7 +491,7 @@ QSS_GLOBAL = """
     QLabel#cartao_certeza { color: var(--texto_secundario); font-size: 12px; font-weight: 600; }
     QLabel#cartao_nome_comum { color: var(--texto); font-size: 15px; font-weight: 600; }
     QLabel#cartao_cientifico { color: var(--texto); font-size: 13px; }
-    QLabel#cartao_detalhes, QLabel#cartao_credito, QLabel#cartoes_aviso { color: var(--texto_secundario); font-size: 11px; }
+    QLabel#cartao_detalhes, QLabel#cartao_credito, QLabel#cartoes_aviso { color: var(--texto_secundario); font-size: 12px; }
     QProgressBar#cartao_barra { background-color: var(--borda_suave); border: none; border-radius: 2px; }
     QProgressBar#cartao_barra::chunk { background-color: var(--destaque); border-radius: 2px; }
 
@@ -535,16 +510,19 @@ QSS_GLOBAL = """
 
     /* Trilha (ui/layouts/trilha.py) */
     QFrame#trilha_lateral { background-color: var(--superficie); border: none; border-right: 1px solid var(--borda); }
-    QLabel#trilha_rotulo { color: var(--texto_secundario); font-size: 11px; font-weight: 600; letter-spacing: 1px; }
+    QLabel#trilha_rotulo { color: var(--texto_secundario); font-size: 12px; font-weight: 600; letter-spacing: 1px; }
     QPushButton#trilha_passo {
         text-align: left; padding: 10px 12px; border: none; border-radius: var(--raio_botao);
         background-color: transparent; color: var(--texto_secundario); font-size: 14px;
     }
     QPushButton#trilha_passo:hover { background-color: var(--hover); }
-    QPushButton#trilha_passo[situacao="atual"] { background-color: var(--selecao); color: var(--texto); font-weight: 600; }
+    QPushButton#trilha_passo[situacao="atual"] {
+        background-color: var(--selecao); color: var(--texto); font-weight: 600;
+        border-left: 3px solid var(--destaque);
+    }
     QPushButton#trilha_passo[situacao="feito"] { color: var(--texto); }
     QPushButton#trilha_passo:disabled { color: var(--texto_suave); }
-    QLabel#trilha_sobretitulo { color: var(--texto_secundario); font-size: 11px; font-weight: 600; letter-spacing: 1px; }
+    QLabel#trilha_sobretitulo { color: var(--texto_secundario); font-size: 12px; font-weight: 600; letter-spacing: 1px; }
     QLabel#trilha_titulo { color: var(--texto); font-family: 'var(--fonte_titulo)'; font-size: 24px; font-weight: 600; }
     QLabel#trilha_subtitulo, QLabel#trilha_situacao { color: var(--texto_secundario); font-size: 13px; }
 
@@ -558,10 +536,9 @@ QSS_GLOBAL = """
 
     #lbl_slogan {
         font-family: 'var(--fonte_titulo)';
-        font-size: 26px;
-        font-style: italic;
-        font-weight: 500;
-        color: var(--texto);
+        font-size: 16px;
+        font-weight: 400;
+        color: var(--texto_secundario);
     }
 
     /* Nome Científico: Formatação Biológica Rigorosa */
@@ -578,7 +555,7 @@ QSS_GLOBAL = """
 
     QLineEdit, QTextEdit {
         background-color: var(--superficie);
-        border: 1px solid var(--borda);
+        border: 1px solid var(--borda_controle);
         border-radius: 6px;
         padding: 6px;
         color: var(--texto);
@@ -587,7 +564,6 @@ QSS_GLOBAL = """
 
     .lbl-placeholder {
         color: var(--texto_suave);
-        font-style: italic;
         font-weight: 500;
         font-size: 13px;
     }
@@ -610,19 +586,24 @@ QSS_GLOBAL = """
         background-color: var(--selecao);
         color: var(--texto);
     }
+    /* Foco do teclado (o outline nativo foi desligado acima) */
+    QListWidget:focus, QListView:focus { border: 2px solid var(--foco); padding: 3px; }
+    QAbstractItemView::item:focus { border: 2px solid var(--foco); }
+    QLineEdit:focus, QTextEdit:focus { border: 2px solid var(--foco); padding: 5px; }
 
     /* ScrollArea e ScrollBars (v0.6.6) */
     QScrollArea { border: none; background-color: transparent; }
     QScrollBar:vertical {
         border: none;
         background: transparent;
-        width: 8px;
+        width: 12px;
         margin: 0px;
     }
     QScrollBar::handle:vertical {
-        background: var(--borda);
-        min-height: 20px;
-        border-radius: 4px;
+        background: var(--borda_controle);
+        min-height: 24px;
+        border-radius: 6px;
+        margin: 2px;
     }
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
 
@@ -630,7 +611,7 @@ QSS_GLOBAL = """
     QPushButton {
         background-color: var(--botao_fundo);
         color: var(--botao_texto);
-        border: 1px solid var(--botao_borda);
+        border: 1px solid var(--borda_controle);
         border-radius: var(--raio_botao);
         padding: 2px 16px;
         min-height: var(--altura_botao);
@@ -639,6 +620,7 @@ QSS_GLOBAL = """
         font-family: 'var(--fonte)';
     }
     QPushButton:hover { background-color: var(--botao_hover); }
+    QPushButton:focus { border: 2px solid var(--foco); padding: 1px 15px; }
     QPushButton:disabled {
         background-color: var(--borda_suave);
         color: var(--texto_suave);
@@ -647,11 +629,11 @@ QSS_GLOBAL = """
 
     /* Botão principal da tela */
     QPushButton.primario {
-        background-color: var(--destaque);
-        color: var(--texto_destaque);
-        border: 1px solid var(--destaque);
+        background-color: var(--principal_fundo);
+        color: var(--principal_texto);
+        border: 1px solid var(--principal_fundo);
     }
-    QPushButton.primario:hover { background-color: var(--destaque_hover); }
+    QPushButton.primario:hover { background-color: var(--principal_hover); }
 
     /* Botões Secundários */
     QPushButton.secundario {
@@ -686,7 +668,7 @@ QSS_GLOBAL = """
         border: none;
         border-radius: 4px;
         padding: 2px 10px;
-        font-size: 11px;
+        font-size: 12px;
         min-height: 18px;
         max-height: 22px;
     }
@@ -700,12 +682,13 @@ QSS_GLOBAL = """
          background: transparent;
          color: var(--link);
          text-decoration: underline;
-         border: none;
-         font-size: 11px;
+         border: 2px solid transparent;
+         font-size: 12px;
          padding: 0px;
          text-align: left;
     }
     QPushButton.btn-link:hover { color: var(--link_hover); }
+    QPushButton.btn-link:disabled { background: transparent; color: var(--texto_suave); border: 2px solid transparent; text-decoration: none; }
 
     /* Menus (Harmonização v0.6.7+ - Blindagem 2.0) */
     QMenu {
@@ -743,7 +726,7 @@ QSS_GLOBAL = """
         margin-top: 12px;
         padding-top: 12px;
         font-weight: bold;
-        font-size: 11px;
+        font-size: 12px;
         background-color: var(--superficie);
         color: var(--texto_secundario);
         text-transform: uppercase;
@@ -778,6 +761,8 @@ QSS_GLOBAL = """
     QCheckBox::indicator:checked { image: url(ibirder-img:check); }
     QRadioButton::indicator:checked { image: url(ibirder-img:ponto); }
     QCheckBox:disabled, QRadioButton:disabled { color: var(--texto_suave); }
+    QCheckBox:focus, QRadioButton:focus { color: var(--texto); border-bottom: 2px solid var(--foco); }
+    QComboBox:focus { border: 2px solid var(--foco); }
     QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {
         background-color: var(--borda_suave);
         border: 2px solid var(--borda_suave);
@@ -823,9 +808,9 @@ QSS_GLOBAL = """
     }
 
     /* Classes Abstratas para Widgets Customizados */
-    .lbl-titulo-sessao { font-family: 'var(--fonte_titulo)'; font-weight: bold; color: var(--titulo_sessao); font-size: 11px; }
+    .lbl-titulo-sessao { font-family: 'var(--fonte_titulo)'; font-weight: bold; color: var(--titulo_sessao); font-size: 12px; }
     .container-borda-cinza { border: 1px solid var(--borda); border-radius: 6px; padding: 4px; color: var(--texto); }
-    .container-borda-cinza-fill { background-color: var(--superficie_alt); border: 1px solid var(--borda_suave); border-radius: 6px; padding: 6px; color: var(--texto); font-size: 11px; }
+    .container-borda-cinza-fill { background-color: var(--superficie_alt); border: 1px solid var(--borda_suave); border-radius: 6px; padding: 6px; color: var(--texto); font-size: 12px; }
 
     /* Faixa de etimologia */
     QFrame#frame_etimologia {
@@ -857,4 +842,15 @@ QSS_GLOBAL = """
         border: 2px solid var(--alerta_borda); border-radius: 8px;
     }
     QLabel#alert_text { color: var(--alerta_texto); font-size: 12px; font-weight: bold; }
+
+    /* Foco do teclado (fica no fim: precisa vencer as regras de cada classe e id acima).
+       Anel de 2 px em --foco; padding reduzido para o botão não mudar de tamanho. No principal,
+       o anel é interno, na cor do texto do botão (o --foco é a própria cor do preenchimento). */
+    QPushButton.primario:focus { border: 2px solid var(--principal_texto); padding: 1px 15px; }
+    QPushButton.secundario:focus { border: 2px solid var(--foco); padding: 1px 15px; }
+    QPushButton.chip:focus { border: 2px solid var(--foco); padding: 0px 11px; }
+    QPushButton.btn-link:focus { border: 2px solid var(--foco); }
+    QPushButton[class="icon-btn"]:focus { border: 2px solid var(--foco); border-radius: 4px; padding: 2px; }
+    QPushButton#trilha_passo:focus { border: 2px solid var(--foco); padding: 8px 10px; }
+    QPushButton#secao_cabecalho:focus { border: 2px solid var(--foco); padding: 8px 10px; }
 """

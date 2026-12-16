@@ -31,7 +31,7 @@ existe uma vez só, então ele muda de lugar).
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea,
                                QSizePolicy, QStackedWidget, QTabWidget, QVBoxLayout, QWidget)
 
@@ -56,6 +56,9 @@ MAXIMO_POR_ETAPA = {
 }
 
 LARGURA_LATERAL = 230
+# Abaixo desta largura da janela a trilha lateral sai (a etapa já aparece no topo): sobra lugar
+# para comparar as duas fotos lado a lado (revisão dos layouts de 09/12/2026)
+LARGURA_SEM_LATERAL = 1100
 LARGURA_RESULTADO = 380   # coluna do resultado na página Conferir
 LARGURA_FILA = 460        # coluna da fila na página Escolher (três miniaturas por linha)
 
@@ -105,7 +108,7 @@ class LateralTrilha(QFrame):
         layout.setContentsMargins(StyleManager.SPACING_MD, StyleManager.SPACING_LG,
                                   StyleManager.SPACING_MD, StyleManager.SPACING_MD)
         layout.setSpacing(StyleManager.SPACING_XS)
-        rotulo = QLabel("SEU TRABALHO")
+        rotulo = QLabel("Seu trabalho")
         rotulo.setObjectName("trilha_rotulo")
         layout.addWidget(rotulo)
         layout.addSpacing(StyleManager.SPACING_XS)
@@ -165,6 +168,23 @@ class _ControleTrilha(QObject):
             estado.alterado.connect(self.atualizar)
             estado.especie_confirmada.connect(self._ao_confirmar)
         self.ir_para(ESCOLHER if self.etapa == ei.SEM_FOTO else self._pagina_da_etapa(self.etapa))
+
+    def eventFilter(self, objeto, evento):
+        if evento.type() == QEvent.Resize and objeto is self.parent():
+            self._ajustar_largura(objeto.width())
+        return False
+
+    def _ajustar_largura(self, largura):
+        """Janela estreita: sem a trilha lateral; "Nova identificação" vai para o rodapé."""
+        estreita = largura < LARGURA_SEM_LATERAL
+        if self.lateral.isHidden() == estreita:
+            return
+        self.lateral.setVisible(not estreita)
+        rodape = getattr(self, "rodape", None)
+        if estreita and rodape is not None:
+            rodape.adicionar_esquerda(self.p.btn_nova)
+        else:
+            self.lateral.layout_rodape.addWidget(self.p.btn_nova)
 
     # --- Estado ---
 
@@ -504,5 +524,7 @@ class LayoutTrilha(Layout):
 
         controle = _ControleTrilha(raiz, p, estado, pilha, lateral, (btn_voltar, btn_continuar),
                                    (lbl_sobretitulo, lbl_titulo, lbl_subtitulo, lbl_situacao), porta_fotos)
+        controle.rodape = rodape
+        raiz.installEventFilter(controle)
         raiz.controle_trilha = controle  # para testes e para a janela
         return raiz

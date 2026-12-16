@@ -174,10 +174,14 @@ class LayoutMesaLuz(Layout):
         rolagem.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         rolagem.setWidget(conteudo)
 
-        acoes_secundarias = QHBoxLayout()
-        acoes_secundarias.setSpacing(StyleManager.SPACING_SM)
-        acoes_secundarias.addWidget(p.btn_publicar, 1)
-        acoes_secundarias.addWidget(p.btn_nova, 1)
+        # Publicar | Gravar na mesma linha; "Nova identificação" embaixo, à esquerda e longe do Gravar
+        acoes = QHBoxLayout()
+        acoes.setSpacing(StyleManager.SPACING_SM)
+        acoes.addWidget(p.btn_publicar, 1)
+        acoes.addWidget(p.btn_gravar, 1)
+        linha_nova = QHBoxLayout()
+        linha_nova.addWidget(p.btn_nova)
+        linha_nova.addStretch()
         inspetor = QFrame()
         inspetor.setObjectName("mesa_luz_inspetor")
         inspetor.setFixedWidth(LARGURA_INSPETOR)
@@ -185,8 +189,8 @@ class LayoutMesaLuz(Layout):
         layout_inspetor.setContentsMargins(0, 0, 0, 0)
         layout_inspetor.setSpacing(StyleManager.SPACING_SM)
         layout_inspetor.addWidget(rolagem, 1)
-        layout_inspetor.addWidget(p.btn_gravar)
-        layout_inspetor.addLayout(acoes_secundarias)
+        layout_inspetor.addLayout(acoes)
+        layout_inspetor.addLayout(linha_nova)
         corpo.addWidget(inspetor, 0)
 
         # --- Tira da fila ---

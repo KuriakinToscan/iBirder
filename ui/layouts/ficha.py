@@ -20,7 +20,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 from core.style_manager import StyleManager
-from ui.layouts.base import Layout, Paineis, coluna_rolavel
+from ui.layouts.base import Layout, Paineis, barra_acoes, coluna_rolavel
 from ui.widgets.componentes_layout import ColunaFotos
 
 
@@ -69,12 +69,5 @@ class LayoutFicha(Layout):
         corpo.addWidget(col_local, 4)
         mestre.addLayout(corpo, 1)
 
-        acoes = QHBoxLayout()
-        acoes.setSpacing(StyleManager.SPACING_SM)
-        acoes.addWidget(p.buscas)
-        acoes.addStretch()
-        acoes.addWidget(p.btn_nova)
-        acoes.addWidget(p.btn_publicar)
-        acoes.addWidget(p.btn_gravar)
-        mestre.addLayout(acoes)
+        mestre.addLayout(barra_acoes(p, p.buscas))
         return raiz

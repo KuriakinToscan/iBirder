@@ -45,7 +45,7 @@ class ManualUsuarioDialog(QDialog):
         header_layout = QHBoxLayout(header)
         header_layout.setContentsMargins(25, 0, 25, 0)
         
-        lbl_title = QLabel("Manual de Instruções")
+        lbl_title = QLabel("Manual de instruções")
         StyleManager.estilizar(lbl_title, "font-size: 18px; font-weight: bold; color: var(--texto); border: none;")
         header_layout.addWidget(lbl_title)
         
@@ -102,7 +102,7 @@ class ManualUsuarioDialog(QDialog):
     def _gerar_conteudo(self):
         # Caminhos base
         guia_path = APP_DIR / "guia_do_usuario.md"
-        logo_path = Path(StyleManager.caminho_logo())  # logo na cor do tema
+        logo_path = Path(StyleManager.caminho_logo("horizontal"))  # logo da marca no modo do tema
         
         # Converte Path para URL de arquivo local para o Qt
         logo_url = logo_path.as_uri() if logo_path.exists() else ""
@@ -144,7 +144,6 @@ class ManualUsuarioDialog(QDialog):
             .brand-title { 
                 font-size: 52px; 
                 font-weight: 300; 
-                font-style: italic;
                 color: var(--texto_secundario); 
                 margin: 0;
                 letter-spacing: -2px;
@@ -220,7 +219,6 @@ class ManualUsuarioDialog(QDialog):
                 font-size: 12px;
                 color: var(--texto_suave);
                 margin-top: 20px;
-                font-style: italic;
             }
         </style>
         """
@@ -273,7 +271,7 @@ class ManualUsuarioDialog(QDialog):
         
         # Inserção do Cabeçalho usando Tabela (compatível com Qt)
         # Spacer td de 240px garante o afastamento no motor limitado do Qt
-        logo_html = f'<td width="120" valign="middle"><img src="{logo_url}" height="84"></td>' if logo_url else ""
+        logo_html = f'<td width="170" valign="middle"><img src="{logo_url}" width="163" height="44"></td>' if logo_url else ""
         spacer_html = '<td width="120"></td>' if logo_url else ""
         
         html_output.append(f"""
@@ -282,7 +280,7 @@ class ManualUsuarioDialog(QDialog):
                     {logo_html}
                     {spacer_html}
                     <td valign="middle" align="left">
-                        <div class="brand-title">IA para Birdwatching</div>
+                        <div class="brand-title">Identifique e organize suas fotos de aves</div>
                     </td>
                 </tr>
             </table>

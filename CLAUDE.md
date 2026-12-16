@@ -99,7 +99,10 @@ inclusive com Chrome headless).
   `StyleManager.estilizar(widget, qss)` / `StyleManager.definir_texto(rotulo, html)`, que guardam o
   modelo e renderizam de novo na troca de tema (sem reiniciar). `tests/test_temas.py` acusa `#RRGGBB`
   na `ui/` (exceto as cores de dado do mapa) e contraste de texto abaixo de 4,5:1.
-- Logos das paletas: `python tools/gerar_logos.py` (duotone do `assets/logo_ave.svg`, um PNG por paleta e modo).
+- Marca (rebranding de 12/2026): logo, ícone e pino em `assets/marca/` (SVG vetor puro do kit; `core/marca.py`).
+  O logo segue o MODO, não a paleta (uma cor no Alto contraste); cabeçalho em `ui/widgets/cabecalho.py` (56 px,
+  logo com no mínimo 160 px de largura, slogan só com largura >= 1200 px). Imagens do assistente do instalador em
+  `assets/instalador/` (fora do app pelo `ibirder.spec`). `tests/test_marca.py`.
 - Layouts (`ui/layouts/`): a janela cria os painéis uma vez (`Paineis`) e toda a lógica fala com
   eles; um layout só os posiciona em `montar()` (cada painel uma vez). Trocar de layout reparenta os
   painéis (`JanelaPrincipal._aplicar_layout`), sem recriar. Escolha em `config.json` (`"layout"`); ids que saíram na v1.6 (`guiado`, `mesa`) viram

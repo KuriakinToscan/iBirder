@@ -27,3 +27,15 @@ def _memoria_ia_temporaria(tmp_path, monkeypatch):
     """A memória da IA (core/memoria_ia.py) dos testes nunca é a do usuário."""
     from core import memoria_ia
     monkeypatch.setattr(memoria_ia, "_memoria", memoria_ia.MemoriaIA(tmp_path / "memoria_ia.npz", "teste"))
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _coletar_lixo_por_modulo():
+    """
+    Coleta os widgets Qt órfãos ao fim de cada módulo, com o QApplication ainda vivo. Sem isso,
+    o gc final do pytest (pytest_unconfigure) destrói ciclos de widgets numa ordem que às vezes
+    termina em falha de segmentação depois de todos os testes passarem.
+    """
+    yield
+    import gc
+    gc.collect()

@@ -107,6 +107,8 @@ class ImageCardWidget(QWidget):
         self.btn_expand = QPushButton(self)
         self.btn_expand.setCursor(QCursor(Qt.PointingHandCursor))
         self.btn_expand.setFixedSize(32, 32)
+        self.btn_expand.setAccessibleName("Ampliar a foto")
+        self.btn_expand.setToolTip("Ampliar a foto")
         self.btn_expand.hide() # Inicialmente oculto
         
         icon_path = self._get_asset_path("icon_expandejanela.svg")
@@ -377,7 +379,7 @@ class ImageCardWidget(QWidget):
 class VocalAuditCard(QWidget):
     """
     Widget de Auditoria Vocal (v0.7.1).
-    Exibe um ícone responsivo (logo_ave_vocal.svg) e a distância do registro.
+    Exibe o pino da marca (o mesmo do mapa) e a distância do registro.
     Ao clicar no ícone, dispara um callback para abrir detalhes.
     """
     def __init__(self, audio_data, ranking_index=None, on_click=None, parent=None):
@@ -393,7 +395,7 @@ class VocalAuditCard(QWidget):
         # 0. Número de Ordem (v0.7.3)
         if self.ranking_index:
             self.lbl_ranking = QLabel(f"{self.ranking_index}.")
-            StyleManager.estilizar(self.lbl_ranking, "color: var(--texto_suave); font-size: 11px; font-weight: bold; min-width: 15px;")
+            StyleManager.estilizar(self.lbl_ranking, "color: var(--texto_suave); font-size: 12px; font-weight: bold; min-width: 15px;")
             layout.addWidget(self.lbl_ranking)
         
         # 1. Ícone Responsivo (Botão Flat v0.7.3)
@@ -402,7 +404,7 @@ class VocalAuditCard(QWidget):
         self.btn_icon.setFixedSize(56, 56) # v1.6.21: Reduzido (72->56) p/ evitar cortes
         
         # Buscar ícone nos assets
-        icon_path = self._get_asset_path("logo_ave_vocal.svg")
+        icon_path = self._get_asset_path("marca/ibirder_pino_mapa.svg")
         if icon_path and os.path.exists(icon_path):
             self.btn_icon.setIcon(QIcon(icon_path))
             self.btn_icon.setIconSize(QSize(44, 44)) # v1.6.21: Tamanho fixo seguro
@@ -440,7 +442,7 @@ class VocalAuditCard(QWidget):
             texto_distancia = f"Registrado a {dist_str} km do local da fotografia."
         
         self.lbl_distancia = QLabel(texto_distancia)
-        StyleManager.estilizar(self.lbl_distancia, "color: var(--texto_secundario); font-size: 11px; font-weight: 500;")
+        StyleManager.estilizar(self.lbl_distancia, "color: var(--texto_secundario); font-size: 12px; font-weight: 500;")
         self.lbl_distancia.setWordWrap(True)
         
         layout.addWidget(self.lbl_distancia, stretch=1)

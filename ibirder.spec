@@ -51,6 +51,8 @@ ARQUIVOS_BIOCLIP = ('bioclip_imagem_int8d.tflite', 'bioclip_textos.npy', 'biocli
 def _descartar(destino):
     partes = destino.replace('\\', '/').split('/')
     nome = partes[-1]
+    if partes[:2] == ['assets', 'instalador']:          # imagens do assistente: só no Setup
+        return True
     if partes[:2] == ['assets', 'models']:
         if len(partes) == 3:
             return nome not in ('bioclip_modelo.json', 'LICENCA_BIOCLIP.txt')
@@ -94,7 +96,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['assets/logo_ave.ico'],
+    icon=['assets/marca/ibirder.ico'],
 )
 coll = COLLECT(
     exe,
