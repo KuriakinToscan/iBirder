@@ -514,3 +514,640 @@ def test_layouts_com_rotulos_reais_stamps(id_layout, largura, altura):
         assert gravar_dir <= largura, (id_layout, largura, gravar_dir)
     finally:
         raiz.close()
+
+
+# ------------------------------------------------------- cobertura ampliada
+
+
+def test_validar_arquivos_limites():
+    with pytest.raises(cf.ErroCloudflare, match="Nenhum arquivo"):
+        cf._validar_arquivos({})
+    muitos = {f"/f{i}.txt": b"x" for i in range(cf.LIMITE_ARQUIVOS_FREE + 1)}
+    with pytest.raises(cf.ErroCloudflare, match="limite gratuito"):
+        cf._validar_arquivos(muitos)
+    with pytest.raises(cf.ErroCloudflare, match="Caminho inválido"):
+        cf._validar_arquivos({"index.html": b"x"})
+    with pytest.raises(cf.ErroCloudflare, match="25 MiB"):
+        cf._validar_arquivos({"/grande.webp": b"x" * (cf.LIMITE_ARQUIVO_BYTES + 1)})
+
+
+def test_publicar_ativos_estaticos_multi_bucket_202_201():
+    arquivos = {"/index.html": b"<h1>a</h1>", "/styles.css": b"body{margin:0}"}
+    h1 = cf.hash_ativo(arquivos["/index.html"], "/index.html")
+    h2 = cf.hash_ativo(arquivos["/styles.css"], "/styles.css")
+    uploads = []
+
+    def handler(metodo, url, kw):
+        if url.endswith("/assets-upload-session"):
+            return _RespFalsa(200, {"result": {"jwt": "jwt-up", "buckets": [[h1], [h2]]}})
+        if "/workers/assets/upload?base64=true" in url:
+            uploads.append([p[0] for p in kw["files"]])
+            if len(uploads) == 1:
+                return _RespFalsa(202, {"result": {}})
+            return _RespFalsa(201, {"result": {"jwt": "jwt-final"}})
+        if metodo == "PUT" and url.endswith("/workers/scripts/ibirder-stamps"):
+            meta = json.loads(kw["files"]["metadata"][1])
+            assert meta["assets"]["jwt"] == "jwt-final"
+            return _RespFalsa(200, {"success": True})
+        if url.endswith("/subdomain"):
+            return _RespFalsa(200, {"success": True})
+        raise AssertionError(f"Inesperado: {metodo} {url}")
+
+    res = cf.publicar_ativos_estaticos("tok", "acc1", "ibirder-stamps", arquivos, session=_SessaoFalsa(handler))
+    assert uploads == [[h1], [h2]]
+    assert res["arquivos_enviados"] == 2
+
+
+def test_publicar_ativos_estaticos_erros_bucket_e_429():
+    arquivos = {"/index.html": b"<h1>a</h1>"}
+    h1 = cf.hash_ativo(arquivos["/index.html"], "/index.html")
+
+    def handler_sem_jwt(_m, url, _kw):
+        if url.endswith("/assets-upload-session"):
+            return _RespFalsa(200, {"result": {"jwt": "jwt-up", "buckets": [[h1]]}})
+        return _RespFalsa(202, {"result": {}})
+
+    with pytest.raises(cf.ErroCloudflare, match="sem confirmação final"):
+        cf.publicar_ativos_estaticos("tok", "acc1", "ibirder-stamps", arquivos, session=_SessaoFalsa(handler_sem_jwt))
+
+    def handler_hash_desconhecido(_m, _url, _kw):
+        return _RespFalsa(200, {"result": {"jwt": "jwt-up", "buckets": [["deadbeef" * 4]]}})
+
+    with pytest.raises(cf.ErroCloudflare, match="não encontrado localmente"):
+        cf.publicar_ativos_estaticos(
+            "tok", "acc1", "ibirder-stamps", arquivos, session=_SessaoFalsa(handler_hash_desconhecido)
+        )
+
+    def handler_429(_m, _url, _kw):
+        return _RespFalsa(429, {"errors": [{"message": "Rate limited"}]})
+
+    with pytest.raises(cf.ErroCloudflare, match="limitou temporariamente"):
+        cf.publicar_ativos_estaticos("tok", "acc1", "ibirder-stamps", arquivos, session=_SessaoFalsa(handler_429))
+
+
+def test_multipart_real_cloudflare_requests():
+    import requests
+
+    arquivos = {"/index.html": b"<h1>oi</h1>"}
+    h1 = cf.hash_ativo(arquivos["/index.html"], "/index.html")
+    preparados = {}
+
+    def handler(metodo, url, kw):
+        if url.endswith("/assets-upload-session"):
+            return _RespFalsa(200, {"result": {"jwt": "jwt-up", "buckets": [[h1]]}})
+        if "/workers/assets/upload?base64=true" in url:
+            preparados["upload"] = requests.Request(metodo, url, headers=kw["headers"], files=kw["files"]).prepare()
+            return _RespFalsa(201, {"result": {"jwt": "jwt-done"}})
+        if metodo == "PUT" and url.endswith("/workers/scripts/ibirder-stamps"):
+            preparados["worker"] = requests.Request(metodo, url, headers=kw["headers"], files=kw["files"]).prepare()
+            return _RespFalsa(200, {"success": True})
+        if url.endswith("/subdomain"):
+            return _RespFalsa(200, {"success": True})
+        raise AssertionError(f"Inesperado: {metodo} {url}")
+
+    cf.publicar_ativos_estaticos("tok", "acc1", "ibirder-stamps", arquivos, session=_SessaoFalsa(handler))
+    corpo_upload = preparados["upload"].body.decode("utf-8")
+    assert f'name="{h1}"' in corpo_upload
+    assert "Content-Type: text/html; charset=utf-8" in corpo_upload
+    assert base64.b64encode(arquivos["/index.html"]).decode("ascii") in corpo_upload
+
+    corpo_worker = preparados["worker"].body.decode("utf-8")
+    assert 'name="metadata"' in corpo_worker
+    assert "Content-Type: application/json" in corpo_worker
+    assert "main_module" not in corpo_worker
+    assert "jwt-done" in corpo_worker
+
+
+def test_sentinelas_e_especie_especial_conservation_worker(tmp_path):
+    from ui.dialogs.publicar_stamps_dialog import DialogoPublicarStamps
+
+    loc = stamps_album.local_publico({
+        "pais": "Não informado",
+        "estado": "N/A",
+        "municipio": "Não informado",
+        "bioma": "Não mapeado",
+    })
+    assert loc == {"pais": "", "estado": "", "municipio": "", "bioma": "", "municipio_ocultado": False}
+
+    foto = _criar_jpeg_com_gps(tmp_path / "sem_gps.jpg", tamanho=(200, 200))
+    item = stamps_album.adicionar_figurinha(
+        tmp_path / "stamps",
+        foto,
+        {
+            "nome_cientifico": "Turdus rufiventris",
+            "nome_comum": "Não encontrado",
+            "nome_ingles": "Não disponível",
+            "familia": "Desconhecida",
+            "ordem": "N/D",
+            "municipio": "Não informado",
+            "estado": "N/A",
+            "bioma": "Não mapeado",
+        },
+    )
+    assert item["nome_comum"] == ""
+    assert item["nome_ingles"] == ""
+    assert item["familia"] == ""
+    assert item["ordem"] == ""
+    assert item["local"]["municipio"] == ""
+
+    assert stamps_album.especie_especial({"categoria_icmbio": "Em Perigo"}) == (True, "Ameaçada (MMA: EN)")
+    assert stamps_album.especie_especial({"categoria_icmbio": "Vulnerável"}) == (True, "Ameaçada (MMA: VU)")
+    assert stamps_album.especie_especial({"categoria_icmbio": "Criticamente em Perigo"}) == (
+        True,
+        "Ameaçada (MMA: CR)",
+    )
+    assert stamps_album.especie_especial({"status_icmbio": "Em Perigo (EN)"}) == (True, "Ameaçada (MMA: EN)")
+    assert stamps_album.especie_especial(
+        {"status_icmbio": "Não ameaçada; subespécie ameaçada: X (VU)"}
+    ) == (False, "")
+    assert stamps_album.especie_especial({"status_cites": "Anexos I e II (varia por população)"}) == (
+        True,
+        "CITES Anexo I",
+    )
+    assert stamps_album.especie_especial({"status_cites": "Anexo II"}) == (False, "")
+    assert stamps_album.especie_especial({"ocorrencia_brasil": "Endêmica do Brasil"}) == (
+        True,
+        "Endêmica do Brasil",
+    )
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    dlg = DialogoPublicarStamps({
+        "nome_cientifico": "Turdus rufiventris",
+        "municipio": "Não informado",
+        "estado": "N/A",
+        "bioma": "Não mapeado",
+        "arquivo": "sem_gps.jpg",
+    })
+    try:
+        assert dlg.lbl_local.text() == "Sem localização pública informada."
+    finally:
+        dlg.close()
+
+
+def test_album_corrompido_escape_html_e_exif_manager(tmp_path):
+    from modules.step6_persistence import registro_ibirder
+    from modules.step6_persistence.exif_manager import EXIFManager
+
+    pasta = tmp_path / "stamps"
+    pasta.mkdir(parents=True)
+    (pasta / stamps_album.ARQUIVO_ALBUM).write_text("{json invalido", encoding="utf-8")
+    assert stamps_album.carregar_album(pasta) == {"schema": stamps_album.VERSAO_SCHEMA, "figurinhas": []}
+
+    bundle = stamps_album.gerar_arquivos_album(
+        pasta,
+        titulo="<script>alert(1)</script>",
+        autor="<b>Ana</b>",
+        noindex=True,
+    )
+    html_out = bundle["/index.html"].decode("utf-8")
+    assert "<script>alert(1)</script>" not in html_out
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_out
+    assert "&lt;b&gt;Ana&lt;/b&gt;" in html_out
+
+    assert registro_ibirder.ROTULOS[("Publicacao", "iBirderStamps")] == "Álbum iBirder Stamps"
+    manager = EXIFManager()
+    cmd = manager._gerar_comandos(
+        {"nome_cientifico": "Turdus rufiventris"},
+        {},
+        registro_anterior={
+            "tags": [
+                "iBirder|Publicacao|iBirderStamps|abc123def456",
+                "iBirder|Taxonomia|ScientificName|Antiga",
+            ],
+            "dados": {("Taxonomia", "ScientificName"): "Antiga"},
+        },
+    )
+    texto_cmd = " ".join(str(x) for x in cmd)
+    assert "iBirder|Publicacao|iBirderStamps|abc123def456" not in texto_cmd
+    assert "-XMP-lr:HierarchicalSubject-=iBirder|Taxonomia|ScientificName|Antiga" in texto_cmd
+
+
+def test_stamps_workers_offline(tmp_path):
+    import requests
+    from modules.step8_stamps import stamps_worker as sw
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+
+    # VerificarContaStampsWorker: ok, ErroCloudflare, ConnectionError
+    recebido, erros = [], []
+    with patch.object(
+        sw.cf, "verificar_token_e_conta", return_value={"valido": True, "account_id": "a1", "subdominio": "s1"}
+    ):
+        w = sw.VerificarContaStampsWorker("tok")
+        w.concluido.connect(recebido.append)
+        w.falhou.connect(erros.append)
+        w.run()
+    assert recebido == [{"valido": True, "account_id": "a1", "subdominio": "s1"}] and not erros
+
+    erros.clear()
+    with patch.object(sw.cf, "verificar_token_e_conta", side_effect=cf.ErroCloudflare("Token ruim")):
+        w = sw.VerificarContaStampsWorker("tok")
+        w.falhou.connect(erros.append)
+        w.run()
+    assert erros == ["Token ruim"]
+
+    erros.clear()
+    with patch.object(sw.cf, "verificar_token_e_conta", side_effect=requests.ConnectionError("sem rede")):
+        w = sw.VerificarContaStampsWorker("tok")
+        w.falhou.connect(erros.append)
+        w.run()
+    assert erros and "Sem conexão com a Cloudflare" in erros[0]
+
+    # ProvisionarStampsWorker: sucesso + persistência das 9 chaves, erro Cloudflare e rede
+    params = {
+        "cloudflare_api_token": "tok12345",
+        "cloudflare_subdomain": "aves-ok",
+        "stamps_nome_album": "meu-stamps",
+        "stamps_titulo_album": "Álbum Ok",
+        "stamps_autor": "João",
+        "stamps_noindex": True,
+        "stamps_ocultar_municipio_ameacadas": False,
+    }
+    res_prov = {
+        "account_id": "acc1",
+        "account_name": "Conta 1",
+        "subdominio": "aves-ok",
+        "nome_album": "meu-stamps",
+        "url": "https://meu-stamps.aves-ok.workers.dev/",
+    }
+    salvo_cfg, prog_msgs, concluido = {}, [], []
+
+    def fake_configurar(**kwargs):
+        kwargs["progresso"]("Passo teste")
+        return res_prov
+
+    with (
+        patch.object(sw.cf, "configurar_espaco_servidor", side_effect=fake_configurar),
+        patch.object(sw, "atualizar_config", side_effect=lambda **kw: salvo_cfg.update(kw)),
+    ):
+        w = sw.ProvisionarStampsWorker(params)
+        w.progresso.connect(prog_msgs.append)
+        w.concluido.connect(concluido.append)
+        w.run()
+    assert prog_msgs == ["Passo teste"]
+    assert concluido == [res_prov]
+    assert set(salvo_cfg.keys()) == {
+        "cloudflare_api_token",
+        "cloudflare_account_id",
+        "cloudflare_account_name",
+        "cloudflare_subdomain",
+        "stamps_nome_album",
+        "stamps_titulo_album",
+        "stamps_autor",
+        "stamps_noindex",
+        "stamps_ocultar_municipio_ameacadas",
+    }
+    assert salvo_cfg["stamps_ocultar_municipio_ameacadas"] is False
+
+    for exc, trecho in (
+        (cf.ErroCloudflare("Falha CF"), "Falha CF"),
+        (requests.ConnectionError("off"), "Sem conexão"),
+    ):
+        erros.clear()
+        with patch.object(sw.cf, "configurar_espaco_servidor", side_effect=exc):
+            w = sw.ProvisionarStampsWorker(params)
+            w.falhou.connect(erros.append)
+            w.run()
+        assert erros and trecho in erros[0]
+
+    # PublicarStampsWorker: sucesso em tmp_path e falha com config incompleta
+    foto = _criar_jpeg_com_gps(tmp_path / "pub.jpg", tamanho=(300, 200))
+    cfg_ok = {
+        "cloudflare_api_token": "tok12345",
+        "cloudflare_account_id": "acc1",
+        "cloudflare_subdomain": "aves-ok",
+        "stamps_nome_album": "meu-stamps",
+        "stamps_titulo_album": "Álbum Ok",
+        "stamps_autor": "João",
+        "stamps_noindex": True,
+    }
+    concluido.clear()
+    with (
+        patch.object(sw, "carregar_config", return_value=cfg_ok),
+        patch.object(sw.stamps_album, "pasta_stamps", return_value=tmp_path / "stamps_w"),
+        patch.object(
+            sw.cf,
+            "publicar_ativos_estaticos",
+            return_value={"worker": "meu-stamps", "arquivos_total": 7, "arquivos_enviados": 3},
+        ),
+    ):
+        w = sw.PublicarStampsWorker(
+            str(foto),
+            {"nome_cientifico": "Turdus rufiventris", "municipio": "Curitiba", "estado": "PR"},
+            nota="Nota teste",
+            ocultar_municipio=False,
+        )
+        w.concluido.connect(concluido.append)
+        w.run()
+    assert len(concluido) == 1
+    assert concluido[0]["url"] == "https://meu-stamps.aves-ok.workers.dev/"
+    assert concluido[0]["numero"] == 1
+    assert len(concluido[0]["foto_id"]) == 12
+
+    erros.clear()
+    with patch.object(sw, "carregar_config", return_value={"cloudflare_api_token": ""}):
+        w = sw.PublicarStampsWorker(str(foto), {"nome_cientifico": "Turdus rufiventris"})
+        w.falhou.connect(erros.append)
+        w.run()
+    assert erros and "Configure e crie" in erros[0]
+
+
+def test_painel_conta_stamps_estados():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtWidgets import QApplication
+    from ui.widgets.painel_conta_stamps import PainelContaStamps
+
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    painel = PainelContaStamps()
+    try:
+        assert painel.conta_pronta() is False
+        painel._testar_conexao()
+        assert "Cole a chave" in painel.lbl_status.text()
+
+        painel.input_token.setText("tok_123456")
+        painel.input_subdominio.setText("a")
+        painel._provisionar_servidor()
+        assert "3 a 63 caracteres" in painel.lbl_status.text()
+
+        painel._ao_verificar_conta({"account_id": "acc7", "account_name": "Conta 7", "subdominio": "aves-7"})
+        assert painel.input_subdominio.text() == "aves-7"
+        assert "Conta 7" in painel.lbl_conta.text()
+        assert painel.conta_pronta() is True
+
+        emitidos = []
+        painel.conta_configurada.connect(emitidos.append)
+        painel._ao_provisionar_servidor({
+            "account_id": "acc7",
+            "account_name": "Conta 7",
+            "subdominio": "aves-7",
+            "nome_album": "album-7",
+            "url": "https://album-7.aves-7.workers.dev/",
+        })
+        assert len(emitidos) == 1
+        assert painel.input_nome_album.text() == "album-7"
+        assert "Álbum pronto" in painel.lbl_status.text()
+    finally:
+        painel.close()
+
+
+def test_janela_principal_publicar_stamps_fluxo(tmp_path):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from types import SimpleNamespace
+    from PySide6.QtWidgets import QApplication, QPushButton
+    from ui import janela_principal as jp
+
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+
+    class _StatusFalsa:
+        def __init__(self):
+            self.msgs = []
+
+        def showMessage(self, msg, _ms=0):
+            self.msgs.append(msg)
+
+    class _SinalFalso:
+        def connect(self, _fn):
+            pass
+
+    class _WorkerFalso:
+        iniciados = []
+
+        def __init__(self, *args, **kwargs):
+            self.args = args
+            self.kwargs = kwargs
+            self.progresso = _SinalFalso()
+            self.concluido = _SinalFalso()
+            self.falhou = _SinalFalso()
+
+        def isRunning(self):
+            return False
+
+        def start(self):
+            _WorkerFalso.iniciados.append((self.args, self.kwargs))
+
+    def _falsa(foto_path=None, buffer=None):
+        return SimpleNamespace(
+            caminho_imagem_atual=foto_path,
+            session_logger=SimpleNamespace(buffer=buffer if buffer is not None else []),
+            especie_em_processamento="Amazona vinacea",
+            worker_stamps=None,
+            status_bar=_StatusFalsa(),
+            btn_publicar_stamps=QPushButton("Publicar no iBirder Stamps"),
+            _ao_publicar_stamps=lambda *_a: None,
+            _ao_falhar_stamps=lambda *_a: None,
+        )
+
+    foto = _criar_jpeg_com_gps(tmp_path / "fluxo.jpg", tamanho=(100, 100))
+    avisos = []
+
+    class _AvisoFalso:
+        def __init__(self, titulo, msg, *_a, **_kw):
+            avisos.append((titulo, msg))
+
+        def exec(self):
+            return 1
+
+    # 1. Sem foto/buffer
+    j = _falsa()
+    with patch.object(jp, "DialogoAviso", _AvisoFalso):
+        jp.JanelaPrincipal._publicar_stamps(j)
+    assert avisos[-1][0] == "Sem Dados"
+
+    # 2. Config incompleta abre DialogoConfigurarStamps e retorna se continuar incompleta
+    cfg_vazia = {"cloudflare_api_token": ""}
+    abriu_cfg = []
+
+    class _DlgCfgFalso:
+        def __init__(self, *_a, **_kw):
+            abriu_cfg.append(True)
+
+        def exec(self):
+            return 0
+
+    j = _falsa(str(foto), [{"nome_cientifico": "Amazona vinacea", "nome_comum": "Papagaio"}])
+    with (
+        patch.object(jp, "carregar_config", return_value=cfg_vazia),
+        patch("ui.dialogs.publicar_stamps_dialog.DialogoConfigurarStamps", _DlgCfgFalso),
+    ):
+        jp.JanelaPrincipal._publicar_stamps(j)
+    assert abriu_cfg == [True]
+
+    # 3. Fluxo Configurar servidor... recarrega ocultar_sugerido e inicia worker
+    configs = [
+        {
+            "cloudflare_api_token": "tok12345",
+            "cloudflare_account_id": "acc1",
+            "cloudflare_subdomain": "aves-1",
+            "stamps_nome_album": "stamps-1",
+            "stamps_ocultar_municipio_ameacadas": True,
+        },
+        {
+            "cloudflare_api_token": "tok12345",
+            "cloudflare_account_id": "acc1",
+            "cloudflare_subdomain": "aves-2",
+            "stamps_nome_album": "stamps-2",
+            "stamps_ocultar_municipio_ameacadas": False,
+        },
+    ]
+    chamadas_pub = []
+
+    class _DlgPubFalso:
+        def __init__(self, _resumo, url_album="", ocultar_sugerido=False, **_kw):
+            self._idx = len(chamadas_pub)
+            chamadas_pub.append((url_album, ocultar_sugerido))
+
+        def exec(self):
+            return self._idx == 1
+
+        def pediu_configurar(self):
+            return self._idx == 0
+
+        def nota(self):
+            return "Nota da janela"
+
+        def ocultar_municipio(self):
+            return False
+
+    cfg_idx = {"i": 0}
+
+    def _next_cfg():
+        val = configs[min(cfg_idx["i"], len(configs) - 1)]
+        cfg_idx["i"] += 1
+        return val
+
+    _WorkerFalso.iniciados.clear()
+    j = _falsa(str(foto), [{"nome_cientifico": "Amazona vinacea", "nome_comum": "Papagaio"}])
+    with (
+        patch.object(jp, "carregar_config", side_effect=_next_cfg),
+        patch("ui.dialogs.publicar_stamps_dialog.DialogoConfigurarStamps", _DlgCfgFalso),
+        patch("ui.dialogs.publicar_stamps_dialog.DialogoPublicarStamps", _DlgPubFalso),
+        patch("modules.step8_stamps.stamps_worker.PublicarStampsWorker", _WorkerFalso),
+    ):
+        jp.JanelaPrincipal._publicar_stamps(j)
+    assert chamadas_pub == [
+        ("https://stamps-1.aves-1.workers.dev/", True),
+        ("https://stamps-2.aves-2.workers.dev/", False),
+    ]
+    assert len(_WorkerFalso.iniciados) == 1
+    assert j.btn_publicar_stamps.isEnabled() is False
+
+    # 4. _ao_publicar_stamps (gravar_publicacao True e False) e _ao_falhar_stamps
+    for gravado in (True, False):
+        avisos.clear()
+        with (
+            patch.object(jp, "EXIFManager") as mgr_cls,
+            patch.object(jp, "DialogoAviso", _AvisoFalso),
+        ):
+            mgr_cls.return_value.gravar_publicacao.return_value = gravado
+            jp.JanelaPrincipal._ao_publicar_stamps(
+                j, {"foto_id": "abc123", "numero": 2, "url": "https://x.workers.dev/"}, str(foto)
+            )
+        assert j.btn_publicar_stamps.isEnabled() is True
+        assert ("não pôde ser gravado" in avisos[-1][1]) is (not gravado)
+
+    j.btn_publicar_stamps.setEnabled(False)
+    avisos.clear()
+    with patch.object(jp, "DialogoAviso", _AvisoFalso):
+        jp.JanelaPrincipal._ao_falhar_stamps(j, "Erro simulado")
+    assert j.btn_publicar_stamps.isEnabled() is True
+    assert avisos[-1] == ("Publicação não concluída", "Erro simulado")
+
+
+@pytest.mark.parametrize("id_layout", ("completo", "ficha", "mesa_luz", "cartoes", "trilha", "foco"))
+@pytest.mark.parametrize("largura,altura", ((1920, 1020), (1366, 705), (1000, 680)))
+def test_todos_layouts_com_tema_e_rotulos_reais(id_layout, largura, altura):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QWidget
+    from core.style_manager import StyleManager
+    from ui import estado_identificacao as ei
+    from ui.custom_widgets import ImageCardWidget
+    from ui.layouts import LAYOUTS, Paineis
+    from ui.layouts import cartoes as mod_cartoes
+
+    app = QApplication.instance() or QApplication([])
+    StyleManager.apply_theme(app, tema="offwhite", modo="claro")
+
+    p = Paineis(**{f.name: QLabel(f.name) for f in fields(Paineis)})
+    p.foto = ImageCardWidget()
+    p.referencia = ImageCardWidget()
+    p.btn_lens = QPushButton("Pesquisar com Google Lens")
+    p.btn_fonte = QPushButton("Ver origem da foto")
+    p.btn_nova = QPushButton("Nova identificação")
+    p.btn_publicar = QPushButton("Publicar no iNaturalist")
+    p.btn_stamps = QPushButton("Publicar no iBirder Stamps")
+    p.btn_gravar = QPushButton("Gravar na foto")
+    p.btn_gravar.setProperty("class", "primario")
+    buscas = QWidget()
+    lb = QHBoxLayout(buscas)
+    lb.setContentsMargins(0, 0, 0, 0)
+    lb.setSpacing(10)
+    for txt in ("WikiAves", "eBird", "Google"):
+        b = QPushButton(txt)
+        b.setProperty("class", "btn-link")
+        StyleManager.definir_icone(b, str(Path(__file__).resolve().parent.parent / "assets" / "icon_externo.svg"))
+        lb.addWidget(b)
+    p.buscas = buscas
+
+    estado = ei.EstadoIdentificacao()
+    raiz = LAYOUTS[id_layout].montar(p, estado)
+    raiz.resize(largura, altura)
+    raiz.show()
+    if id_layout == "cartoes":
+        raiz.controle_cartoes.ir_para(mod_cartoes.FICHA)
+    elif id_layout == "trilha":
+        raiz.controle_trilha.pilha.setCurrentIndex(4)
+    elif id_layout == "foco":
+        estado.foto_aberta("ave.jpg")
+    QApplication.processEvents()
+    try:
+        for nome in ("btn_nova", "btn_publicar", "btn_stamps", "btn_gravar"):
+            b = getattr(p, nome)
+            if not b.isVisible():
+                continue
+            pos = b.mapTo(raiz, QPoint(0, 0))
+            assert b.width() >= b.sizeHint().width() - 2, (id_layout, largura, nome, b.width(), b.sizeHint().width())
+            assert pos.x() + b.width() <= largura + 1, (id_layout, largura, nome, pos.x() + b.width())
+            assert pos.y() + b.height() <= altura + 1, (id_layout, largura, nome, pos.y() + b.height())
+        if id_layout in ("completo", "ficha"):
+            nova_dir = p.btn_nova.mapTo(raiz, QPoint(p.btn_nova.width(), 0)).x()
+            pub_esq = p.btn_publicar.mapTo(raiz, QPoint(0, 0)).x()
+            assert pub_esq - nova_dir >= 24, (id_layout, largura, pub_esq - nova_dir)
+    finally:
+        raiz.close()
+
+
+@pytest.mark.parametrize("tema,modo", [("offwhite", "claro"), ("offwhite", "escuro"), ("contraste", "escuro")])
+def test_dialogos_stamps_em_multiplos_temas(tema, modo):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtWidgets import QApplication
+    from core.style_manager import StyleManager
+    from ui.dialogs.api_settings_dialog import APISettingsDialog
+    from ui.dialogs.publicar_stamps_dialog import DialogoConfigurarStamps, DialogoPublicarStamps
+
+    app = QApplication.instance() or QApplication([])
+    StyleManager.apply_theme(app, tema=tema, modo=modo)
+
+    with patch("ui.dialogs.api_settings_dialog.carregar_config", return_value={"tema": tema, "modo": modo}):
+        d1 = APISettingsDialog(aba_inicial="stamps")
+    d2 = DialogoConfigurarStamps(config={"cloudflare_subdomain": "aves-tema"})
+    d3 = DialogoPublicarStamps(
+        {"nome_cientifico": "Turdus rufiventris", "municipio": "Curitiba", "estado": "PR", "arquivo": "a.jpg"},
+        url_album="https://ibirder-stamps.aves-tema.workers.dev/",
+    )
+    for d in (d1, d2, d3):
+        d.show()
+        QApplication.processEvents()
+        d.close()

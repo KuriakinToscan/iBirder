@@ -2269,9 +2269,6 @@ class JanelaPrincipal(QMainWindow):
         dados = self.session_logger.buffer[-1]
         nome = dados.get("nome_cientifico") or self.especie_em_processamento
         geo_sugerida, motivo = inat_publicador.sugerir_geoprivacidade(nome)
-        ocultar_sugerido = bool(config.get("stamps_ocultar_municipio_ameacadas", True)) and (
-            geo_sugerida == "obscured"
-        )
         resumo = {
             "nome_cientifico": nome,
             "nome_comum": dados.get("nome_comum"),
@@ -2283,6 +2280,9 @@ class JanelaPrincipal(QMainWindow):
         }
 
         while True:
+            ocultar_sugerido = bool(config.get("stamps_ocultar_municipio_ameacadas", True)) and (
+                geo_sugerida == "obscured"
+            )
             url_album = cf.url_album(
                 config.get("stamps_nome_album") or "ibirder-stamps",
                 config.get("cloudflare_subdomain") or "",

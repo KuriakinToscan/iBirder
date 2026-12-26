@@ -144,6 +144,37 @@ def _audio():
     return f"WAV de teste carregado ({player.duration() if player.duration() > 0 else 1000} ms)"
 
 
+def _stamps():
+    """Confere o módulo iBirder Stamps (WebP sem GPS, geração do álbum e diálogos)."""
+    import tempfile
+    from pathlib import Path
+    from PIL import Image
+    from modules.step8_stamps import cloudflare_client as cf
+    from modules.step8_stamps import stamps_album
+    from ui.dialogs.publicar_stamps_dialog import DialogoConfigurarStamps, DialogoPublicarStamps  # noqa: F401
+
+    token_url = cf.url_criar_token()
+    if "workers_scripts" not in token_url:
+        raise RuntimeError("URL de criação de token inválida")
+    if cf.normalizar_slug("iBirder Stamps") != "ibirder-stamps":
+        raise RuntimeError("normalizar_slug falhou")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        pasta = Path(tmp)
+        foto = pasta / "teste.jpg"
+        Image.new("RGB", (32, 32), (15, 118, 110)).save(foto, format="JPEG")
+        pasta_album = pasta / "stamps"
+        item = stamps_album.adicionar_figurinha(
+            pasta_album,
+            foto,
+            {"nome_cientifico": "Turdus rufiventris", "nome_comum": "Sabiá-laranjeira"},
+        )
+        bundle = stamps_album.gerar_arquivos_album(pasta_album)
+        if "/index.html" not in bundle or f"/fotos/h/{item['id']}.webp" not in bundle:
+            raise RuntimeError("bundle do iBirder Stamps incompleto")
+    return f"WebP e bundle OK ({len(bundle)} arquivos)"
+
+
 VERIFICACOES = [
     ("Modelo de IA", _modelo),
     ("ExifTool", _exiftool),
@@ -152,6 +183,7 @@ VERIFICACOES = [
     ("Listas de conservação", _conservacao),
     ("Manuais", _guia),
     ("Áudio (QtMultimedia)", _audio),
+    ("iBirder Stamps", _stamps),
 ]
 
 

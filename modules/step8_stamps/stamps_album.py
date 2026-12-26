@@ -36,6 +36,7 @@ import html
 import io
 import json
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Optional, Tuple
@@ -53,6 +54,37 @@ VERSAO_SCHEMA = 1
 ARQUIVO_ALBUM = "album.json"
 
 _CATEGORIAS_AMEACADAS = {"CR", "CR (PEX)", "EN", "VU"}
+_CATEGORIAS_EXTENSO = (
+    ("criticamente em perigo", "CR"),
+    ("em perigo", "EN"),
+    ("vulnerável", "VU"),
+    ("vulneravel", "VU"),
+)
+_RE_CITES_ANEXO_I = re.compile(r"\bAnexos?\s+I(?:\b|\s+e\b)")
+_VALORES_AUSENTES = {
+    "",
+    "-",
+    "n/a",
+    "n/d",
+    "não informado",
+    "nao informado",
+    "não informada",
+    "nao informada",
+    "não mapeado",
+    "nao mapeado",
+    "desconhecida",
+    "desconhecido",
+    "não encontrado",
+    "nao encontrado",
+    "não disponível",
+    "nao disponivel",
+}
+
+
+def limpar_campo(valor) -> str:
+    """Remove espaços e converte valores-sentinela ('Não informado', 'N/A', etc.) em ''."""
+    texto = str(valor or "").strip()
+    return "" if texto.lower() in _VALORES_AUSENTES else texto
 
 
 def pasta_stamps(base_dir=None) -> Path:
@@ -86,12 +118,12 @@ def preparar_imagens_figurinha(caminho_foto) -> Tuple[str, bytes, bytes]:
 def local_publico(dados: dict, ocultar_municipio: bool = False) -> dict:
     """Extrai apenas dados públicos de localização (nunca inclui latitude/longitude)."""
     dados = dados or {}
-    municipio = "" if ocultar_municipio else str(dados.get("municipio") or "").strip()
+    municipio = "" if ocultar_municipio else limpar_campo(dados.get("municipio"))
     return {
-        "pais": str(dados.get("pais") or "").strip(),
-        "estado": str(dados.get("estado") or "").strip(),
+        "pais": limpar_campo(dados.get("pais")),
+        "estado": limpar_campo(dados.get("estado")),
         "municipio": municipio,
-        "bioma": str(dados.get("bioma") or "").strip(),
+        "bioma": limpar_campo(dados.get("bioma")),
         "municipio_ocultado": bool(ocultar_municipio),
     }
 
@@ -100,15 +132,41 @@ def especie_especial(dados: dict) -> Tuple[bool, str]:
     """Indica se a figurinha recebe selo especial (endêmica do Brasil ou ameaçada)."""
     dados = dados or {}
     endemismo = str(dados.get("endemismo") or "").strip().lower()
-    if endemismo in ("sim", "yes", "true", "endêmica", "endemica", "endemic", "endêmico do brasil"):
+    ocorrencia = str(dados.get("ocorrencia_brasil") or "").strip().lower()
+    if (
+        endemismo in (
+            "sim",
+            "yes",
+            "true",
+            "endêmica",
+            "endemica",
+            "endemic",
+            "endêmico do brasil",
+            "endêmica do brasil",
+        )
+        or "endêmic" in ocorrencia
+        or "endemic" in ocorrencia
+    ):
         return True, "Endêmica do Brasil"
 
-    categoria = str(dados.get("categoria_icmbio") or "").strip().upper()
+    categoria_raw = str(dados.get("categoria_icmbio") or "").strip()
+    categoria = categoria_raw.upper()
     if categoria in _CATEGORIAS_AMEACADAS:
         return True, f"Ameaçada (MMA: {categoria})"
+    categoria_lower = categoria_raw.lower()
+    for termo, sigla in _CATEGORIAS_EXTENSO:
+        if termo in categoria_lower:
+            return True, f"Ameaçada (MMA: {sigla})"
+
+    status_icmbio = str(dados.get("status_icmbio") or "").strip()
+    status_lower = status_icmbio.lower()
+    if status_icmbio and not status_lower.startswith(("não ameaçada", "nao ameacada")):
+        for sigla in ("CR (PEX)", "CR", "EN", "VU"):
+            if f"({sigla})" in status_icmbio.upper():
+                return True, f"Ameaçada (MMA: {sigla})"
 
     cites = str(dados.get("status_cites") or "").strip()
-    if cites.startswith("Anexo I") and not cites.startswith(("Anexo II", "Anexo III")):
+    if _RE_CITES_ANEXO_I.search(cites):
         return True, "CITES Anexo I"
 
     iucn = str(dados.get("iucn_status") or "").strip().upper()
@@ -184,10 +242,10 @@ def adicionar_figurinha(
         "id": foto_id,
         "numero": numero,
         "nome_cientifico": str(dados.get("nome_cientifico") or "").strip(),
-        "nome_comum": str(dados.get("nome_comum") or "").strip(),
-        "nome_ingles": str(dados.get("nome_ingles") or "").strip(),
-        "familia": str(dados.get("familia") or "").strip(),
-        "ordem": str(dados.get("ordem") or "").strip(),
+        "nome_comum": limpar_campo(dados.get("nome_comum")),
+        "nome_ingles": limpar_campo(dados.get("nome_ingles")),
+        "familia": limpar_campo(dados.get("familia")),
+        "ordem": limpar_campo(dados.get("ordem")),
         "rank": str(dados.get("rank") or "especie").strip(),
         "especial": especial,
         "motivo_especial": motivo_especial,
@@ -222,6 +280,7 @@ def _montar_html(titulo: str, autor: str, noindex: bool) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{titulo_esc} — iBirder Stamps</title>{meta_robots}
   <meta name="theme-color" content="#0F766E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F766E'/%3E%3Ctext x='32' y='42' font-family='sans-serif' font-size='28' font-weight='700' text-anchor='middle' fill='%23ffffff'%3EiB%3C/text%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -495,6 +554,7 @@ _JS_ALBUM = """(function () {
   var figurinhas = [];
   var indiceAtual = -1;
   var timerSlide = null;
+  var ultimoFoco = null;
 
   var grade = document.getElementById("grade");
   var vazio = document.getElementById("estado-vazio");
@@ -514,6 +574,11 @@ _JS_ALBUM = """(function () {
     return "#" + String(n || 0).padStart(3, "0");
   }
 
+  function fmtData(s) {
+    var m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(String(s || ""));
+    return m ? (m[3] + "/" + m[2] + "/" + m[1]) : String(s || "").slice(0, 10);
+  }
+
   function fmtLocal(local) {
     if (!local) return "";
     var partes = [];
@@ -525,6 +590,7 @@ _JS_ALBUM = """(function () {
 
   function abrirModal(idx) {
     if (!figurinhas.length) return;
+    if (modal.hidden) ultimoFoco = document.activeElement;
     indiceAtual = (idx + figurinhas.length) % figurinhas.length;
     var f = figurinhas[indiceAtual];
     modalImg.src = f.hd || f.thumb;
@@ -542,7 +608,7 @@ _JS_ALBUM = """(function () {
     if (f.familia) detalhes.push("Família: " + f.familia);
     var local = fmtLocal(f.local);
     if (local) detalhes.push(local);
-    if (f.data_foto) detalhes.push("Data: " + f.data_foto.slice(0, 10));
+    if (f.data_foto) detalhes.push("Data: " + fmtData(f.data_foto));
     modalDetalhes.textContent = detalhes.join(" · ");
     if (f.nota) {
       modalNota.textContent = f.nota;
@@ -556,6 +622,7 @@ _JS_ALBUM = """(function () {
   function fecharModal() {
     modal.hidden = true;
     pararSlideshow();
+    if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
   }
 
   function pararSlideshow() {

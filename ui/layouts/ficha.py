@@ -8,9 +8,10 @@ como a ficha de campo de uma espécie.
 
     [cabeçalho]
     Foto       | Identificação (nome, certeza, sugestões) | Mapa
-    Referência | Descrição, etimologia                    | Dados geográficos
-    Lens Fonte | Taxonomia, conservação                   | Vocalizações
-    WikiAves eBird Google     Nova identificação   Publicar no iNaturalist   Gravar
+    Referência | WikiAves eBird Google                    | Dados geográficos
+    Lens Fonte | Descrição, etimologia                    | Vocalizações
+               | Taxonomia, conservação                   |
+    Nova identificação   Publicar no iNaturalist   Publicar no iBirder Stamps   Gravar
 
 A janela não rola: cada coluna rola sozinha quando o conteúdo passa da altura.
 A busca rápida de espécies (Ctrl+K) leva direto ao campo do nome científico.
@@ -56,7 +57,7 @@ class LayoutFicha(Layout):
         fotos.setObjectName("container_rolagem")
         col_fotos.setWidget(fotos)
 
-        col_especie = coluna_rolavel(p.identificacao, p.descricao, p.etimologia,
+        col_especie = coluna_rolavel(p.identificacao, p.buscas, p.descricao, p.etimologia,
                                      p.taxonomia, p.conservacao, margem=4,
                                      espaco=StyleManager.SPACING_MD)
         col_local = coluna_rolavel(p.mapa, p.geo, p.sons, margem=4,
@@ -69,5 +70,5 @@ class LayoutFicha(Layout):
         corpo.addWidget(col_local, 4)
         mestre.addLayout(corpo, 1)
 
-        mestre.addLayout(barra_acoes(p, p.buscas))
+        mestre.addLayout(barra_acoes(p))
         return raiz

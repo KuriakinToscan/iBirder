@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 
 from core.config import carregar_config
 from core.style_manager import StyleManager
+from modules.step8_stamps.stamps_album import limpar_campo
 from ui.base.base_dialog import BaseDialog
 from ui.widgets.painel_conta_stamps import PainelContaStamps
 
@@ -202,9 +203,9 @@ class DialogoPublicarStamps(BaseDialog):
         return f"{d}/{m}/{a}"
 
     def _atualizar_local(self):
-        municipio = str(self._resumo.get("municipio") or "").strip()
-        estado = str(self._resumo.get("estado") or "").strip()
-        bioma = str(self._resumo.get("bioma") or "").strip()
+        municipio = limpar_campo(self._resumo.get("municipio"))
+        estado = limpar_campo(self._resumo.get("estado"))
+        bioma = limpar_campo(self._resumo.get("bioma"))
         ocultar = self.chk_ocultar_municipio.isChecked()
         partes = []
         if municipio and not ocultar:
