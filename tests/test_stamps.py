@@ -477,45 +477,6 @@ def test_dialogos_stamps_configurar_e_publicar():
         dlg_pub.close()
 
 
-@pytest.mark.parametrize("id_layout", ("completo", "ficha"))
-@pytest.mark.parametrize("largura,altura", ((1366, 705), (1000, 680)))
-def test_layouts_com_rotulos_reais_stamps(id_layout, largura, altura):
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    pytest.importorskip("PySide6.QtWidgets")
-    from PySide6.QtCore import QPoint
-    from PySide6.QtWidgets import QApplication, QLabel, QPushButton
-    from ui import estado_identificacao as ei
-    from ui.custom_widgets import ImageCardWidget
-    from ui.layouts import LAYOUTS, Paineis
-
-    app = QApplication.instance() or QApplication([])  # noqa: F841
-    p = Paineis(**{f.name: QLabel(f.name) for f in fields(Paineis)})
-    p.foto = ImageCardWidget()
-    p.referencia = ImageCardWidget()
-    p.btn_lens = QPushButton("Pesquisar com Google Lens")
-    p.btn_fonte = QPushButton("Ver origem da foto")
-    p.btn_nova = QPushButton("Nova identificação")
-    p.btn_publicar = QPushButton("Publicar no iNaturalist")
-    p.btn_stamps = QPushButton("Publicar no iBirder Stamps")
-    p.btn_gravar = QPushButton("Gravar na foto")
-    p.buscas = QLabel("WikiAves  eBird  Google")
-
-    raiz = LAYOUTS[id_layout].montar(p, ei.EstadoIdentificacao())
-    raiz.resize(largura, altura)
-    raiz.show()
-    QApplication.processEvents()
-    try:
-        nova_dir = p.btn_nova.mapTo(raiz, QPoint(p.btn_nova.width(), 0)).x()
-        pub_esq = p.btn_publicar.mapTo(raiz, QPoint(0, 0)).x()
-        stamps_esq = p.btn_stamps.mapTo(raiz, QPoint(0, 0)).x()
-        gravar_dir = p.btn_gravar.mapTo(raiz, QPoint(p.btn_gravar.width(), 0)).x()
-        assert pub_esq - nova_dir >= 24, (id_layout, largura, pub_esq - nova_dir)
-        assert stamps_esq >= p.btn_publicar.mapTo(raiz, QPoint(p.btn_publicar.width(), 0)).x()
-        assert gravar_dir <= largura, (id_layout, largura, gravar_dir)
-    finally:
-        raiz.close()
-
-
 # ------------------------------------------------------- cobertura ampliada
 
 
@@ -1123,7 +1084,9 @@ def test_todos_layouts_com_tema_e_rotulos_reais(id_layout, largura, altura):
         if id_layout in ("completo", "ficha"):
             nova_dir = p.btn_nova.mapTo(raiz, QPoint(p.btn_nova.width(), 0)).x()
             pub_esq = p.btn_publicar.mapTo(raiz, QPoint(0, 0)).x()
+            stamps_esq = p.btn_stamps.mapTo(raiz, QPoint(0, 0)).x()
             assert pub_esq - nova_dir >= 24, (id_layout, largura, pub_esq - nova_dir)
+            assert stamps_esq >= p.btn_publicar.mapTo(raiz, QPoint(p.btn_publicar.width(), 0)).x()
     finally:
         raiz.close()
 

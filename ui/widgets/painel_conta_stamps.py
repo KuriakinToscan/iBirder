@@ -53,7 +53,7 @@ class PainelContaStamps(QWidget):
     def _montar_ui(self, destaque_primario):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        layout.setSpacing(8)
 
         # Passo 1: conta gratuita e Template URL da chave
         lbl_passo1 = QLabel("1. Criar conta e chave")
@@ -112,6 +112,7 @@ class PainelContaStamps(QWidget):
 
         form_conta = QFormLayout()
         form_conta.setLabelAlignment(Qt.AlignRight)
+        form_conta.setVerticalSpacing(6)
         form_conta.addRow(QLabel("Chave da Cloudflare:"), linha_token)
 
         self.lbl_conta = QLabel("Conta ainda não verificada.")
@@ -127,6 +128,7 @@ class PainelContaStamps(QWidget):
 
         form_album = QFormLayout()
         form_album.setLabelAlignment(Qt.AlignRight)
+        form_album.setVerticalSpacing(6)
 
         self.input_subdominio = QLineEdit()
         self.input_subdominio.setPlaceholderText("ex.: aves-joao")
@@ -153,19 +155,22 @@ class PainelContaStamps(QWidget):
         form_album.addRow(QLabel("Endereço público:"), self.lbl_url_previa)
         layout.addLayout(form_album)
 
+        linha_opcoes = QHBoxLayout()
+        linha_opcoes.setSpacing(16)
         self.chk_noindex = QCheckBox("Não aparecer em buscadores")
         self.chk_noindex.setChecked(True)
         self.chk_noindex.setToolTip(
             "Adiciona a marcação noindex no álbum para evitar indexação por mecanismos de busca."
         )
-        layout.addWidget(self.chk_noindex)
-
         self.chk_ocultar_ameacadas = QCheckBox("Ocultar município de espécies ameaçadas")
         self.chk_ocultar_ameacadas.setChecked(True)
         self.chk_ocultar_ameacadas.setToolTip(
             "Ao publicar aves ameaçadas ou do Anexo I da CITES, já deixa marcada a opção de ocultar o município."
         )
-        layout.addWidget(self.chk_ocultar_ameacadas)
+        linha_opcoes.addWidget(self.chk_noindex)
+        linha_opcoes.addWidget(self.chk_ocultar_ameacadas)
+        linha_opcoes.addStretch()
+        layout.addLayout(linha_opcoes)
 
         # Ações finais do painel
         linha_acoes = QHBoxLayout()
