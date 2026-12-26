@@ -486,6 +486,12 @@ class LayoutTrilha(Layout):
         lbl_publicar.setWordWrap(True)
         layout_cartao.addWidget(lbl_publicar)
         layout_cartao.addWidget(p.btn_publicar)
+        lbl_stamps = QLabel(
+            "O iBirder Stamps monta seu álbum online de figurinhas na sua conta gratuita da Cloudflare."
+        )
+        lbl_stamps.setWordWrap(True)
+        layout_cartao.addWidget(lbl_stamps)
+        layout_cartao.addWidget(p.btn_stamps)
         pagina5 = QWidget()
         layout5 = QVBoxLayout(pagina5)
         layout5.setContentsMargins(0, 0, 0, 0)

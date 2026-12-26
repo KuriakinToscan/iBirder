@@ -293,6 +293,7 @@ class LayoutCartoes(Layout):
         layout_lateral.addWidget(_rolagem(_coluna(p.mapa, p.geo)), 1)
         layout_lateral.addWidget(p.btn_gravar)
         layout_lateral.addWidget(p.btn_publicar)
+        layout_lateral.addWidget(p.btn_stamps)
         lateral.setFixedWidth(LARGURA_LATERAL_FICHA)
 
         pagina_ficha = QWidget()

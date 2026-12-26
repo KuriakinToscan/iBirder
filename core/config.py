@@ -46,6 +46,16 @@ def carregar_config():
         "inat_oauth_token": "",
         "inat_app_id": "",
         "inat_licenca_observacao": "CC-BY",
+        # iBirder Stamps (modules/step8_stamps/): álbum online na conta gratuita da Cloudflare
+        "cloudflare_api_token": "",
+        "cloudflare_account_id": "",
+        "cloudflare_account_name": "",
+        "cloudflare_subdomain": "",
+        "stamps_nome_album": "ibirder-stamps",
+        "stamps_titulo_album": "Meu álbum de aves",
+        "stamps_autor": "",
+        "stamps_noindex": True,
+        "stamps_ocultar_municipio_ameacadas": True,
         # Aviso de novas versões (core/verificacao_versao.py)
         "verificar_atualizacoes": True,
         "ultima_verificacao_versao": "",

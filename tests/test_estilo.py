@@ -50,7 +50,8 @@ def test_italico_so_em_nome_cientifico():
 RE_TEXTO_WIDGET = re.compile(r"""(?:QPushButton|QLabel|QCheckBox|QRadioButton|QGroupBox|setText|_titulo|_format_nome_ave)\(\s*f?"([^"{}]+)\"""")
 NOMES_PROPRIOS = {"WikiAves", "eBird", "Google", "Lens", "iNaturalist", "iBirder", "Ctrl", "IUCN", "CITES", "IA",
                   "OpenStreetMap", "IBGE", "Brasil", "Windows", "Explorer", "EXIF", "XMP", "GPS", "API", "OK",
-                  "MMA", "Darwin", "Core", "BioCLIP", "Vision", "Token", "ICMBio", "GitHub", "Lightroom", "IPTC", "Foco", "Trilha"}
+                  "MMA", "Darwin", "Core", "BioCLIP", "Vision", "Token", "ICMBio", "GitHub", "Lightroom", "IPTC",
+                  "Foco", "Trilha", "Stamps", "Cloudflare", "Workers"}
 ROTULOS_ANTIGOS = ("Imagem Pesquisada", "Imagem Referência", "Resultados da Análise", "Abrir Fonte",
                    "Gravar Dados na Fotografia", "SEU TRABALHO", "SUA FOTO")
 

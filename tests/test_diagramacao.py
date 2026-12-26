@@ -31,7 +31,7 @@ def _paineis():
     paineis = Paineis(**{f.name: QLabel(f.name) for f in fields(Paineis)})
     paineis.foto = ImageCardWidget()
     paineis.referencia = ImageCardWidget()
-    for nome in ("btn_lens", "btn_fonte", "btn_nova", "btn_gravar", "btn_publicar"):
+    for nome in ("btn_lens", "btn_fonte", "btn_nova", "btn_gravar", "btn_publicar", "btn_stamps"):
         setattr(paineis, nome, QPushButton(nome))
     return paineis
 

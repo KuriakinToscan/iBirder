@@ -382,6 +382,7 @@ class LayoutFoco(Layout):
         btn_ficha = QPushButton("Ficha  ›")
         btn_ficha.setCursor(Qt.PointingHandCursor)
         layout_coluna.addWidget(btn_ficha)
+        layout_coluna.addWidget(p.btn_stamps)
         layout_coluna.addWidget(p.btn_gravar)
         corpo.addWidget(coluna)
 

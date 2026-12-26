@@ -34,6 +34,7 @@ class Paineis:
     btn_nova: QWidget         # Nova identificação
     btn_gravar: QWidget       # Gravar dados na fotografia (ação principal)
     btn_publicar: QWidget     # Publicar no iNaturalist (issue #9)
+    btn_stamps: QWidget       # Publicar no iBirder Stamps
     mapa: QWidget             # localização geográfica (Leaflet)
     geo: QWidget              # dados geográficos
     sons: QWidget             # vocalizações
@@ -72,7 +73,7 @@ FOLGA_NOVA = 24
 def barra_acoes(p, *meio):
     """
     Barra de ações no padrão da Ficha (fora de qualquer rolagem): "Nova identificação" à esquerda,
-    `meio` (ex.: as buscas) depois de uma folga, e Publicar | Gravar à direita.
+    `meio` (ex.: as buscas) depois de uma folga, e Publicar | Stamps | Gravar à direita.
     """
     barra = QHBoxLayout()
     barra.setSpacing(8)
@@ -82,6 +83,7 @@ def barra_acoes(p, *meio):
         barra.addWidget(widget)
     barra.addStretch()
     barra.addWidget(p.btn_publicar)
+    barra.addWidget(p.btn_stamps)
     barra.addWidget(p.btn_gravar)
     return barra
 
@@ -90,11 +92,11 @@ def encadear_tab(p):
     """
     Ordem do Tab pela tarefa, igual em todos os layouts (revisão dos layouts de 09/12/2026):
     cabeçalho, fila, sua foto, referência, identificação e candidatas, ficha, e por fim as ações
-    (Nova identificação, Publicar, Gravar). Sem isso o Tab seguia a ordem de criação dos painéis.
+    (Nova identificação, Publicar, Stamps, Gravar). Sem isso o Tab seguia a ordem de criação dos painéis.
     """
     ordem = [p.cabecalho, p.fila, p.foto, p.btn_lens, p.referencia, p.btn_fonte, p.identificacao,
              p.cartoes, p.buscas, p.descricao, p.etimologia, p.taxonomia, p.conservacao, p.mapa,
-             p.geo, p.sons, p.btn_nova, p.btn_publicar, p.btn_gravar]
+             p.geo, p.sons, p.btn_nova, p.btn_publicar, p.btn_stamps, p.btn_gravar]
     focaveis, vistos = [], set()
     for painel in ordem:
         if painel is None:

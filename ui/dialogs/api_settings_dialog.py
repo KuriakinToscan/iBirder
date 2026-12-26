@@ -3,7 +3,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QVBoxLayout, QHBoxLayout,
                                QLabel, QLineEdit, QPushButton, 
                                QMessageBox, QFormLayout, QCheckBox,
                                QRadioButton, QButtonGroup, QWidget, QTabWidget, QFrame,
-                               QGridLayout)
+                               QGridLayout, QScrollArea)
 from core.config import LAYOUTS_RENOMEADOS, carregar_config, salvar_config
 from core.paths import APP_DIR
 import requests
@@ -13,6 +13,7 @@ from core.style_manager import StyleManager
 from core.temas import PALETAS, TEMA_PADRAO, PREFERENCIAS_MODO, NOMES_MODO, obter_tema, normalizar_preferencia_modo
 from ui.layouts import LAYOUTS, LAYOUT_PADRAO
 from ui.widgets.componentes_layout import definir_animacoes
+from ui.widgets.painel_conta_stamps import PainelContaStamps
 
 LARGURA_MINIATURA_LAYOUT = 176
 ALTURA_MINIATURA_LAYOUT = 110
@@ -54,10 +55,11 @@ class CartaoLayout(QFrame):
 
 
 class APISettingsDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, aba_inicial=0):
         super().__init__(parent)
         self.setWindowTitle("Configurações")
         self.resize(980, 640)
+        self._aba_inicial = aba_inicial
         
         self.config = carregar_config()
         # Tema salvo: a escolha é aplicada na hora (prévia) e desfeita se o diálogo for cancelado
@@ -227,6 +229,21 @@ class APISettingsDialog(QDialog):
         layout_geral.addStretch()
         self.abas.addTab(pagina_geral, "Identificação e nuvem")
 
+        # Álbum online iBirder Stamps (Cloudflare Workers Static Assets)
+        rolagem_stamps = QScrollArea()
+        rolagem_stamps.setObjectName("area_rolagem")
+        rolagem_stamps.setWidgetResizable(True)
+        rolagem_stamps.setFrameShape(QFrame.NoFrame)
+        container_stamps = QWidget()
+        container_stamps.setObjectName("container_rolagem")
+        layout_stamps = QVBoxLayout(container_stamps)
+        layout_stamps.setContentsMargins(12, 12, 12, 12)
+        self.painel_stamps = PainelContaStamps(container_stamps, destaque_primario=False)
+        layout_stamps.addWidget(self.painel_stamps)
+        layout_stamps.addStretch()
+        rolagem_stamps.setWidget(container_stamps)
+        self.abas.addTab(rolagem_stamps, "iBirder Stamps")
+
         # Botoes
         btn_layout = QHBoxLayout()
         self.btn_test = QPushButton("Testar chaves")
@@ -241,8 +258,12 @@ class APISettingsDialog(QDialog):
         
         layout.addLayout(btn_layout)
         
-        # "Testar chaves" só faz sentido na aba das integrações
+        # "Testar chaves" só faz sentido na aba das integrações (iNaturalist/Google)
         self.abas.currentChanged.connect(lambda indice: self.btn_test.setVisible(indice == 1))
+        if self._aba_inicial == "stamps":
+            self.abas.setCurrentIndex(2)
+        elif isinstance(self._aba_inicial, int) and 0 <= self._aba_inicial < self.abas.count():
+            self.abas.setCurrentIndex(self._aba_inicial)
         self.btn_test.setVisible(self.abas.currentIndex() == 1)
         self.btn_test.clicked.connect(self.test_keys)
         self.btn_save.clicked.connect(self.save_settings)
@@ -320,6 +341,7 @@ class APISettingsDialog(QDialog):
         self.chk_sem_gps_brasil.setChecked(bool(self.config.get("ia_sem_gps_brasil", True)))
         self.chk_animacoes.setChecked(bool(self.config.get("animacoes", True)))
         self.chk_memoria.setChecked(bool(self.config.get("ia_memoria", True)))
+        self.painel_stamps.carregar_de_config(self.config)
         self._atualizar_memoria()
         for botao in (self.botoes_tema.get(self._tema_salvo) or self.botoes_tema[TEMA_PADRAO],
                       self.botoes_modo[self._modo_salvo]):
@@ -402,12 +424,17 @@ class APISettingsDialog(QDialog):
                 amostra.setStyleSheet(f"background-color: {tema[token]}; border: 1px solid {borda}; border-radius: 8px;")
 
     def reject(self):
+        self.painel_stamps.aguardar_workers()
         # Cancelar (ou fechar no X) desfaz a prévia de paleta e modo
         if (StyleManager.tema_atual().id, StyleManager.modo_preferido()) != (self._tema_salvo, self._modo_salvo):
             StyleManager.apply_theme(QApplication.instance(), tema=self._tema_salvo, modo=self._modo_salvo)
         if self._layout_escolhido() != self._layout_salvo:
             self._previa_layout(self._layout_salvo)
         super().reject()
+
+    def closeEvent(self, event):
+        self.painel_stamps.aguardar_workers()
+        super().closeEvent(event)
         
     def save_settings(self):
         from core.diagnostico_apis import normalizar_token_inat
@@ -426,6 +453,7 @@ class APISettingsDialog(QDialog):
             "layout": self._layout_escolhido(),
             "animacoes": self.chk_animacoes.isChecked(),
         })
+        atual.update(self.painel_stamps.coletar_config())
         self.config = atual
         salvar_config(self.config)
         self._tema_salvo = self.config["tema"]

@@ -159,9 +159,9 @@ class JanelaPrincipal(QMainWindow):
             # Usamos timer para garantir que a UI está pronta antes do processamento pesado
             QTimer.singleShot(500, lambda: self._carregar_imagem(imagem_inicial))
 
-    def _abrir_configuracoes(self):
+    def _abrir_configuracoes(self, aba_inicial=0):
         from ui.dialogs.api_settings_dialog import APISettingsDialog
-        dlg = APISettingsDialog(self)
+        dlg = APISettingsDialog(self, aba_inicial=aba_inicial)
         dlg.exec()
 
     def _obter_caminho_asset(self, nome_arquivo):
@@ -406,6 +406,7 @@ class JanelaPrincipal(QMainWindow):
         if hasattr(self, 'btn_gravar_exif'):
             self.btn_gravar_exif.setEnabled(True)
             self.btn_publicar_inat.setEnabled(True)
+            self.btn_publicar_stamps.setEnabled(True)
             self.btn_gravar_exif.setVisible(True)
             
         self.frame_etimologia.setVisible(False)
@@ -473,6 +474,7 @@ class JanelaPrincipal(QMainWindow):
         if hasattr(self, 'btn_gravar_exif') and self.session_logger.buffer:
             self.btn_gravar_exif.setEnabled(True)
             self.btn_publicar_inat.setEnabled(True)
+            self.btn_publicar_stamps.setEnabled(True)
             self.btn_gravar_exif.setVisible(True)
 
     def _ao_erro_api(self, erro_msg):
@@ -724,6 +726,12 @@ class JanelaPrincipal(QMainWindow):
         self.btn_publicar_inat.setEnabled(False)
         self.btn_publicar_inat.clicked.connect(self._publicar_inaturalist)
         self.worker_publicacao = None
+        self.btn_publicar_stamps = QPushButton("Publicar no iBirder Stamps")
+        self.btn_publicar_stamps.setToolTip("Publica a foto no seu álbum online iBirder Stamps")
+        self.btn_publicar_stamps.setCursor(Qt.PointingHandCursor)
+        self.btn_publicar_stamps.setEnabled(False)
+        self.btn_publicar_stamps.clicked.connect(self._publicar_stamps)
+        self.worker_stamps = None
 
         # 4. Blocos Geo e Audio (v1.6.25: Mapa em Card Padronizado)
         self.grupo_mapa_card = QFrame()
@@ -801,6 +809,7 @@ class JanelaPrincipal(QMainWindow):
             btn_nova=self.btn_nova,
             btn_gravar=self.btn_gravar_exif,
             btn_publicar=self.btn_publicar_inat,
+            btn_stamps=self.btn_publicar_stamps,
             mapa=self.grupo_mapa_card,
             geo=grupo_geo,
             sons=grupo_audio,
@@ -1569,6 +1578,7 @@ class JanelaPrincipal(QMainWindow):
             self.btn_ebird.setEnabled(True)
             self.btn_gravar_exif.setEnabled(True)
             self.btn_publicar_inat.setEnabled(True)
+            self.btn_publicar_stamps.setEnabled(True)
             self.btn_wiki.setVisible(True)
             self.btn_google.setVisible(True)
             self.btn_ebird.setVisible(True)
@@ -2008,6 +2018,7 @@ class JanelaPrincipal(QMainWindow):
         self.btn_ebird.setEnabled(False)
         self.btn_gravar_exif.setEnabled(False)
         self.btn_publicar_inat.setEnabled(False)
+        self.btn_publicar_stamps.setEnabled(False)
         self.btn_wiki.setVisible(True)
         self.btn_google.setVisible(True)
         self.btn_ebird.setVisible(True)
@@ -2221,6 +2232,112 @@ class JanelaPrincipal(QMainWindow):
         self.status_bar.showMessage("Publicação no iNaturalist não concluída.", 8000)
         DialogoAviso("Publicação não concluída", mensagem, self, tipo="erro").exec()
 
+    def _publicar_stamps(self):
+        """Publica a foto como figurinha WebP sem GPS no álbum online iBirder Stamps."""
+        from modules.step7_publicacao import inat_publicador
+        from modules.step8_stamps import cloudflare_client as cf
+        from modules.step8_stamps.stamps_worker import PublicarStampsWorker
+        from ui.dialogs.publicar_stamps_dialog import DialogoConfigurarStamps, DialogoPublicarStamps
+
+        def _stamps_configurado(cfg):
+            return bool(
+                (cfg.get("cloudflare_api_token") or "").strip()
+                and (cfg.get("cloudflare_account_id") or "").strip()
+                and (cfg.get("cloudflare_subdomain") or "").strip()
+                and (cfg.get("stamps_nome_album") or "").strip()
+            )
+
+        if not self.caminho_imagem_atual or not self.session_logger.buffer:
+            DialogoAviso("Sem Dados", "Identifique a ave antes de publicar.", self, tipo="info").exec()
+            return
+        if self.worker_stamps and self.worker_stamps.isRunning():
+            self.status_bar.showMessage("Publicação no iBirder Stamps em andamento...", 5000)
+            return
+        try:
+            inat_publicador.verificar_foto(self.caminho_imagem_atual)
+        except inat_publicador.ErroPublicacao as e:
+            DialogoAviso("Não é possível publicar", str(e), self, tipo="erro").exec()
+            return
+
+        config = carregar_config()
+        if not _stamps_configurado(config):
+            DialogoConfigurarStamps(self, config=config).exec()
+            config = carregar_config()
+            if not _stamps_configurado(config):
+                return
+
+        dados = self.session_logger.buffer[-1]
+        nome = dados.get("nome_cientifico") or self.especie_em_processamento
+        geo_sugerida, motivo = inat_publicador.sugerir_geoprivacidade(nome)
+        ocultar_sugerido = bool(config.get("stamps_ocultar_municipio_ameacadas", True)) and (
+            geo_sugerida == "obscured"
+        )
+        resumo = {
+            "nome_cientifico": nome,
+            "nome_comum": dados.get("nome_comum"),
+            "data": inat_publicador.ler_data_foto(self.caminho_imagem_atual),
+            "municipio": dados.get("municipio") or "",
+            "estado": dados.get("estado") or "",
+            "bioma": dados.get("bioma") or "",
+            "arquivo": Path(self.caminho_imagem_atual).name,
+        }
+
+        while True:
+            url_album = cf.url_album(
+                config.get("stamps_nome_album") or "ibirder-stamps",
+                config.get("cloudflare_subdomain") or "",
+            )
+            dialogo = DialogoPublicarStamps(
+                resumo,
+                url_album=url_album,
+                ocultar_sugerido=ocultar_sugerido,
+                motivo_sugestao=motivo,
+                parent=self,
+            )
+            if dialogo.exec():
+                break
+            if dialogo.pediu_configurar():
+                DialogoConfigurarStamps(self, config=config).exec()
+                config = carregar_config()
+                if not _stamps_configurado(config):
+                    return
+                continue
+            return
+
+        caminho = self.caminho_imagem_atual
+        self.btn_publicar_stamps.setEnabled(False)
+        self.worker_stamps = PublicarStampsWorker(
+            caminho,
+            dados,
+            nota=dialogo.nota(),
+            ocultar_municipio=dialogo.ocultar_municipio(),
+            data_foto=resumo["data"],
+            parent=self,
+        )
+        self.worker_stamps.progresso.connect(lambda texto: self.status_bar.showMessage(texto))
+        self.worker_stamps.concluido.connect(lambda r: self._ao_publicar_stamps(r, caminho))
+        self.worker_stamps.falhou.connect(self._ao_falhar_stamps)
+        self.worker_stamps.start()
+
+    def _ao_publicar_stamps(self, resultado, caminho):
+        self.btn_publicar_stamps.setEnabled(True)
+        registrado = EXIFManager().gravar_publicacao(caminho, "iBirderStamps", resultado["foto_id"])
+        numero = int(resultado.get("numero") or 0)
+        self.status_bar.showMessage(f"Publicado no iBirder Stamps: figurinha #{numero:03d}", 10000)
+        mensagem = f"Figurinha #{numero:03d} publicada no seu álbum iBirder Stamps."
+        if not registrado:
+            mensagem += " O registro da publicação não pôde ser gravado na foto."
+        DialogoAviso("Publicado no iBirder Stamps", mensagem, self, botoes=[
+            {"texto": "Fechar"},
+            {"texto": "Abrir álbum", "destaque": True,
+             "funcao": lambda: QDesktopServices.openUrl(QUrl(resultado["url"]))},
+        ]).exec()
+
+    def _ao_falhar_stamps(self, mensagem):
+        self.btn_publicar_stamps.setEnabled(True)
+        self.status_bar.showMessage("Publicação no iBirder Stamps não concluída.", 8000)
+        DialogoAviso("Publicação não concluída", mensagem, self, tipo="erro").exec()
+
     def _renomear_foto(self, renomeacao):
         """
         Renomeia a foto depois da gravação (os dados já estão salvos mesmo se falhar).
@@ -2279,6 +2396,8 @@ class JanelaPrincipal(QMainWindow):
             self.painel_cartoes.encerrar()
         if getattr(self, "worker_publicacao", None) and self.worker_publicacao.isRunning():
             self.worker_publicacao.wait(3000)  # envio em andamento: espera um pouco antes de fechar
+        if getattr(self, "worker_stamps", None) and self.worker_stamps.isRunning():
+            self.worker_stamps.wait(3000)
         if hasattr(self, 'session_logger'):
             self.session_logger.flush()
             self.session_logger.limpar_sessao()
