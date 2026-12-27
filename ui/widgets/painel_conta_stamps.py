@@ -238,10 +238,10 @@ class PainelContaStamps(QWidget):
         self.chk_noindex.setToolTip(
             "Adiciona a marcação noindex no álbum para evitar indexação por mecanismos de busca."
         )
-        self.chk_ocultar_ameacadas = QCheckBox("Ocultar município de espécies ameaçadas")
+        self.chk_ocultar_ameacadas = QCheckBox("Proteger localização de espécies ameaçadas")
         self.chk_ocultar_ameacadas.setChecked(True)
         self.chk_ocultar_ameacadas.setToolTip(
-            "Ao publicar aves ameaçadas ou do Anexo I da CITES, já deixa marcada a opção de ocultar o município."
+            "Ao publicar aves ameaçadas ou do Anexo I da CITES, já deixa marcada a proteção que oculta o município e o GPS exato."
         )
         linha_opcoes.addWidget(self.chk_noindex)
         linha_opcoes.addWidget(self.chk_ocultar_ameacadas)

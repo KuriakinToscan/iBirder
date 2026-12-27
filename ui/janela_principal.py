@@ -1912,6 +1912,7 @@ class JanelaPrincipal(QMainWindow):
             "municipio": geo.get("municipio"),
             "bioma": geo.get("bioma"),
             "endemismo": cons.get("endemismo"),
+            "ocorrencia_brasil": cons.get("ocorrencia_brasil"),
             "iucn_status": iucn.get("iucn_status"),
             "status_icmbio": cons.get("status_icmbio"),
             "categoria_icmbio": cons.get("categoria_icmbio"),
@@ -2233,9 +2234,10 @@ class JanelaPrincipal(QMainWindow):
         DialogoAviso("Publicação não concluída", mensagem, self, tipo="erro").exec()
 
     def _publicar_stamps(self):
-        """Publica a foto como figurinha WebP sem GPS no álbum online iBirder Stamps."""
+        """Publica a foto como figurinha WebP no álbum online iBirder Stamps (proteção inteligente de GPS)."""
         from modules.step7_publicacao import inat_publicador
         from modules.step8_stamps import cloudflare_client as cf
+        from modules.step8_stamps import stamps_album
         from modules.step8_stamps.stamps_worker import PublicarStampsWorker
         from ui.dialogs.publicar_stamps_dialog import DialogoConfigurarStamps, DialogoPublicarStamps
 
@@ -2247,7 +2249,12 @@ class JanelaPrincipal(QMainWindow):
                 and (cfg.get("stamps_nome_album") or "").strip()
             )
 
-        if not self.caminho_imagem_atual or not self.session_logger.buffer:
+        if not self.caminho_imagem_atual:
+            DialogoAviso("Sem Dados", "Identifique a ave antes de publicar.", self, tipo="info").exec()
+            return
+        dados_exif = stamps_album.dados_do_registro_exif(self.caminho_imagem_atual)
+        dados_sessao = self.session_logger.buffer[-1] if self.session_logger.buffer else {}
+        if not dados_sessao and not dados_exif.get("nome_cientifico"):
             DialogoAviso("Sem Dados", "Identifique a ave antes de publicar.", self, tipo="info").exec()
             return
         if self.worker_stamps and self.worker_stamps.isRunning():
@@ -2266,13 +2273,23 @@ class JanelaPrincipal(QMainWindow):
             if not _stamps_configurado(config):
                 return
 
-        dados = self.session_logger.buffer[-1]
+        dados = dict(dados_exif)
+        for chave, valor in dados_sessao.items():
+            if valor is not None and valor != "":
+                dados[chave] = valor
+        lat_atual = getattr(self, "lat_atual", None)
+        lon_atual = getattr(self, "lon_atual", None)
+        if lat_atual is not None and lon_atual is not None:
+            dados.setdefault("latitude", lat_atual)
+            dados.setdefault("longitude", lon_atual)
+
         nome = dados.get("nome_cientifico") or self.especie_em_processamento
         geo_sugerida, motivo = inat_publicador.sugerir_geoprivacidade(nome)
+        data_foto = inat_publicador.ler_data_foto(self.caminho_imagem_atual) or dados_exif.get("data_foto")
         resumo = {
             "nome_cientifico": nome,
             "nome_comum": dados.get("nome_comum"),
-            "data": inat_publicador.ler_data_foto(self.caminho_imagem_atual),
+            "data": data_foto,
             "municipio": dados.get("municipio") or "",
             "estado": dados.get("estado") or "",
             "bioma": dados.get("bioma") or "",
@@ -2313,6 +2330,7 @@ class JanelaPrincipal(QMainWindow):
             ocultar_municipio=dialogo.ocultar_municipio(),
             data_foto=resumo["data"],
             usar_como_capa=getattr(dialogo, "usar_como_capa", lambda: False)(),
+            favorita=getattr(dialogo, "favorita", lambda: False)(),
             parent=self,
         )
         self.worker_stamps.progresso.connect(lambda texto: self.status_bar.showMessage(texto))

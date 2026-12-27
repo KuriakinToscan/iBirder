@@ -136,6 +136,7 @@ class PublicarStampsWorker(QThread):
         ocultar_municipio=False,
         data_foto=None,
         usar_como_capa=False,
+        favorita=False,
         parent=None,
     ):
         super().__init__(parent)
@@ -145,6 +146,7 @@ class PublicarStampsWorker(QThread):
         self.ocultar_municipio = bool(ocultar_municipio)
         self.data_foto = data_foto
         self.usar_como_capa = bool(usar_como_capa)
+        self.favorita = bool(favorita)
 
     def run(self):
         try:
@@ -156,7 +158,12 @@ class PublicarStampsWorker(QThread):
             if not (token and account_id and subdominio):
                 raise cf.ErroCloudflare("Configure e crie seu álbum iBirder Stamps antes de publicar.")
 
-            self.progresso.emit("Preparando figurinha em WebP sem GPS...")
+            msg_prep = (
+                "Preparando figurinha em WebP com proteção de local..."
+                if self.ocultar_municipio
+                else "Preparando figurinha em WebP..."
+            )
+            self.progresso.emit(msg_prep)
             pasta = stamps_album.pasta_stamps()
             figurinha = stamps_album.adicionar_figurinha(
                 pasta,
@@ -165,6 +172,7 @@ class PublicarStampsWorker(QThread):
                 nota=self.nota,
                 ocultar_municipio=self.ocultar_municipio,
                 data_foto=self.data_foto,
+                favorita=self.favorita,
             )
 
             if self.usar_como_capa:

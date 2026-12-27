@@ -286,23 +286,40 @@ def test_configurar_espaco_servidor_ponta_a_ponta(tmp_path):
 
 def test_preparar_imagens_figurinha_redimensiona_e_remove_gps(tmp_path):
     foto = _criar_jpeg_com_gps(tmp_path / "papagaio.jpg", tamanho=(2400, 1600))
-    foto_id, thumb_bytes, hd_bytes = stamps_album.preparar_imagens_figurinha(foto)
 
+    # Pública (padrão): corrige orientação (6 -> rotacionado e Orientation=1) e preserva EXIF/GPS
+    foto_id, thumb_pub, hd_pub = stamps_album.preparar_imagens_figurinha(foto, preservar_gps=True)
     assert len(foto_id) == 12
-    with Image.open(io.BytesIO(thumb_bytes)) as t:
+    with Image.open(io.BytesIO(thumb_pub)) as t:
         assert t.format == "WEBP"
         assert max(t.size) <= stamps_album.LADO_THUMB
-        # Orientação 6 (90° CW) deve ter invertido largura/altura
+        assert t.height > t.width
+        assert t.getexif().get(0x0112) == 1
+        assert t.getexif().get_ifd(0x8825)
+    with Image.open(io.BytesIO(hd_pub)) as h:
+        assert h.format == "WEBP"
+        assert max(h.size) <= stamps_album.LADO_HD
+        assert h.height > h.width
+        assert h.getexif().get(0x0112) == 1
+        assert h.getexif().get_ifd(0x8825)
+
+    # Protegida: corrige orientação e remove totalmente EXIF, GPS e XMP
+    foto_id_prot, thumb_prot, hd_prot = stamps_album.preparar_imagens_figurinha(foto, preservar_gps=False)
+    assert foto_id_prot == foto_id
+    with Image.open(io.BytesIO(thumb_prot)) as t:
+        assert t.format == "WEBP"
+        assert max(t.size) <= stamps_album.LADO_THUMB
         assert t.height > t.width
         assert len(t.getexif()) == 0
-    with Image.open(io.BytesIO(hd_bytes)) as h:
+    with Image.open(io.BytesIO(hd_prot)) as h:
         assert h.format == "WEBP"
         assert max(h.size) <= stamps_album.LADO_HD
         assert h.height > h.width
         assert len(h.getexif()) == 0
-    assert b"GPS" not in thumb_bytes
-    assert b"GPS" not in hd_bytes
-    assert b"Exif" not in hd_bytes
+        assert not h.info.get("xmp")
+    assert b"GPS" not in thumb_prot
+    assert b"GPS" not in hd_prot
+    assert b"Exif" not in hd_prot
 
 
 def test_privacidade_especie_ameacada_vs_comum():
@@ -313,22 +330,30 @@ def test_privacidade_especie_ameacada_vs_comum():
     loc_ameacada = stamps_album.local_publico(
         {"municipio": "Gramado", "estado": "RS", "bioma": "Mata Atlântica", "latitude": -29.3, "longitude": -50.8},
         ocultar_municipio=True,
+        semente="semente-fixa",
     )
     assert loc_ameacada["municipio"] == ""
     assert loc_ameacada["estado"] == "RS"
     assert loc_ameacada["municipio_ocultado"] is True
+    assert loc_ameacada["gps_ocultado"] is True
+    assert loc_ameacada["precisao_gps"] == "aproximada"
     assert "latitude" not in loc_ameacada and "longitude" not in loc_ameacada
+    assert "lat_aprox" in loc_ameacada and "lon_aprox" in loc_ameacada
 
     geo_comum, _ = inat_publicador.sugerir_geoprivacidade("Turdus rufiventris")
     assert geo_comum == "open"
     loc_comum = stamps_album.local_publico(
-        {"municipio": "Curitiba", "estado": "PR", "bioma": "Mata Atlântica"},
+        {"municipio": "Curitiba", "estado": "PR", "bioma": "Mata Atlântica", "latitude": -25.43, "longitude": -49.27},
         ocultar_municipio=False,
     )
     assert loc_comum["municipio"] == "Curitiba"
+    assert loc_comum["latitude"] == -25.43
+    assert loc_comum["longitude"] == -49.27
+    assert loc_comum["gps_ocultado"] is False
+    assert loc_comum["precisao_gps"] == "exata"
 
-    especial, texto_esp = stamps_album.especie_especial({"categoria_icmbio": "EN"})
-    assert especial is True and "EN" in texto_esp
+    especial, texto_esp = stamps_album.especie_especial({"categoria_icmbio": "VU"})
+    assert especial is True and "VU" in texto_esp
 
 
 def test_adicionar_figurinha_dedup_e_gerar_bundle(tmp_path):
@@ -341,7 +366,8 @@ def test_adicionar_figurinha_dedup_e_gerar_bundle(tmp_path):
         "municipio": "Canela",
         "estado": "RS",
         "bioma": "Mata Atlântica",
-        "categoria_icmbio": "EN",
+        "categoria_icmbio": "VU",
+        "iucn_status": "Em Perigo (EN)",
         "latitude": -29.36,
         "longitude": -50.81,
     }
@@ -349,8 +375,11 @@ def test_adicionar_figurinha_dedup_e_gerar_bundle(tmp_path):
     item2 = stamps_album.adicionar_figurinha(pasta, foto, dados, nota="Nota atualizada", ocultar_municipio=True)
     assert item1["id"] == item2["id"]
     assert item1["numero"] == item2["numero"] == 1
+    assert item2["conservacao"]["mma_sigla"] == "VU"
+    assert item2["conservacao"]["iucn_sigla"] == "EN"
 
     album_salvo = stamps_album.carregar_album(pasta)
+    assert album_salvo["schema"] == stamps_album.VERSAO_SCHEMA
     assert len(album_salvo["figurinhas"]) == 1
     assert album_salvo["figurinhas"][0]["nota"] == "Nota atualizada"
 
@@ -361,14 +390,19 @@ def test_adicionar_figurinha_dedup_e_gerar_bundle(tmp_path):
         "/app.js",
         "/manifest.webmanifest",
         "/dados/album.json",
+        "/assets/mapa_brasil.json",
         f"/fotos/t/{item1['id']}.webp",
         f"/fotos/h/{item1['id']}.webp",
     }
     assert esperados.issubset(bundle.keys())
     assert b'content="noindex, nofollow"' in bundle["/index.html"]
-    dados_json = json.loads(bundle["/dados/album.json"].decode("utf-8"))
-    assert "latitude" not in bundle["/dados/album.json"].decode("utf-8")
+    json_str = bundle["/dados/album.json"].decode("utf-8")
+    dados_json = json.loads(json_str)
+    assert "latitude" not in json_str
+    assert "Canela" not in json_str
     assert dados_json["figurinhas"][0]["local"]["municipio"] == ""
+    assert dados_json["figurinhas"][0]["local"]["precisao_gps"] == "aproximada"
+    assert "lat_aprox" in dados_json["figurinhas"][0]["local"]
 
     bundle_indexavel = stamps_album.gerar_arquivos_album(pasta, noindex=False)
     assert b"noindex" not in bundle_indexavel["/index.html"]
@@ -607,9 +641,21 @@ def test_sentinelas_e_especie_especial_conservation_worker(tmp_path):
     )
     assert item["nome_comum"] == ""
     assert item["nome_ingles"] == ""
-    assert item["familia"] == ""
-    assert item["ordem"] == ""
+    assert item["familia"] == "Turdidae"
+    assert item["ordem"] == "Passeriformes"
     assert item["local"]["municipio"] == ""
+
+    item_desconhecido = stamps_album.adicionar_figurinha(
+        tmp_path / "stamps_desc",
+        foto,
+        {
+            "nome_cientifico": "Avis desconhecida",
+            "familia": "Desconhecida",
+            "ordem": "N/D",
+        },
+    )
+    assert item_desconhecido["familia"] == ""
+    assert item_desconhecido["ordem"] == ""
 
     assert stamps_album.especie_especial({"categoria_icmbio": "Em Perigo"}) == (True, "Ameaçada (MMA: EN)")
     assert stamps_album.especie_especial({"categoria_icmbio": "Vulnerável"}) == (True, "Ameaçada (MMA: VU)")
@@ -1194,13 +1240,27 @@ def test_preparar_definir_limpar_foto_capa(tmp_path):
 
 def test_gerar_bundle_todas_capas_assets_marca_e_privacidade(tmp_path):
     foto_fig = _criar_jpeg_com_gps(tmp_path / "ave.jpg", tamanho=(800, 600))
+    foto_prot = _criar_jpeg_com_gps(tmp_path / "ave_prot.jpg", tamanho=(760, 580))
     foto_capa = _criar_jpeg_com_gps(tmp_path / "minha_capa_secreta.jpg", tamanho=(1200, 800))
     pasta = tmp_path / "stamps"
 
-    stamps_album.adicionar_figurinha(
+    fig_pub = stamps_album.adicionar_figurinha(
         pasta,
         foto_fig,
         {"nome_cientifico": "Turdus rufiventris", "nome_comum": "Sabiá-laranjeira", "bioma": "Mata Atlântica"},
+        ocultar_municipio=False,
+    )
+    fig_prot = stamps_album.adicionar_figurinha(
+        pasta,
+        foto_prot,
+        {
+            "nome_cientifico": "Amazona vinacea",
+            "nome_comum": "Papagaio-de-peito-roxo",
+            "municipio": "Morretes",
+            "estado": "PR",
+            "bioma": "Mata Atlântica",
+        },
+        ocultar_municipio=True,
     )
     capa = stamps_album.definir_foto_capa(pasta, foto_capa, legenda="Minha foto própria", autor_foto="Ana")
 
@@ -1221,10 +1281,20 @@ def test_gerar_bundle_todas_capas_assets_marca_e_privacidade(tmp_path):
         assert dados["capa"]["foto_origem"] == "personalizada"
         assert dados["capa"]["legenda"] == "Legenda atualizada"
         assert "minha_capa_secreta" not in json_txt
+        assert "Morretes" not in json_txt
         assert str(tmp_path) not in json_txt
-        assert "latitude" not in json_txt
+
+        figs_por_id = {f["id"]: f for f in dados["figurinhas"]}
+        assert figs_por_id[fig_pub["id"]]["local"]["precisao_gps"] == "exata"
+        assert "latitude" in figs_por_id[fig_pub["id"]]["local"]
+        assert figs_por_id[fig_prot["id"]]["local"]["precisao_gps"] == "aproximada"
+        assert "latitude" not in figs_por_id[fig_prot["id"]]["local"]
+        assert "lat_aprox" in figs_por_id[fig_prot["id"]]["local"]
+        assert b"GPS" not in bundle[f"/{fig_prot['hd']}"]
+        assert b"GPS" not in bundle[f"/{capa['foto_hd']}"]
         assert f"/{capa['foto_hd']}" in bundle
         assert f"/{capa['foto_thumb']}" in bundle
+        assert "/assets/mapa_brasil.json" in bundle
         assert "/assets/Figtree-VariableFont_wght.ttf" in bundle
         for nome_svg in (
             "ibirder_lockup_horizontal_sem_slogan_claro.svg",
@@ -1466,5 +1536,253 @@ def test_fotos_capa_padrao_multiplas_fotos_e_anticache(tmp_path):
             assert params["capa_caminho"] == str(f1)
         finally:
             painel.close()
+
+
+# ------------------------------------------------------------ Página 2 / schema v2
+
+
+def test_pagina2_classificacao_endemismo_conservacao_e_selos():
+    # Endemismo não confunde "Não endêmico do Brasil" com "Endêmica"
+    assert stamps_album.extrair_endemismo({"endemismo": "Não endêmico do Brasil"}) == ("nativa", "Nativa")
+    assert stamps_album.extrair_endemismo({"ocorrencia_brasil": "Endêmica do Brasil"}) == (
+        "endemica",
+        "Endêmica do Brasil",
+    )
+    assert stamps_album.extrair_endemismo({"ocorrencia_brasil": "Introduzida"}) == ("introduzida", "Introduzida")
+
+    # Tipo de área separa biomas terrestres de costeira/marinha, água continental e exterior
+    assert stamps_album.classificar_tipo_area("Mata Atlântica") == ("bioma_terrestre", "Mata Atlântica")
+    assert stamps_album.classificar_tipo_area("Zona Econômica Exclusiva, 200 milhas") == (
+        "zona_costeira_marinha",
+        "Área costeira e marinha",
+    )
+    assert stamps_album.classificar_tipo_area("Massa Dagua Continental") == (
+        "agua_continental",
+        "Águas continentais",
+    )
+    assert stamps_album.classificar_tipo_area("Não mapeado", pais="Argentina") == ("exterior", "")
+
+    # CITES separado de ameacada; I/NC e CR (PEX) reconhecidos
+    c_i_nc = stamps_album.extrair_conservacao({"status_cites": "I/NC"})
+    assert c_i_nc["anexos_cites"] == ["I"]
+    assert c_i_nc["ameacada"] is False
+
+    c_pex = stamps_album.extrair_conservacao({"categoria_icmbio": "CR (PEX)"})
+    assert c_pex["mma_sigla"] == "CR (PEX)"
+    assert c_pex["ameacada"] is True
+
+    # Multi-selo sem short-circuit
+    selos_lear = stamps_album.selos_especiais(
+        {
+            "nome_cientifico": "Anodorhynchus leari",
+            "ocorrencia_brasil": "Endêmica do Brasil",
+            "iucn_status": "Em Perigo (EN)",
+        },
+        conservacao=stamps_album.extrair_conservacao(
+            {"nome_cientifico": "Anodorhynchus leari", "iucn_status": "Em Perigo (EN)"},
+            completar_listas=True,
+        ),
+    )
+    assert "Endêmica do Brasil" in selos_lear
+    assert "Ameaçada (MMA: EN)" in selos_lear
+    assert "Ameaçada (IUCN: EN)" in selos_lear
+    assert "CITES Anexo I" in selos_lear
+
+    selos_rourei = stamps_album.selos_especiais(
+        {
+            "nome_cientifico": "Nemosia rourei",
+            "ocorrencia_brasil": "Endêmica do Brasil",
+            "iucn_status": "Criticamente em Perigo (CR)",
+        },
+        conservacao=stamps_album.extrair_conservacao(
+            {"nome_cientifico": "Nemosia rourei", "iucn_status": "Criticamente em Perigo (CR)"},
+            completar_listas=True,
+        ),
+    )
+    assert "Endêmica do Brasil" in selos_rourei
+    assert "Ameaçada (MMA: CR)" in selos_rourei
+    assert "Ameaçada (IUCN: CR)" in selos_rourei
+
+    # Amazona vinacea: MMA real é VU (e IUCN EN, CITES I)
+    cons_vinacea = stamps_album.extrair_conservacao(
+        {"nome_cientifico": "Amazona vinacea", "iucn_status": "Em Perigo (EN)"},
+        completar_listas=True,
+    )
+    assert cons_vinacea["mma_sigla"] == "VU"
+    assert cons_vinacea["anexos_cites"] == ["I"]
+    selos_vinacea = stamps_album.selos_especiais(
+        {"nome_cientifico": "Amazona vinacea", "iucn_status": "Em Perigo (EN)"},
+        conservacao=cons_vinacea,
+    )
+    assert selos_vinacea == ["Ameaçada (MMA: VU)", "Ameaçada (IUCN: EN)", "CITES Anexo I"]
+
+
+def test_dados_exif_xmp_rank_superior_e_preserva_favorita(tmp_path):
+    foto = _criar_jpeg_com_gps(tmp_path / "exif_completa.jpg", tamanho=(400, 300))
+    pasta = tmp_path / "stamps_v2"
+
+    reg_falso = {
+        "dados": {
+            ("Taxonomia", "ScientificName"): "Amazona vinacea",
+            ("Taxonomia", "CommonName"): "Papagaio-de-peito-roxo",
+            ("Taxonomia", "Family"): "Psittacidae",
+            ("Taxonomia", "Order"): "Psittaciformes",
+            ("Geografia", "Country"): "Brasil",
+            ("Geografia", "State"): "PR",
+            ("Geografia", "City"): "Morretes",
+            ("Geografia", "Biome"): "Mata Atlântica",
+            ("Geografia", "Endemism"): "Não endêmico do Brasil",
+            ("Conservacao", "IUCN"): "Em Perigo (EN)",
+        }
+    }
+    with patch("modules.step8_stamps.stamps_album.registro_ibirder.ler_registro", return_value=reg_falso):
+        lidos = stamps_album.dados_do_registro_exif(foto)
+
+    assert lidos["nome_cientifico"] == "Amazona vinacea"
+    assert lidos["municipio"] == "Morretes"
+    assert lidos["ocorrencia_brasil"] == "Nativa"
+    assert lidos["data_foto"] == "2026-12-25 08:15:30"
+    assert "latitude" in lidos and "longitude" in lidos
+
+    # Republicar com favorita=None preserva favorita=True já salva
+    item1 = stamps_album.adicionar_figurinha(
+        pasta, foto, {"nome_cientifico": "Turdus rufiventris", "nome_comum": "Sabiá-laranjeira"}, favorita=True
+    )
+    assert item1["favorita"] is True
+    item2 = stamps_album.adicionar_figurinha(
+        pasta, foto, {"nome_cientifico": "Turdus rufiventris", "nome_comum": "Sabiá-laranjeira"}, favorita=None
+    )
+    assert item2["favorita"] is True
+
+    # rank familia/ordem zera genero
+    foto_fam = _criar_jpeg_com_gps(tmp_path / "familia.jpg", tamanho=(300, 200))
+    item_fam = stamps_album.adicionar_figurinha(
+        pasta, foto_fam, {"nome_cientifico": "Furnariidae", "rank": "familia"}
+    )
+    assert item_fam["rank"] == "familia"
+    assert item_fam["genero"] == ""
+
+    foto_ord = _criar_jpeg_com_gps(tmp_path / "ordem.jpg", tamanho=(300, 210))
+    item_ord = stamps_album.adicionar_figurinha(
+        pasta, foto_ord, {"nome_cientifico": "Passeriformes", "rank": "ordem"}
+    )
+    assert item_ord["rank"] == "ordem"
+    assert item_ord["genero"] == ""
+
+
+def test_dialogo_favorita_aviso_nota_e_publicacao_sem_sessao(tmp_path):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtWidgets import QApplication, QPushButton
+    from types import SimpleNamespace
+    from ui import janela_principal as jp
+    from ui.dialogs.publicar_stamps_dialog import DialogoPublicarStamps
+
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+
+    dlg = DialogoPublicarStamps(
+        {
+            "nome_cientifico": "Amazona vinacea",
+            "nome_comum": "Papagaio-de-peito-roxo",
+            "municipio": "São José",
+            "estado": "SC",
+            "bioma": "Mata Atlântica",
+            "arquivo": "papagaio.jpg",
+        },
+        ocultar_sugerido=True,
+        motivo_sugestao="MMA: VU",
+    )
+    try:
+        assert dlg.favorita() is False
+        dlg.chk_favorita.setChecked(True)
+        assert dlg.favorita() is True
+        assert "município ocultado" in dlg.lbl_local.text()
+        assert dlg.lbl_aviso_nota.isHidden() is True
+        # Detecção sem acento e case-insensitive
+        dlg.txt_nota.setPlainText("Visto em sao jose ao amanhecer")
+        assert dlg.lbl_aviso_nota.isHidden() is False
+        dlg.chk_ocultar_municipio.setChecked(False)
+        assert dlg.lbl_aviso_nota.isHidden() is True
+    finally:
+        dlg.close()
+
+    # _publicar_stamps publica foto já processada mesmo com session_logger.buffer vazio
+    foto = _criar_jpeg_com_gps(tmp_path / "antiga.jpg", tamanho=(400, 300))
+    capturado = {}
+
+    class _DlgFalso:
+        def __init__(self, resumo, **_kw):
+            capturado["resumo"] = resumo
+
+        def exec(self):
+            return True
+
+        def nota(self):
+            return "Foto antiga"
+
+        def ocultar_municipio(self):
+            return True
+
+        def usar_como_capa(self):
+            return False
+
+        def favorita(self):
+            return True
+
+    class _WorkerFalso:
+        def __init__(self, caminho, dados, **kw):
+            capturado["caminho"] = caminho
+            capturado["dados"] = dados
+            capturado["kw"] = kw
+            self.progresso = SimpleNamespace(connect=lambda *_a: None)
+            self.concluido = SimpleNamespace(connect=lambda *_a: None)
+            self.falhou = SimpleNamespace(connect=lambda *_a: None)
+
+        def isRunning(self):
+            return False
+
+        def start(self):
+            capturado["iniciou"] = True
+
+    janela_falsa = SimpleNamespace(
+        caminho_imagem_atual=str(foto),
+        session_logger=SimpleNamespace(buffer=[]),
+        worker_stamps=None,
+        especie_em_processamento="",
+        status_bar=SimpleNamespace(showMessage=lambda *_a: None),
+        btn_publicar_stamps=QPushButton("Publicar no iBirder Stamps"),
+        _ao_publicar_stamps=lambda *_a: None,
+        _ao_falhar_stamps=lambda *_a: None,
+    )
+    cfg = {
+        "cloudflare_api_token": "tok_ok",
+        "cloudflare_account_id": "acc_ok",
+        "cloudflare_subdomain": "aves-ok",
+        "stamps_nome_album": "meu-album",
+    }
+    exif_simulado = {
+        "nome_cientifico": "Amazona vinacea",
+        "nome_comum": "Papagaio-de-peito-roxo",
+        "municipio": "Morretes",
+        "estado": "PR",
+        "bioma": "Mata Atlântica",
+        "data_foto": "2025-05-10 07:30:00",
+        "latitude": -25.47,
+        "longitude": -48.83,
+    }
+    with (
+        patch("modules.step8_stamps.stamps_album.dados_do_registro_exif", return_value=exif_simulado),
+        patch("ui.janela_principal.carregar_config", return_value=cfg),
+        patch("ui.dialogs.publicar_stamps_dialog.DialogoPublicarStamps", _DlgFalso),
+        patch("modules.step8_stamps.stamps_worker.PublicarStampsWorker", _WorkerFalso),
+    ):
+        jp.JanelaPrincipal._publicar_stamps(janela_falsa)
+
+    assert capturado["iniciou"] is True
+    assert capturado["resumo"]["nome_cientifico"] == "Amazona vinacea"
+    assert capturado["resumo"]["municipio"] == "Morretes"
+    assert capturado["kw"]["favorita"] is True
+    assert capturado["kw"]["ocultar_municipio"] is True
+
 
 

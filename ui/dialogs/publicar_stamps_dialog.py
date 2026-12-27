@@ -100,8 +100,8 @@ class DialogoPublicarStamps(BaseDialog):
         self.main_layout.addWidget(titulo)
 
         aviso = QLabel(
-            "A foto será otimizada em WebP sem dados EXIF nem coordenadas de GPS e publicada "
-            "no seu álbum iBirder Stamps."
+            "A foto será otimizada em WebP e publicada no seu álbum iBirder Stamps. "
+            "Quando a proteção de localização estiver marcada, o município e o GPS exato são ocultados."
         )
         aviso.setWordWrap(True)
         StyleManager.estilizar(aviso, "color: var(--texto_secundario);")
@@ -140,7 +140,7 @@ class DialogoPublicarStamps(BaseDialog):
             )
             form.addRow("Álbum:", lbl_album)
 
-        self.chk_ocultar_municipio = QCheckBox("Ocultar município no álbum")
+        self.chk_ocultar_municipio = QCheckBox("Proteger localização (ocultar município e GPS exato)")
         self.chk_ocultar_municipio.setChecked(bool(ocultar_sugerido))
         self.chk_ocultar_municipio.toggled.connect(self._atualizar_local)
         form.addRow("", self.chk_ocultar_municipio)
@@ -156,6 +156,13 @@ class DialogoPublicarStamps(BaseDialog):
             StyleManager.estilizar(sugestao, "color: var(--texto_secundario); font-size: 12px;")
             form.addRow("", sugestao)
 
+        self.chk_favorita = QCheckBox("Destacar como figurinha favorita")
+        self.chk_favorita.setChecked(False)
+        self.chk_favorita.setToolTip(
+            "Inclui esta foto no grupo de favoritas em Figurinhas premiadas."
+        )
+        form.addRow("", self.chk_favorita)
+
         self.chk_usar_como_capa = QCheckBox("Usar esta foto como capa do álbum")
         self.chk_usar_como_capa.setChecked(False)
         self.chk_usar_como_capa.setToolTip(
@@ -166,7 +173,14 @@ class DialogoPublicarStamps(BaseDialog):
         self.txt_nota = QPlainTextEdit()
         self.txt_nota.setPlaceholderText("Nota opcional sobre o registro")
         self.txt_nota.setFixedHeight(70)
+        self.txt_nota.textChanged.connect(self._verificar_nota_privacidade)
         form.addRow("Observação:", self.txt_nota)
+
+        self.lbl_aviso_nota = QLabel("")
+        self.lbl_aviso_nota.setWordWrap(True)
+        self.lbl_aviso_nota.setVisible(False)
+        StyleManager.estilizar(self.lbl_aviso_nota, "color: var(--alerta_texto); font-size: 12px;")
+        form.addRow("", self.lbl_aviso_nota)
         self.main_layout.addLayout(form)
 
         self._atualizar_local()
@@ -190,6 +204,14 @@ class DialogoPublicarStamps(BaseDialog):
 
         self.btn_cancelar.clicked.connect(self.reject)
         self.btn_publicar.clicked.connect(self.accept)
+
+    @staticmethod
+    def _normalizar_busca(texto):
+        import unicodedata
+
+        return "".join(
+            ch for ch in unicodedata.normalize("NFD", str(texto or "")) if unicodedata.category(ch) != "Mn"
+        ).lower().strip()
 
     @staticmethod
     def _valor(texto_html):
@@ -227,6 +249,20 @@ class DialogoPublicarStamps(BaseDialog):
         elif not texto:
             texto = "Sem localização pública informada."
         self.lbl_local.setText(texto)
+        self._verificar_nota_privacidade()
+
+    def _verificar_nota_privacidade(self):
+        municipio = limpar_campo(self._resumo.get("municipio"))
+        ocultar = self.chk_ocultar_municipio.isChecked()
+        nota_norm = self._normalizar_busca(self.txt_nota.toPlainText())
+        mun_norm = self._normalizar_busca(municipio)
+        if ocultar and mun_norm and len(mun_norm) >= 3 and mun_norm in nota_norm:
+            self.lbl_aviso_nota.setText(
+                f"Atenção: sua observação cita “{municipio}”, que está ocultado pela proteção de localização."
+            )
+            self.lbl_aviso_nota.setVisible(True)
+        else:
+            self.lbl_aviso_nota.setVisible(False)
 
     def _ao_pedir_configurar(self):
         self._pediu_configurar = True
@@ -234,6 +270,9 @@ class DialogoPublicarStamps(BaseDialog):
 
     def ocultar_municipio(self) -> bool:
         return self.chk_ocultar_municipio.isChecked()
+
+    def favorita(self) -> bool:
+        return self.chk_favorita.isChecked()
 
     def usar_como_capa(self) -> bool:
         return self.chk_usar_como_capa.isChecked()

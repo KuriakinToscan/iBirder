@@ -15,18 +15,22 @@
 #  junto com este programa. Se não, veja <https://www.gnu.org/licenses/>.
 
 """
-Gerador local do álbum estático iBirder Stamps (HTML5 + CSS3 + JS + WebP sem GPS).
+Gerador local do álbum estático iBirder Stamps (HTML5 + CSS3 + JS + WebP).
 
 Mantém os arquivos em ``BASE_DIR/stamps/``:
-  - ``album.json``: metadados públicos das figurinhas coladas e da capa
+  - ``album.json``: metadados públicos das figurinhas coladas e da capa (schema v2)
   - ``fotos/t/<id>.webp``: miniaturas (lado maior <= 440 px)
   - ``fotos/h/<id>.webp``: fotos HD (lado maior <= 1920 px)
   - ``fotos/capa/<id>_t.webp`` e ``fotos/capa/<id>_h.webp``: 1 a 3 fotos de capa próprias
 
-As imagens exportadas nunca recebem dados EXIF nem coordenadas de GPS. O site gerado
-reproduz fielmente os 5 mockups aprovados (com as fotografias de aves padrão em
-``assets/stamps_capas/``), permite trocar estilo e fotos de capa quando o usuário quiser
-e funciona em smartphones, tablets, PCs e Smart TVs.
+Política de GPS (Opção 1 — proteção inteligente):
+  - Fotos públicas (espécies não ameaçadas, ou quando o usuário desmarcar a proteção):
+    preservam ``latitude``/``longitude`` exatas no ``album.json`` e mantêm EXIF/GPS
+    (com ``Orientation=1``) e XMP nas cópias WebP.
+  - Fotos protegidas (sugerido para espécies ameaçadas MMA 148/2022, CITES Anexo I ou
+    táxons superiores com espécie sensível): ocultam o município, ofuscam as coordenadas
+    no ``album.json`` (~20 km, determinístico) e removem todo EXIF/GPS/XMP dos WebPs.
+  - Fotos de capa personalizadas sempre saem sem EXIF/GPS.
 
 Sem Qt: funções puras testáveis offline.
 """
@@ -40,12 +44,16 @@ import os
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Iterable, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from core.paths import APP_DIR, BASE_DIR
-from modules.step8_stamps import stamps_web
+from modules.step1_identity import hierarquia
+from modules.step3_geography import listas_conservacao
+from modules.step6_persistence import registro_ibirder
+from modules.step7_publicacao import inat_publicador
+from modules.step8_stamps import mapa_biomas, stamps_web
 
 LADO_THUMB = 440
 QUALIDADE_THUMB = 78
@@ -59,7 +67,7 @@ QUALIDADE_CAPA_HD = 86
 
 MAX_FOTOS_CAPA = 3
 
-VERSAO_SCHEMA = 1
+VERSAO_SCHEMA = 2
 ARQUIVO_ALBUM = "album.json"
 
 CAPA_PADRAO = "mosaico"
@@ -124,12 +132,54 @@ _RE_METADATA_SVG = re.compile(r"<metadata\b[^>]*>.*?</metadata>", re.IGNORECASE 
 
 _CATEGORIAS_AMEACADAS = {"CR", "CR (PEX)", "EN", "VU"}
 _CATEGORIAS_EXTENSO = (
+    ("criticamente em perigo (provavelmente extinta)", "CR (PEX)"),
+    ("provavelmente extinta", "CR (PEX)"),
     ("criticamente em perigo", "CR"),
+    ("extinta na natureza", "EW"),
+    ("regionalmente extinta", "RE"),
     ("em perigo", "EN"),
     ("vulnerável", "VU"),
     ("vulneravel", "VU"),
+    ("quase ameaçada", "NT"),
+    ("quase ameacada", "NT"),
+    ("pouco preocupante", "LC"),
+    ("dados insuficientes", "DD"),
+    ("não avaliada", "NE"),
+    ("nao avaliada", "NE"),
+    ("extinta", "EX"),
 )
-_RE_CITES_ANEXO_I = re.compile(r"\bAnexos?\s+I(?:\b|\s+e\b)")
+_TEXTO_POR_SIGLA_MMA = {
+    "CR (PEX)": "Criticamente em Perigo (CR (PEX))",
+    "CR": "Criticamente em Perigo (CR)",
+    "EN": "Em Perigo (EN)",
+    "VU": "Vulnerável (VU)",
+    "EW": "Extinta na Natureza (EW)",
+    "EX": "Extinta (EX)",
+    "RE": "Regionalmente Extinta (RE)",
+}
+_TEXTO_POR_SIGLA_IUCN = {
+    "CR": "Criticamente em Perigo (CR)",
+    "EN": "Em Perigo (EN)",
+    "VU": "Vulnerável (VU)",
+    "NT": "Quase Ameaçada (NT)",
+    "LC": "Pouco Preocupante (LC)",
+    "EW": "Extinta na Natureza (EW)",
+    "EX": "Extinta (EX)",
+    "DD": "Dados Insuficientes (DD)",
+    "NE": "Não Avaliada (NE)",
+}
+_SIGLAS_RISCO_MMA = {"CR (PEX)", "CR", "EN", "VU", "EW", "EX", "RE"}
+_SIGLAS_RISCO_IUCN = {"CR", "EN", "VU", "EW", "EX"}
+_BIOMAS_TERRESTRES_IBGE = {
+    "amazônia": "Amazônia",
+    "amazonia": "Amazônia",
+    "caatinga": "Caatinga",
+    "cerrado": "Cerrado",
+    "mata atlântica": "Mata Atlântica",
+    "mata atlantica": "Mata Atlântica",
+    "pampa": "Pampa",
+    "pantanal": "Pantanal",
+}
 _VALORES_AUSENTES = {
     "",
     "-",
@@ -147,6 +197,15 @@ _VALORES_AUSENTES = {
     "nao encontrado",
     "não disponível",
     "nao disponivel",
+    "fora de área mapeada",
+    "fora de area mapeada",
+    "dados de bioma não carregados",
+    "dados de bioma nao carregados",
+    "erro no processamento",
+    "não identificado",
+    "nao identificado",
+    "não identificada",
+    "nao identificada",
 }
 
 
@@ -167,26 +226,212 @@ def pasta_stamps(base_dir=None) -> Path:
     return Path(base_dir or BASE_DIR) / "stamps"
 
 
-def _converter_webp(img: Image.Image, max_lado: int, qualidade: int) -> bytes:
+def _racional_para_float(valor) -> Optional[float]:
+    if valor is None:
+        return None
+    if hasattr(valor, "numerator") and hasattr(valor, "denominator"):
+        denom = float(valor.denominator)
+        return float(valor.numerator) / denom if denom else None
+    if isinstance(valor, tuple) and len(valor) == 2:
+        denom = float(valor[1])
+        return float(valor[0]) / denom if denom else None
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+def _dms_para_decimal(dms, ref) -> Optional[float]:
+    if dms is None:
+        return None
+    if isinstance(dms, (int, float)):
+        dec = float(dms)
+    elif hasattr(dms, "__len__") and len(dms) == 3:
+        g = _racional_para_float(dms[0])
+        m = _racional_para_float(dms[1])
+        s = _racional_para_float(dms[2])
+        if g is None or m is None or s is None:
+            return None
+        dec = g + m / 60.0 + s / 3600.0
+    else:
+        return None
+    ref_s = str(ref or "").strip().upper()
+    if ref_s in ("S", "W", "O"):
+        dec = -abs(dec)
+    return dec
+
+
+def _coord_valida(lat, lon) -> Tuple[Optional[float], Optional[float]]:
+    try:
+        la = float(lat)
+        lo = float(lon)
+    except (TypeError, ValueError):
+        return None, None
+    if not (-90.0 <= la <= 90.0 and -180.0 <= lo <= 180.0):
+        return None, None
+    if abs(la) < 1e-7 and abs(lo) < 1e-7:
+        return None, None
+    return la, lo
+
+
+def ler_gps_foto(caminho_foto) -> Tuple[Optional[float], Optional[float]]:
+    """Lê (latitude, longitude) decimais do EXIF da foto original, ou (None, None)."""
+    try:
+        with Image.open(caminho_foto) as img:
+            exif = img.getexif()
+            gps_ifd = exif.get_ifd(0x8825) if exif else {}
+            if not gps_ifd:
+                return None, None
+            lat = _dms_para_decimal(gps_ifd.get(2), gps_ifd.get(1))
+            lon = _dms_para_decimal(gps_ifd.get(4), gps_ifd.get(3))
+            return _coord_valida(lat, lon)
+    except Exception:
+        return None, None
+
+
+def ofuscar_coordenadas(lat: float, lon: float, semente: str) -> Tuple[float, float]:
+    """
+    Desloca coordenadas de forma determinística em até ~0,10° (~11 km por eixo,
+    área de ~20 km como o modo 'obscured' do iNaturalist), garantindo distância >= 0,025°.
+    """
+    digest = hashlib.sha256(str(semente or "").encode("utf-8")).digest()
+
+    def _offset(b0: int, b1: int) -> float:
+        u = int.from_bytes(bytes((b0, b1)), "big") / 65535.0
+        mag = 0.025 + u * 0.075
+        return mag if (b0 % 2 == 0) else -mag
+
+    dlat = _offset(digest[0], digest[1])
+    dlon = _offset(digest[2], digest[3])
+    nova_lat = max(-89.9, min(89.9, lat + dlat))
+    nova_lon = max(-179.9, min(179.9, lon + dlon))
+    return round(nova_lat, 2), round(nova_lon, 2)
+
+
+def dados_do_registro_exif(caminho_foto) -> dict:
+    """
+    Extrai os metadados já gravados no EXIF/XMP pelo iBirder (sem ExifTool e sem internet),
+    permitindo publicar fotos já processadas anteriormente com todos os eixos da Página 2.
+    """
+    dados: dict = {}
+    caminho = Path(caminho_foto)
+    if not caminho.is_file():
+        return dados
+
+    registro = registro_ibirder.ler_registro(caminho)
+    if registro and isinstance(registro.get("dados"), dict):
+        d = registro["dados"]
+        mapeamento = {
+            ("Taxonomia", "ScientificName"): "nome_cientifico",
+            ("Taxonomia", "CommonName"): "nome_comum",
+            ("Taxonomia", "EnglishName"): "nome_ingles",
+            ("Taxonomia", "Genus"): "genero",
+            ("Taxonomia", "Family"): "familia",
+            ("Taxonomia", "Order"): "ordem",
+            ("Taxonomia", "Class"): "classe",
+            ("Geografia", "Country"): "pais",
+            ("Geografia", "State"): "estado",
+            ("Geografia", "City"): "municipio",
+            ("Geografia", "Biome"): "bioma",
+            ("Geografia", "Endemism"): "endemismo",
+            ("Conservacao", "IUCN"): "iucn_status",
+            ("Conservacao", "Brasil"): "categoria_icmbio",
+            ("Conservacao", "CITES"): "status_cites",
+        }
+        for chave_xmp, chave_dict in mapeamento.items():
+            val = d.get(chave_xmp)
+            if val:
+                dados[chave_dict] = val
+        rank_inat = str(d.get(("Taxonomia", "Rank")) or "").strip().lower()
+        if rank_inat in hierarquia.RANK_DE_INAT:
+            dados["rank"] = hierarquia.RANK_DE_INAT[rank_inat]
+        end_txt = str(dados.get("endemismo") or "").lower()
+        if "endêmic" in end_txt or "endemic" in end_txt:
+            if "não " in end_txt or "nao " in end_txt:
+                dados["ocorrencia_brasil"] = "Nativa"
+            else:
+                dados["ocorrencia_brasil"] = "Endêmica do Brasil"
+
+    data = inat_publicador.ler_data_foto(caminho)
+    if data:
+        dados["data_foto"] = data
+
+    lat, lon = ler_gps_foto(caminho)
+    if lat is not None and lon is not None:
+        dados["latitude"] = lat
+        dados["longitude"] = lon
+    return dados
+
+
+def _converter_webp(
+    img: Image.Image,
+    max_lado: int,
+    qualidade: int,
+    exif_bytes: Optional[bytes] = None,
+    xmp_bytes: Optional[bytes] = None,
+) -> bytes:
     copia = img.copy()
     copia.thumbnail((max_lado, max_lado), Image.Resampling.LANCZOS)
     buffer = io.BytesIO()
-    # Não passar exif= remove GPS e demais metadados sensíveis da cópia web
-    copia.save(buffer, format="WEBP", quality=qualidade, method=4)
+    opcoes = {"format": "WEBP", "quality": qualidade, "method": 4}
+    if exif_bytes:
+        opcoes["exif"] = exif_bytes
+    if xmp_bytes:
+        opcoes["xmp"] = xmp_bytes
+    copia.save(buffer, **opcoes)
     return buffer.getvalue()
 
 
-def preparar_imagens_figurinha(caminho_foto) -> Tuple[str, bytes, bytes]:
+def _extrair_exif_xmp_preservaveis(img: Image.Image) -> Tuple[Optional[bytes], Optional[bytes]]:
+    exif_bytes = None
+    xmp_bytes = None
+    try:
+        exif = img.getexif()
+        if exif and len(exif) > 0:
+            # Após exif_transpose(), os pixels já estão na orientação correta:
+            # forçar Orientation=1 evita que navegadores rotacionem a foto duas vezes.
+            exif[0x0112] = 1
+            bruto_exif = exif.tobytes()
+            if bruto_exif and len(bruto_exif) <= 65536:
+                exif_bytes = bruto_exif
+    except Exception:
+        exif_bytes = None
+
+    xmp = img.info.get("xmp")
+    if isinstance(xmp, str):
+        xmp_bytes = xmp.encode("utf-8", errors="ignore")
+    elif isinstance(xmp, (bytes, bytearray)):
+        xmp_bytes = bytes(xmp)
+    return exif_bytes, xmp_bytes
+
+
+def preparar_imagens_figurinha(
+    caminho_foto,
+    preservar_gps: bool = True,
+) -> Tuple[str, bytes, bytes]:
     """
-    Lê a foto original e devolve (foto_id, webp_miniatura, webp_hd), sem EXIF nem GPS.
-    O ``foto_id`` deriva do SHA-256 do conteúdo original para evitar duplicação e reenvios.
+    Lê a foto original e devolve (foto_id, webp_miniatura, webp_hd).
+    - ``preservar_gps=True`` (fotos públicas): mantém EXIF/GPS (com Orientation=1) e XMP.
+    - ``preservar_gps=False`` (fotos protegidas): remove totalmente EXIF, GPS e XMP.
     """
     bruto = Path(caminho_foto).read_bytes()
     foto_id = hashlib.sha256(bruto).hexdigest()[:12]
     with Image.open(io.BytesIO(bruto)) as img:
         corrigida = ImageOps.exif_transpose(img).convert("RGB")
-        thumb = _converter_webp(corrigida, LADO_THUMB, QUALIDADE_THUMB)
-        hd = _converter_webp(corrigida, LADO_HD, QUALIDADE_HD)
+        exif_bytes, xmp_bytes = _extrair_exif_xmp_preservaveis(img) if preservar_gps else (None, None)
+        thumb = _converter_webp(
+            corrigida,
+            LADO_THUMB,
+            QUALIDADE_THUMB,
+            exif_bytes=exif_bytes if preservar_gps else None,
+        )
+        hd = _converter_webp(
+            corrigida,
+            LADO_HD,
+            QUALIDADE_HD,
+            exif_bytes=exif_bytes if preservar_gps else None,
+            xmp_bytes=xmp_bytes if preservar_gps else None,
+        )
     return foto_id, thumb, hd
 
 
@@ -224,26 +469,47 @@ def _limpar_arquivos_capa_antigos(pasta: Path, manter_ids: Iterable[str] = ()) -
             pass
 
 
-def local_publico(dados: dict, ocultar_municipio: bool = False) -> dict:
-    """Extrai apenas dados públicos de localização (nunca inclui latitude/longitude)."""
-    dados = dados or {}
-    municipio = "" if ocultar_municipio else limpar_campo(dados.get("municipio"))
-    return {
-        "pais": limpar_campo(dados.get("pais")),
-        "estado": limpar_campo(dados.get("estado")),
-        "municipio": municipio,
-        "bioma": limpar_campo(dados.get("bioma")),
-        "municipio_ocultado": bool(ocultar_municipio),
-    }
+def classificar_tipo_area(bioma: str, pais: str = "") -> Tuple[str, str]:
+    """
+    Separa os 6 biomas terrestres oficiais do IBGE das áreas costeiras/marinhas,
+    águas continentais e registros no exterior.
+    """
+    bio_limpo = limpar_campo(bioma)
+    bio_low = bio_limpo.lower()
+    if bio_low in _BIOMAS_TERRESTRES_IBGE:
+        return "bioma_terrestre", _BIOMAS_TERRESTRES_IBGE[bio_low]
+    if "massa dagua costeira" in bio_low or "zona econômica exclusiva" in bio_low or "zona economica exclusiva" in bio_low:
+        return "zona_costeira_marinha", "Área costeira e marinha"
+    if "massa dagua continental" in bio_low:
+        return "agua_continental", "Águas continentais"
+    if bio_limpo:
+        return "bioma_terrestre", bio_limpo
+    pais_low = limpar_campo(pais).lower()
+    if pais_low and pais_low not in ("brasil", "brazil"):
+        return "exterior", ""
+    return "nao_mapeado", ""
 
 
-def especie_especial(dados: dict) -> Tuple[bool, str]:
-    """Indica se a figurinha recebe selo especial (endêmica do Brasil ou ameaçada)."""
+def extrair_endemismo(dados: dict) -> Tuple[str, str]:
+    """Devolve (codigo, rotulo) de endemismo sem confundir 'Não endêmico' com 'Endêmica'."""
     dados = dados or {}
-    endemismo = str(dados.get("endemismo") or "").strip().lower()
+    end_raw = str(dados.get("endemismo") or "").strip().lower()
     ocorrencia = str(dados.get("ocorrencia_brasil") or "").strip().lower()
+
+    negativo = (
+        end_raw in ("não", "nao", "no", "false")
+        or "não endêmic" in end_raw
+        or "nao endemic" in end_raw
+        or "não endêmic" in ocorrencia
+        or "nao endemic" in ocorrencia
+    )
+    if negativo:
+        if "introduz" in ocorrencia or "introduz" in end_raw:
+            return "introduzida", "Introduzida"
+        return "nativa", "Nativa"
+
     if (
-        endemismo in (
+        end_raw in (
             "sim",
             "yes",
             "true",
@@ -256,32 +522,180 @@ def especie_especial(dados: dict) -> Tuple[bool, str]:
         or "endêmic" in ocorrencia
         or "endemic" in ocorrencia
     ):
-        return True, "Endêmica do Brasil"
+        return "endemica", "Endêmica do Brasil"
+    if "introduz" in ocorrencia or "introduz" in end_raw:
+        return "introduzida", "Introduzida"
+    if "nativ" in ocorrencia or "nativ" in end_raw:
+        return "nativa", "Nativa"
+    return "", ""
 
+
+def _extrair_sigla_mma(dados: dict) -> str:
     categoria_raw = str(dados.get("categoria_icmbio") or "").strip()
     categoria = categoria_raw.upper()
-    if categoria in _CATEGORIAS_AMEACADAS:
-        return True, f"Ameaçada (MMA: {categoria})"
-    categoria_lower = categoria_raw.lower()
-    for termo, sigla in _CATEGORIAS_EXTENSO:
-        if termo in categoria_lower:
-            return True, f"Ameaçada (MMA: {sigla})"
+    if categoria in _SIGLAS_RISCO_MMA:
+        return categoria
+    cat_low = categoria_raw.lower()
+    if cat_low:
+        for termo, sigla in _CATEGORIAS_EXTENSO:
+            if termo in cat_low and sigla in _SIGLAS_RISCO_MMA:
+                return sigla
 
     status_icmbio = str(dados.get("status_icmbio") or "").strip()
-    status_lower = status_icmbio.lower()
-    if status_icmbio and not status_lower.startswith(("não ameaçada", "nao ameacada")):
-        for sigla in ("CR (PEX)", "CR", "EN", "VU"):
-            if f"({sigla})" in status_icmbio.upper():
-                return True, f"Ameaçada (MMA: {sigla})"
+    status_low = status_icmbio.lower()
+    if status_icmbio and not status_low.startswith(("não ameaçada", "nao ameacada")):
+        status_up = status_icmbio.upper()
+        for sigla in ("CR (PEX)", "CR", "EN", "VU", "EW", "EX", "RE"):
+            if f"({sigla})" in status_up or status_up == sigla:
+                return sigla
+    return ""
 
-    cites = str(dados.get("status_cites") or "").strip()
-    if _RE_CITES_ANEXO_I.search(cites):
+
+def _extrair_sigla_iucn(dados: dict) -> str:
+    iucn = str(dados.get("iucn_status") or "").strip().upper()
+    if not iucn:
+        return ""
+    for sigla in ("CR", "EN", "VU", "NT", "LC", "EW", "EX", "DD", "NE"):
+        if f"({sigla})" in iucn or iucn == sigla:
+            return sigla
+    iucn_low = iucn.lower()
+    for termo, sigla in _CATEGORIAS_EXTENSO:
+        if termo in iucn_low and sigla in _TEXTO_POR_SIGLA_IUCN:
+            return sigla
+    return ""
+
+
+def _extrair_anexos_cites(cites_raw: str) -> List[str]:
+    texto = str(cites_raw or "").strip().upper()
+    if not texto or "NÃO LISTAD" in texto or "NAO LISTAD" in texto or "NÃO DISPON" in texto:
+        return []
+    achados = []
+    # Aceita "Anexo I", "Anexos I e II (varia por população)", "I/NC", "I/II", "III"
+    limpo = re.sub(r"\b(?:ANEXOS?|DA|CITES|VARIA|POR|POPULAÇÃO|POPULACAO|ALGUMAS|POPULAÇÕES|NÃO|LISTADAS?|E)\b", " ", texto)
+    for token in re.split(r"[\s/,;()]+", limpo):
+        if token in ("III", "II", "I") and token not in achados:
+            achados.append(token)
+    ordem = {"I": 0, "II": 1, "III": 2}
+    achados.sort(key=lambda x: ordem.get(x, 9))
+    return achados
+
+
+def extrair_conservacao(dados: dict, completar_listas: bool = False) -> dict:
+    """
+    Estrutura status nacional (MMA 148/2022), global (IUCN) e CITES separando
+    explicitamente risco de extinção de controle de comércio internacional.
+    """
+    dados = dict(dados or {})
+    nome_sci = str(dados.get("nome_cientifico") or "").strip()
+    rank = str(dados.get("rank") or (hierarquia.rank_por_nome(nome_sci) if nome_sci else "especie")).strip()
+
+    mma_sigla = _extrair_sigla_mma(dados)
+    cites_raw = limpar_campo(dados.get("status_cites"))
+    anexos = _extrair_anexos_cites(cites_raw)
+
+    if completar_listas and nome_sci and rank == "especie":
+        if not mma_sigla and not dados.get("status_icmbio"):
+            st_nac = listas_conservacao.status_nacional(nome_sci)
+            if st_nac and st_nac.get("categoria"):
+                mma_sigla = str(st_nac["categoria"]).strip().upper()
+        if not cites_raw:
+            anexo = listas_conservacao.anexo_cites(nome_sci)
+            if anexo:
+                cites_raw = listas_conservacao.descrever_cites(nome_sci)
+                anexos = _extrair_anexos_cites(anexo)
+
+    iucn_sigla = _extrair_sigla_iucn(dados)
+    mma_texto = _TEXTO_POR_SIGLA_MMA.get(mma_sigla, "")
+    iucn_texto = _TEXTO_POR_SIGLA_IUCN.get(iucn_sigla, "")
+    ameacada = bool(mma_sigla in _SIGLAS_RISCO_MMA or iucn_sigla in _SIGLAS_RISCO_IUCN)
+
+    return {
+        "mma_sigla": mma_sigla,
+        "mma_texto": mma_texto,
+        "iucn_sigla": iucn_sigla,
+        "iucn_texto": iucn_texto,
+        "cites_raw": cites_raw,
+        "anexos_cites": anexos,
+        "ameacada": ameacada,
+    }
+
+
+def selos_especiais(dados: dict, conservacao: Optional[dict] = None) -> List[str]:
+    """Retorna TODOS os selos aplicáveis sem short-circuit."""
+    dados = dados or {}
+    cons = conservacao if conservacao is not None else extrair_conservacao(dados)
+    selos: List[str] = []
+
+    end_cod, _ = extrair_endemismo(dados)
+    if end_cod == "endemica":
+        selos.append("Endêmica do Brasil")
+    if cons.get("mma_sigla") in _SIGLAS_RISCO_MMA:
+        selos.append(f"Ameaçada (MMA: {cons['mma_sigla']})")
+    if cons.get("iucn_sigla") in _SIGLAS_RISCO_IUCN:
+        selos.append(f"Ameaçada (IUCN: {cons['iucn_sigla']})")
+    if "I" in (cons.get("anexos_cites") or []):
+        selos.append("CITES Anexo I")
+    return selos
+
+
+def local_publico(dados: dict, ocultar_municipio: bool = False, semente: str = "") -> dict:
+    """
+    Extrai os metadados de localização conforme Opção 1 (proteção inteligente):
+    - ``ocultar_municipio=False``: mantém município e ``latitude``/``longitude`` exatas (se houver).
+    - ``ocultar_municipio=True``: oculta município e ofusca coordenadas em ``lat_aprox``/``lon_aprox``
+      (~20 km), sem nunca incluir coordenadas exatas.
+    """
+    dados = dados or {}
+    pais = limpar_campo(dados.get("pais"))
+    estado = limpar_campo(dados.get("estado"))
+    tipo_area, bioma_norm = classificar_tipo_area(dados.get("bioma"), pais=pais)
+    municipio = "" if ocultar_municipio else limpar_campo(dados.get("municipio"))
+
+    local = {
+        "pais": pais,
+        "estado": estado,
+        "municipio": municipio,
+        "bioma": bioma_norm,
+        "municipio_ocultado": bool(ocultar_municipio),
+    }
+    if bioma_norm or tipo_area == "exterior":
+        local["tipo_area"] = tipo_area
+
+    lat, lon = _coord_valida(
+        dados.get("latitude") if dados.get("latitude") is not None else dados.get("lat"),
+        dados.get("longitude") if dados.get("longitude") is not None else dados.get("lon"),
+    )
+    if lat is not None and lon is not None:
+        if ocultar_municipio:
+            lat_ap, lon_ap = ofuscar_coordenadas(lat, lon, semente or f"{estado}|{bioma_norm}|{lat:.3f}|{lon:.3f}")
+            local["lat_aprox"] = lat_ap
+            local["lon_aprox"] = lon_ap
+            local["gps_ocultado"] = True
+            local["precisao_gps"] = "aproximada"
+        else:
+            local["latitude"] = round(lat, 6)
+            local["longitude"] = round(lon, 6)
+            local["gps_ocultado"] = False
+            local["precisao_gps"] = "exata"
+    return local
+
+
+def especie_especial(dados: dict) -> Tuple[bool, str]:
+    """Indica se a figurinha recebe selo especial (endêmica do Brasil, ameaçada ou CITES I)."""
+    dados = dados or {}
+    end_cod, _ = extrair_endemismo(dados)
+    if end_cod == "endemica":
+        return True, "Endêmica do Brasil"
+
+    cons = extrair_conservacao(dados)
+    if cons["mma_sigla"] in _CATEGORIAS_AMEACADAS:
+        return True, f"Ameaçada (MMA: {cons['mma_sigla']})"
+
+    if "I" in cons["anexos_cites"]:
         return True, "CITES Anexo I"
 
-    iucn = str(dados.get("iucn_status") or "").strip().upper()
-    for sigla in ("CR", "EN", "VU"):
-        if f"({sigla})" in iucn or iucn == sigla:
-            return True, f"Ameaçada (IUCN: {sigla})"
+    if cons["iucn_sigla"] in ("CR", "EN", "VU"):
+        return True, f"Ameaçada (IUCN: {cons['iucn_sigla']})"
 
     return False, ""
 
@@ -291,7 +705,7 @@ def _album_vazio() -> dict:
 
 
 def carregar_album(pasta) -> dict:
-    """Carrega o album.json local ou devolve um álbum vazio."""
+    """Carrega o album.json local (v1 ou v2) ou devolve um álbum vazio."""
     caminho = Path(pasta) / ARQUIVO_ALBUM
     if not caminho.is_file():
         return _album_vazio()
@@ -456,45 +870,105 @@ def obter_capa_album(pasta) -> dict:
     return {"foto_origem": "automatica"}
 
 
+def _mesclar_dados(dados_exif: dict, dados: Optional[dict]) -> dict:
+    mesclado = dict(dados_exif or {})
+    for chave, valor in (dados or {}).items():
+        if valor is None:
+            continue
+        if isinstance(valor, str) and not limpar_campo(valor):
+            if not mesclado.get(chave):
+                mesclado[chave] = ""
+            continue
+        mesclado[chave] = valor
+    return mesclado
+
+
 def adicionar_figurinha(
     pasta,
     caminho_foto,
-    dados: dict,
+    dados: Optional[dict] = None,
     nota: str = "",
     ocultar_municipio: bool = False,
     data_foto: Optional[str] = None,
+    favorita: Optional[bool] = None,
 ) -> dict:
     """
-    Otimiza a foto (WebP miniatura + HD sem GPS), salva na pasta local do álbum e atualiza
-    ``album.json`` (deduplicando pelo hash da foto original).
+    Otimiza a foto em WebP (preservando EXIF/GPS nas públicas e removendo nas protegidas),
+    mescla os metadados já gravados no EXIF/XMP da foto original com ``dados`` e salva
+    a figurinha no formato ``schema: 2`` em ``album.json``.
     """
     pasta = Path(pasta)
     (pasta / "fotos" / "t").mkdir(parents=True, exist_ok=True)
     (pasta / "fotos" / "h").mkdir(parents=True, exist_ok=True)
 
-    foto_id, thumb, hd = preparar_imagens_figurinha(caminho_foto)
+    dados_exif = dados_do_registro_exif(caminho_foto)
+    mesclados = _mesclar_dados(dados_exif, dados)
+
+    foto_id, thumb, hd = preparar_imagens_figurinha(caminho_foto, preservar_gps=not ocultar_municipio)
     (pasta / "fotos" / "t" / f"{foto_id}.webp").write_bytes(thumb)
     (pasta / "fotos" / "h" / f"{foto_id}.webp").write_bytes(hd)
 
     album = carregar_album(pasta)
+    album["schema"] = VERSAO_SCHEMA
     figurinhas = album["figurinhas"]
     existente = next((f for f in figurinhas if f.get("id") == foto_id), None)
     numero = int(existente["numero"]) if existente else _proximo_numero(figurinhas)
 
-    especial, motivo_especial = especie_especial(dados)
+    nome_sci = str(mesclados.get("nome_cientifico") or "").strip()
+    rank = str(mesclados.get("rank") or (hierarquia.rank_por_nome(nome_sci) if nome_sci else "especie")).strip()
+    if rank not in hierarquia.RANKS:
+        rank = hierarquia.rank_por_nome(nome_sci) if nome_sci else "especie"
+
+    familia = limpar_campo(mesclados.get("familia"))
+    ordem = limpar_campo(mesclados.get("ordem"))
+    genero = limpar_campo(mesclados.get("genero"))
+    if rank in ("familia", "ordem"):
+        genero = ""
+    elif not genero and nome_sci:
+        genero = hierarquia.nome_do_taxon(nome_sci).split()[0]
+
+    if nome_sci and (not familia or not ordem):
+        try:
+            sup = hierarquia.taxonomia_embarcada().superiores(nome_sci, rank)
+            if not familia and sup.get("familia"):
+                familia = str(sup["familia"])
+            if not ordem and sup.get("ordem"):
+                ordem = str(sup["ordem"])
+            if not genero and rank in ("especie", "genero") and sup.get("genero"):
+                genero = str(sup["genero"])
+        except Exception:
+            pass
+
+    conservacao = extrair_conservacao(mesclados, completar_listas=True)
+    end_cod, end_rot = extrair_endemismo(mesclados)
+    selos = selos_especiais(mesclados, conservacao=conservacao)
+    especial, motivo_especial = especie_especial(mesclados)
+    if not especial and selos:
+        especial = True
+        motivo_especial = selos[0]
+
+    fav_final = bool(existente.get("favorita")) if (favorita is None and existente is not None) else bool(favorita)
+    data_final = str(data_foto if data_foto is not None else (dados_exif.get("data_foto") or "")).strip()
+
     item = {
         "id": foto_id,
         "numero": numero,
-        "nome_cientifico": str(dados.get("nome_cientifico") or "").strip(),
-        "nome_comum": limpar_campo(dados.get("nome_comum")),
-        "nome_ingles": limpar_campo(dados.get("nome_ingles")),
-        "familia": limpar_campo(dados.get("familia")),
-        "ordem": limpar_campo(dados.get("ordem")),
-        "rank": str(dados.get("rank") or "especie").strip(),
+        "nome_cientifico": nome_sci,
+        "nome_comum": limpar_campo(mesclados.get("nome_comum")),
+        "nome_ingles": limpar_campo(mesclados.get("nome_ingles")),
+        "genero": genero,
+        "familia": familia,
+        "ordem": ordem,
+        "rank": rank,
+        "endemismo": end_cod,
+        "ocorrencia_brasil": end_rot,
+        "conservacao": conservacao,
+        "selos": selos,
         "especial": especial,
         "motivo_especial": motivo_especial,
-        "local": local_publico(dados, ocultar_municipio=ocultar_municipio),
-        "data_foto": str(data_foto or "").strip(),
+        "favorita": fav_final,
+        "local": local_publico(mesclados, ocultar_municipio=ocultar_municipio, semente=foto_id),
+        "data_foto": data_final,
         "nota": str(nota or "").strip(),
         "adicionada_em": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "thumb": f"fotos/t/{foto_id}.webp",
@@ -571,7 +1045,8 @@ def gerar_arquivos_album(
 
     css_bytes = stamps_web.CSS_ALBUM.encode("utf-8")
     js_bytes = stamps_web.JS_ALBUM.encode("utf-8")
-    dados_bytes = json.dumps(payload_album, ensure_ascii=False, indent=2).encode("utf-8")
+    dados_bytes = json.dumps(payload_album, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    mapa_bytes = mapa_biomas.payload_mapa_json()
     v_css = hashlib.sha256(css_bytes).hexdigest()[:8]
     v_js = hashlib.sha256(js_bytes).hexdigest()[:8]
     v_dados = hashlib.sha256(dados_bytes).hexdigest()[:8]
@@ -594,6 +1069,7 @@ def gerar_arquivos_album(
         "/app.js": js_bytes,
         "/manifest.webmanifest": stamps_web.montar_manifest(titulo).encode("utf-8"),
         "/dados/album.json": dados_bytes,
+        "/assets/mapa_brasil.json": mapa_bytes,
     }
     arquivos.update(assets_marca)
 

@@ -18,12 +18,10 @@
 Templates web estáticos do iBirder Stamps (HTML5 + CSS3 + JS).
 
 Reproduz fielmente os 5 mockups aprovados de capa (com as fotografias padrão das aves
-embarcadas em ``assets/capas/`` e substituição opcional por 1–3 fotos próprias ou figurinhas):
-  - ``mosaico`` (alias ``m2``): Mosaico de figurinhas (padrão)
-  - ``caderno`` (alias ``m1``): Caderno de campo
-  - ``vitrine`` (alias ``m3``): Vitrine fotográfica
-  - ``colecionador`` (alias ``m4``): Capa de colecionador
-  - ``galeria`` (alias ``m5``): Galeria limpa
+embarcadas em ``assets/capas/`` e substituição opcional por 1–3 fotos próprias ou figurinhas),
+e inclui a Segunda Página ``Explorar álbum`` (busca autocompletável WAI-ARIA 1.2 + 6 cards
+em modo Limpo P1 ou Fotos P2 + drill-downs + mapa vetorial offline dos 6 biomas do Brasil
+com pinos exatos e círculos aproximados para espécies protegidas).
 
 Sem Qt: strings puras testáveis offline.
 """
@@ -77,21 +75,28 @@ def montar_html(
 <body>
   <div id="capa" class="capa-raiz" data-titulo="{titulo_esc}" data-autor="{autor_esc}" data-subtitulo="{subtitulo}" aria-label="Capa do álbum"></div>
 
+  <section id="explorar" class="explorar" aria-label="Explorar álbum"></section>
+
   <main id="catalogo" class="catalogo" aria-label="Figurinhas do álbum">
     <header id="album-barra-topo" class="album-barra-topo">
       <div id="album-marca-slot"></div>
       <div class="album-acoes-barra">
-        <button id="btn-voltar-capa" type="button" class="btn btn-fantasma btn-voltar-capa">← Voltar à capa</button>
+        <button id="btn-voltar-explorar" type="button" class="btn btn-fantasma btn-voltar-capa">← Explorar</button>
+        <button id="btn-voltar-capa" type="button" class="btn btn-fantasma btn-voltar-capa">Capa</button>
         <div id="album-controles-slot"></div>
       </div>
     </header>
 
+    <nav id="breadcrumb-grade" class="breadcrumb" aria-label="Caminho de navegação" hidden></nav>
+
     <div id="catalogo-cabecalho" class="catalogo-topo">
       <div class="catalogo-titulo-wrap">
-        <h2 class="catalogo-titulo">Álbum de figurinhas</h2>
+        <h1 id="titulo-grade" class="catalogo-titulo" tabindex="-1">Álbum de figurinhas</h1>
         <span id="contador" class="contador" aria-live="polite">0 figurinhas</span>
+        <span id="filtro-ativo-chip" class="filtro-ativo-chip" hidden></span>
       </div>
       <div class="catalogo-acoes">
+        <button id="btn-ir-explorar-grade" type="button" class="btn btn-secundario btn-compacto">Buscar e explorar</button>
         <button id="btn-slideshow" type="button" class="btn btn-secundario btn-compacto" hidden>Apresentação</button>
       </div>
     </div>
@@ -99,7 +104,7 @@ def montar_html(
     <div id="barra-filtros-externa" class="barra-filtros">
       <nav id="filtros" class="capitulos" aria-label="Capítulos e filtros do álbum"></nav>
       <div id="busca-wrap" class="busca-wrap" hidden>
-        <input id="campo-busca" type="search" placeholder="Buscar espécie ou bioma..." aria-label="Buscar figurinha por espécie ou bioma">
+        <input id="campo-busca" type="search" placeholder="Filtrar nesta grade..." aria-label="Filtrar figurinhas nesta grade">
       </div>
     </div>
 
@@ -112,11 +117,15 @@ def montar_html(
     </section>
 
     <section id="grade" class="grade" aria-label="Grade de figurinhas"></section>
+    <div id="carregar-mais-wrap" class="carregar-mais-wrap" hidden>
+      <button id="btn-carregar-mais" type="button" class="btn btn-secundario">Carregar mais figurinhas</button>
+    </div>
 
     <p id="sem-resultados" class="sem-resultados" hidden>Nenhuma figurinha encontrada para este filtro.</p>
   </main>
 
   <div id="menu-capa" class="menu-capa" role="menu" aria-label="Escolher estilo da capa" hidden></div>
+  <div id="status-anuncio" class="sr-only" aria-live="polite"></div>
 
   <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-nome" hidden>
     <div class="modal-fundo" data-fechar="1"></div>
@@ -127,10 +136,13 @@ def montar_html(
       </div>
       <div class="modal-info">
         <span id="modal-numero" class="numero"></span>
-        <span id="modal-selo" class="badge-especial" hidden></span>
+        <div id="modal-selos" class="modal-selos" hidden></div>
         <h2 id="modal-nome"></h2>
         <p id="modal-cientifico" class="cientifico"></p>
+        <p id="modal-taxonomia" class="detalhes" hidden></p>
         <p id="modal-detalhes" class="detalhes"></p>
+        <p id="modal-conservacao" class="detalhes" hidden></p>
+        <a id="modal-mapa-link" class="modal-mapa-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver ponto no OpenStreetMap ↗</a>
         <p id="modal-nota" class="nota" hidden></p>
         <div class="modal-nav">
           <button id="btn-ant" type="button" class="btn btn-secundario btn-compacto">← Anterior</button>
@@ -171,7 +183,7 @@ def montar_html(
   </div>
 
   <footer id="rodape-global" class="rodape">
-    <span>{titulo_esc} · Privacidade ativa (sem GPS)</span>
+    <span>{titulo_esc} · Proteção ativa em espécies ameaçadas</span>
     <span>Feito com iBirder Stamps</span>
   </footer>
   <script src="app.js{q_js}" defer></script>
@@ -192,11 +204,12 @@ CSS_ALBUM = """@font-face {
   --bg-studio: #ECEEEB;
   --surface: #FFFFFF;
   --surface-alt: #EDF1EF;
-  --border: #D2DAD6;
+  --border: #C4D0CA;
+  --border-ctrl: #8D9E96;
   --border-subtle: #E3E9E6;
   --text: #111827;
   --text-sec: #4B5563;
-  --text-muted: #5F6872;
+  --text-muted: #55606B;
   --teal: #0F766E;
   --teal-hover: #0B5E58;
   --teal-soft: #E1F2EF;
@@ -206,6 +219,12 @@ CSS_ALBUM = """@font-face {
   --special-bg: #FEF3C7;
   --special-text: #854D0E;
   --special-border: #D97706;
+  --mark-bg: #CCFBF1;
+  --mark-text: #0F4F49;
+  --bioma-base: #E2ECE8;
+  --bioma-ativo: #9FD9D0;
+  --bioma-hover: #52B8AA;
+  --bioma-stroke: #FFFFFF;
   --shadow-soft: 0 20px 50px -24px rgba(17, 24, 39, 0.16), 0 4px 14px -6px rgba(17, 24, 39, 0.08);
   --shadow-card: 0 14px 32px -16px rgba(17, 24, 39, 0.18), 0 2px 8px -2px rgba(17, 24, 39, 0.08);
   --radius-sm: 10px;
@@ -221,10 +240,11 @@ CSS_ALBUM = """@font-face {
     --surface: #16211F;
     --surface-alt: #1C2A28;
     --border: #2B3D3A;
+    --border-ctrl: #5E7773;
     --border-subtle: #22312E;
     --text: #E5EDEB;
-    --text-sec: #9DB0AC;
-    --text-muted: #8FA4A0;
+    --text-sec: #B2C4C0;
+    --text-muted: #98ADA9;
     --teal: #3BB8A8;
     --teal-hover: #53C8B9;
     --teal-soft: #1B3330;
@@ -234,6 +254,12 @@ CSS_ALBUM = """@font-face {
     --special-bg: #362808;
     --special-text: #FCD34D;
     --special-border: #D99A2B;
+    --mark-bg: #1B433E;
+    --mark-text: #99F6E4;
+    --bioma-base: #1E2F2C;
+    --bioma-ativo: #1E5D55;
+    --bioma-hover: #2E8A7E;
+    --bioma-stroke: #0E1514;
     --shadow-soft: 0 24px 60px -20px rgba(0, 0, 0, 0.55), 0 6px 18px -6px rgba(0, 0, 0, 0.4);
     --shadow-card: 0 18px 40px -14px rgba(0, 0, 0, 0.55), 0 4px 12px -4px rgba(0, 0, 0, 0.35);
   }
@@ -245,10 +271,11 @@ CSS_ALBUM = """@font-face {
   --surface: #16211F;
   --surface-alt: #1C2A28;
   --border: #2B3D3A;
+  --border-ctrl: #5E7773;
   --border-subtle: #22312E;
   --text: #E5EDEB;
-  --text-sec: #9DB0AC;
-  --text-muted: #8FA4A0;
+  --text-sec: #B2C4C0;
+  --text-muted: #98ADA9;
   --teal: #3BB8A8;
   --teal-hover: #53C8B9;
   --teal-soft: #1B3330;
@@ -258,6 +285,12 @@ CSS_ALBUM = """@font-face {
   --special-bg: #362808;
   --special-text: #FCD34D;
   --special-border: #D99A2B;
+  --mark-bg: #1B433E;
+  --mark-text: #99F6E4;
+  --bioma-base: #1E2F2C;
+  --bioma-ativo: #1E5D55;
+  --bioma-hover: #2E8A7E;
+  --bioma-stroke: #0E1514;
   --shadow-soft: 0 24px 60px -20px rgba(0, 0, 0, 0.55), 0 6px 18px -6px rgba(0, 0, 0, 0.4);
   --shadow-card: 0 18px 40px -14px rgba(0, 0, 0, 0.55), 0 4px 12px -4px rgba(0, 0, 0, 0.35);
 }
@@ -300,25 +333,37 @@ input:focus-visible,
 }
 
 .cientifico { font-style: italic; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 
-/* Controle de visibilidade Capa x Álbum */
+/* Controle de visibilidade Capa x Explorar x Grade */
+:root[data-visao="capa"]:not([data-capa="galeria"]) #explorar,
 :root[data-visao="capa"]:not([data-capa="galeria"]) #catalogo,
 :root[data-visao="capa"]:not([data-capa="galeria"]) #rodape-global {
   display: none;
 }
-:root[data-visao="album"]:not([data-capa="galeria"]) #capa {
+:root[data-visao="explorar"] #capa,
+:root[data-visao="explorar"] #catalogo {
   display: none;
 }
-:root[data-capa="galeria"] #album-barra-topo,
-:root[data-capa="galeria"] #catalogo-cabecalho,
-:root[data-capa="galeria"] #barra-filtros-externa {
+:root[data-visao="grade"]:not([data-capa="galeria"]) #capa,
+:root[data-visao="grade"] #explorar {
   display: none;
 }
-:root[data-capa="galeria"] #rodape-global {
+:root[data-capa="galeria"][data-visao="capa"] #explorar {
+  display: none;
+}
+:root[data-capa="galeria"][data-visao="capa"] #album-barra-topo,
+:root[data-capa="galeria"][data-visao="capa"] #catalogo-cabecalho,
+:root[data-capa="galeria"][data-visao="capa"] #barra-filtros-externa,
+:root[data-capa="galeria"][data-visao="capa"] #breadcrumb-grade,
+:root[data-capa="galeria"][data-visao="capa"] #rodape-global {
+  display: none;
+}
+:root[data-capa="galeria"][data-visao="grade"] #capa {
   display: none;
 }
 
-/* Troca de logo conforme o modo (claro/escuro) — :root vence .marca-logo/.logo-vert/.vazia-simbolo */
+/* Troca de logo conforme o modo (claro/escuro) */
 :root .logo-escuro { display: none; }
 :root .logo-claro { display: block; }
 @media (prefers-color-scheme: dark) {
@@ -342,7 +387,6 @@ input:focus-visible,
 .marca-modulo { font-size: 14px; font-weight: 600; letter-spacing: 0.01em; color: var(--teal); white-space: nowrap; }
 
 .topo-controles { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-
 .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 
 .btn {
@@ -350,8 +394,8 @@ input:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 46px;
-  padding: 0 22px;
+  min-height: 44px;
+  padding: 0 20px;
   border-radius: var(--radius-sm);
   font-size: 15px;
   font-weight: 600;
@@ -362,15 +406,15 @@ input:focus-visible,
   white-space: nowrap;
 }
 .btn:hover { transform: translateY(-1px); }
-.btn-compacto { min-height: 38px; padding: 0 14px; font-size: 14px; }
+.btn-compacto { min-height: 40px; padding: 0 14px; font-size: 14px; }
 .btn-primario { background: var(--teal); color: var(--on-teal); }
 .btn-primario:hover { background: var(--teal-hover); }
-.btn-secundario { background: var(--surface); color: var(--text); border-color: var(--border); }
+.btn-secundario { background: var(--surface); color: var(--text); border-color: var(--border-ctrl); }
 .btn-secundario:hover { background: var(--surface-alt); border-color: var(--text-sec); }
 .btn-fantasma {
   background: transparent;
   color: var(--text-sec);
-  border-color: var(--border);
+  border-color: var(--border-ctrl);
   min-height: 38px;
   padding: 0 13px;
   font-size: 13px;
@@ -391,6 +435,7 @@ input:focus-visible,
   font-weight: 700;
   background: var(--special-bg);
   color: var(--special-text);
+  border: 1px solid var(--special-border);
 }
 .selo-capa {
   display: inline-flex;
@@ -410,7 +455,17 @@ input:focus-visible,
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  background: rgba(17, 24, 39, 0.76);
+  background: rgba(17, 24, 39, 0.78);
+  color: #FFFFFF;
+}
+.selo-gps {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(15, 118, 110, 0.9);
   color: #FFFFFF;
 }
 
@@ -593,15 +648,7 @@ button.fig-m2 { cursor: pointer; }
   background: #0B1211;
   color: #F3F7F6;
 }
-.vitrine-fundo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 66% 30%;
-  z-index: 0;
-}
+.vitrine-fundo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 66% 30%; z-index: 0; }
 .vitrine-scrim {
   position: absolute;
   inset: 0;
@@ -610,12 +657,6 @@ button.fig-m2 { cursor: pointer; }
     linear-gradient(180deg, rgba(8, 14, 13, 0.56) 0%, rgba(8, 14, 13, 0.0) 26%),
     linear-gradient(90deg, rgba(8, 14, 13, 0.84) 0%, rgba(8, 14, 13, 0.58) 38%, rgba(8, 14, 13, 0.08) 68%, rgba(8, 14, 13, 0.0) 100%),
     linear-gradient(0deg, rgba(8, 14, 13, 0.88) 0%, rgba(8, 14, 13, 0.36) 40%, rgba(8, 14, 13, 0.0) 70%);
-}
-:root[data-tema="claro"] .vitrine-scrim {
-  background:
-    linear-gradient(180deg, rgba(12, 22, 20, 0.52) 0%, rgba(12, 22, 20, 0.0) 26%),
-    linear-gradient(90deg, rgba(12, 22, 20, 0.78) 0%, rgba(12, 22, 20, 0.50) 38%, rgba(12, 22, 20, 0.04) 68%, rgba(12, 22, 20, 0.0) 100%),
-    linear-gradient(0deg, rgba(12, 22, 20, 0.82) 0%, rgba(12, 22, 20, 0.28) 40%, rgba(12, 22, 20, 0.0) 70%);
 }
 .vitrine-camada {
   position: relative;
@@ -726,14 +767,9 @@ button.fig-m2 { cursor: pointer; }
 .linha-edicao strong { color: var(--text); font-variant-numeric: tabular-nums; }
 
 /* ==================================================================
-   m5 — GALERIA LIMPA (EXATA a m5_galeria_limpa.html)
+   m5 — GALERIA LIMPA (fiel a m5_galeria_limpa.html + botão Explorar)
    ================================================================== */
-.capa-galeria {
-  max-width: 1520px;
-  width: 100%;
-  margin: 0 auto;
-  padding: clamp(18px, 2.4vw, 32px) clamp(18px, 4vw, 64px) 0;
-}
+.capa-galeria { max-width: 1520px; width: 100%; margin: 0 auto; padding: clamp(18px, 2.4vw, 32px) clamp(18px, 4vw, 64px) 0; }
 .faixa-capa {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
@@ -751,21 +787,21 @@ button.fig-m2 { cursor: pointer; }
 .progresso-compacto { margin-top: 12px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--text-sec); }
 .progresso-compacto strong { color: var(--text); font-variant-numeric: tabular-nums; }
 .progresso-mini { width: 140px; }
-.galeria-direita { display: flex; align-items: center; gap: 16px; }
-.galeria-mini-capa { margin: 0; width: 120px; background: var(--surface-alt); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 4px; }
+.galeria-direita { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.galeria-mini-capa { margin: 0; width: 112px; background: var(--surface-alt); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 4px; }
 .galeria-mini-capa img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 7px; }
 .capitulos {
   display: flex;
   align-items: center;
   gap: 8px;
   overflow-x: auto;
-  padding-top: 14px;
+  padding: 14px 2px 4px;
   border-top: 1px solid var(--border-subtle);
   scrollbar-width: none;
 }
 .capitulos::-webkit-scrollbar { display: none; }
 .aba {
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-ctrl);
   background: transparent;
   color: var(--text-sec);
   border-radius: 999px;
@@ -777,37 +813,428 @@ button.fig-m2 { cursor: pointer; }
   flex-shrink: 0;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.aba:hover { color: var(--text); border-color: var(--border); }
+.aba:hover { color: var(--text); border-color: var(--teal); }
 .aba.ativa { background: var(--teal-soft); border-color: var(--teal); color: var(--teal); }
 
 /* ==================================================================
-   CATÁLOGO / GRADE DE FIGURINHAS
+   PÁGINA 2 — EXPLORAR ÁLBUM (P1 LIMPO + P2 MINIATURAS + MAPA BIOMAS)
    ================================================================== */
-.catalogo {
+.explorar {
   flex: 1;
   width: 100%;
-  max-width: 1520px;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: clamp(20px, 2.6vw, 32px) clamp(18px, 4vw, 64px) 48px;
+  padding: clamp(14px, 1.8vw, 22px) clamp(16px, 4vw, 48px) 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
-.album-barra-topo {
+.exp-topo {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 18px;
-  margin-bottom: 22px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--border-subtle);
 }
-.album-acoes-barra { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.exp-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.exp-hero h1 {
+  margin: 0;
+  font-size: clamp(26px, 2.7vw, 36px);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+.exp-sub { margin: 4px 0 0; font-size: 14px; color: var(--text-sec); }
+.exp-sub strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.exp-hero-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.modo-cards-toggle {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-ctrl);
+  border-radius: 999px;
+  padding: 2px;
+  background: var(--surface);
+}
+.modo-cards-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-sec);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.modo-cards-btn[aria-pressed="true"] {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+/* Autocomplete */
+.busca-secao { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.combobox-wrap { position: relative; width: 100%; }
+.busca-campo-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border: 1.5px solid var(--border-ctrl);
+  border-radius: 14px;
+  box-shadow: var(--shadow-soft);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.busca-campo-box:focus-within {
+  border-color: var(--teal);
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.busca-lupa { position: absolute; left: 16px; width: 20px; height: 20px; color: var(--teal); pointer-events: none; }
+.busca-input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 56px 0 48px;
+  border: none;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text);
+  border-radius: 14px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.busca-input::-webkit-search-cancel-button,
+.busca-input::-webkit-search-decoration { display: none; }
+.busca-input::placeholder { color: var(--text-muted); font-weight: 400; }
+.busca-input:focus-visible { outline: none; }
+.busca-atalho {
+  position: absolute;
+  right: 14px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.busca-limpar {
+  position: absolute;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text-sec);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+.busca-limpar:hover { background: var(--surface-alt); color: var(--text); }
+.busca-limpar[hidden], .busca-atalho[hidden] { display: none; }
+
+.autocomplete-painel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 55;
+  background: var(--surface);
+  border: 1px solid var(--border-ctrl);
+  border-radius: 16px;
+  box-shadow: 0 24px 56px -18px rgba(17, 24, 39, 0.3), 0 4px 12px -4px rgba(17, 24, 39, 0.12);
+  max-height: min(460px, 64vh);
+  overflow-y: auto;
+  padding: 8px;
+}
+.autocomplete-painel[hidden] { display: none; }
+.ac-grupo + .ac-grupo { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border-subtle); }
+.ac-grupo-titulo { padding: 4px 12px 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-muted); }
+.ac-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.ac-item:hover, .ac-item[aria-selected="true"] { background: var(--teal-soft); border-color: var(--teal); }
+.ac-item-esq { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.ac-thumb { width: 40px; height: 30px; border-radius: 6px; object-fit: cover; flex-shrink: 0; background: var(--surface-alt); }
+.ac-icone { width: 32px; height: 32px; border-radius: 8px; background: var(--surface-alt); color: var(--teal); display: grid; place-items: center; flex-shrink: 0; }
+.ac-icone.especial { background: var(--special-bg); color: var(--special-text); }
+.ac-icone svg { width: 16px; height: 16px; }
+.ac-texto { min-width: 0; }
+.ac-label { display: block; font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-sub { display: block; font-size: 12px; color: var(--text-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-label.italico, .ac-sub.italico { font-style: italic; }
+.ac-item mark { background: var(--mark-bg); color: var(--mark-text); border-radius: 2px; padding: 0; font-weight: 700; }
+.ac-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-sec);
+  background: var(--surface-alt);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ac-rodape { position: sticky; bottom: 0; background: var(--surface); padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--border-subtle); }
+.ac-ver-todos {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 9px 12px;
+  text-align: left;
+  border: 1px solid transparent;
+}
+.ac-ver-todos:hover, .ac-ver-todos[aria-selected="true"] { background: var(--teal-soft); border-color: var(--teal); }
+.ac-vazio { padding: 16px; text-align: center; font-size: 14px; color: var(--text-sec); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.ac-vazio-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* Atalhos rápidos */
+.atalhos-rapidos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 6px 4px;
+  margin: -6px -4px;
+  scrollbar-width: none;
+}
+.atalhos-rapidos::-webkit-scrollbar { display: none; }
+.atalhos-label { font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; margin-right: 2px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border-ctrl);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.chip:hover { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+.chip.ativo { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+.chip.especial { border-color: var(--special-border); background: var(--special-bg); color: var(--special-text); }
+.chip-n { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* Grade de 6 Cards (P1 Limpo / P2 Fotos) */
+.cards-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.cat-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  min-height: 152px;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.cat-card:hover { transform: translateY(-2px); border-color: var(--teal); }
+.cat-card.destaque { box-shadow: inset 0 3px 0 0 var(--special-border), var(--shadow-card); }
+.cat-card.destaque:hover { border-color: var(--special-border); }
+.cat-card-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cat-cabeca-inline { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cat-icone-wrap { width: 38px; height: 38px; border-radius: 11px; background: var(--teal-soft); color: var(--teal); display: grid; place-items: center; flex-shrink: 0; }
+.cat-card.destaque .cat-icone-wrap { background: var(--special-bg); color: var(--special-text); }
+.cat-icone-wrap svg { width: 20px; height: 20px; }
+.cat-card-corpo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cat-titulo { font-size: 17px; font-weight: 700; letter-spacing: -0.015em; color: var(--text); line-height: 1.2; }
+.cat-dica { font-size: 13px; color: var(--text-sec); line-height: 1.3; }
+.cat-seta { color: var(--text-muted); font-size: 18px; line-height: 1; flex-shrink: 0; }
+.cat-thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cat-thumb { height: 66px; border-radius: 8px; overflow: hidden; background: var(--surface-alt); }
+.cat-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 26%; }
+.cat-card-rodape { display: flex; flex-direction: column; gap: 2px; padding-top: 9px; border-top: 1px solid var(--border-subtle); }
+.cat-metrica { font-size: 14px; font-weight: 700; color: var(--teal); font-variant-numeric: tabular-nums; }
+.cat-card.destaque .cat-metrica { color: var(--special-text); }
+.cat-subtitulo { font-size: 12px; color: var(--text-sec); line-height: 1.35; }
+
+/* Breadcrumb & Drill-down */
+.breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
+.breadcrumb[hidden] { display: none; }
+.breadcrumb button { background: transparent; border: none; padding: 6px 8px; border-radius: 6px; cursor: pointer; color: var(--teal); font-weight: 600; font-size: 13px; min-height: 32px; }
+.breadcrumb button:hover { background: var(--teal-soft); }
+.breadcrumb .bc-atual { color: var(--text); font-weight: 600; padding: 6px 2px; }
+.breadcrumb .bc-sep { color: var(--border-ctrl); }
+
+.painel-drill { display: flex; flex-direction: column; gap: 16px; }
+.drill-cabeca { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.drill-cabeca h1 { margin: 0; font-size: clamp(22px, 2.5vw, 32px); letter-spacing: -0.02em; }
+.drill-desc { margin: 4px 0 0; font-size: 14px; color: var(--text-sec); max-width: 720px; }
+.drill-abas { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 6px 4px; margin: -6px -4px; }
+.drill-filtro-inline { max-width: 340px; }
+.drill-filtro-inline input { width: 100%; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-ctrl); background: var(--surface); font-size: 14px; color: var(--text); }
+.drill-secao-titulo { margin: 8px 0 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); }
+.drill-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.drill-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+.drill-item:hover { border-color: var(--teal); transform: translateY(-1px); }
+.drill-item.especial { box-shadow: inset 0 3px 0 0 var(--special-border), var(--shadow-card); }
+.drill-item-esq { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.drill-thumb { width: 48px; height: 36px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--surface-alt); }
+.drill-item-titulo { display: block; font-size: 15px; font-weight: 700; color: var(--text); line-height: 1.25; }
+.drill-item-titulo.italico { font-style: italic; }
+.drill-item-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--text-sec); line-height: 1.3; }
+.drill-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--teal);
+  background: var(--teal-soft);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.drill-item.especial .drill-count { background: var(--special-bg); color: var(--special-text); }
+
+/* Mapa vetorial do Brasil */
+.mapa-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.9fr); gap: 18px; align-items: start; }
+.mapa-cartao {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mapa-svg-wrap { width: 100%; max-width: 520px; margin: 0 auto; }
+.mapa-svg { width: 100%; height: auto; display: block; }
+.bioma-path { fill: var(--bioma-base); stroke: var(--bioma-stroke); stroke-width: 1.6; cursor: pointer; transition: fill 0.15s ease; }
+.bioma-path.com-registro { fill: var(--bioma-ativo); }
+.bioma-path:hover, .bioma-path:focus-visible { fill: var(--bioma-hover); outline: none; stroke: var(--teal); stroke-width: 2.2; }
+.bioma-label { font-family: var(--font); font-size: 11px; font-weight: 700; fill: var(--text); text-anchor: middle; pointer-events: none; opacity: 0.78; }
+.mapa-pino-exato { fill: var(--teal); stroke: #FFFFFF; stroke-width: 2; cursor: pointer; }
+.mapa-pino-exato:hover, .mapa-pino-exato:focus-visible { fill: var(--teal-hover); outline: none; stroke: var(--focus-on-primary); stroke-width: 2.5; }
+.mapa-circulo-aprox { fill: rgba(217, 119, 6, 0.25); stroke: var(--special-border); stroke-width: 2; stroke-dasharray: 4 3; cursor: pointer; }
+.mapa-circulo-aprox:hover, .mapa-circulo-aprox:focus-visible { fill: rgba(217, 119, 6, 0.42); outline: none; }
+.mapa-legenda { display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: 12px; color: var(--text-sec); border-top: 1px solid var(--border-subtle); padding-top: 10px; }
+.legenda-item { display: inline-flex; align-items: center; gap: 6px; }
+.leg-dot { width: 11px; height: 11px; border-radius: 999px; background: var(--teal); border: 1.5px solid #FFFFFF; display: inline-block; }
+.leg-ring { width: 13px; height: 13px; border-radius: 999px; background: rgba(217, 119, 6, 0.25); border: 1.5px dashed var(--special-border); display: inline-block; }
+.mapa-lado { display: flex; flex-direction: column; gap: 12px; }
+.mapa-previa {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mapa-previa-foto { width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; object-fit: cover; background: var(--surface-alt); }
+.mapa-previa h3 { margin: 0; font-size: 16px; }
+.mapa-previa p { margin: 0; font-size: 13px; color: var(--text-sec); line-height: 1.4; }
+.mapa-lista-pontos { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
+.mapa-ponto-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+}
+.mapa-ponto-btn:hover, .mapa-ponto-btn.ativo { border-color: var(--teal); background: var(--teal-soft); }
+.mapa-ponto-btn.protegido { border-color: var(--special-border); }
+
+/* ==================================================================
+   CATÁLOGO / GRADE DE FIGURINHAS
+   ================================================================== */
+.catalogo { flex: 1; width: 100%; max-width: 1520px; margin: 0 auto; padding: clamp(20px, 2.6vw, 32px) clamp(18px, 4vw, 64px) 48px; }
+.album-barra-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 18px; margin-bottom: 16px; border-bottom: 1px solid var(--border-subtle); }
+.album-acoes-barra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .catalogo-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-.catalogo-titulo-wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.catalogo-titulo-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .catalogo-titulo { margin: 0; font-size: clamp(22px, 2.2vw, 28px); font-weight: 700; letter-spacing: -0.015em; }
+.catalogo-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .contador { font-size: 13px; font-weight: 600; background: var(--teal-soft); color: var(--teal); padding: 5px 12px; border-radius: 999px; }
+.filtro-ativo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--teal);
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 600;
+}
+.filtro-ativo-chip[hidden] { display: none; }
+.filtro-ativo-chip button {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: none;
+  background: var(--teal-soft);
+  color: var(--teal);
+  cursor: pointer;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
 .barra-filtros { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border-subtle); }
 .barra-filtros .capitulos { padding-top: 0; border-top: none; }
 .busca-wrap { flex: 0 1 260px; min-width: 190px; }
-.busca-wrap input { width: 100%; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; color: var(--text); }
+.busca-wrap input { width: 100%; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-ctrl); background: var(--surface); font-size: 14px; color: var(--text); }
 
 .grade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 :root[data-capa="galeria"] .grade { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -831,11 +1258,15 @@ button.figurinha { cursor: pointer; }
 .figurinha.especial { border-color: var(--special-border); }
 .foto-wrap { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--surface-alt); }
 .foto-wrap img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
-.badges-card { position: absolute; inset: 8px 8px auto 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.badges-card { position: absolute; inset: 8px 8px auto 8px; display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.badges-dir { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .legenda { padding: 0 4px; }
 .legenda .comum { margin: 0; font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.25; }
 .legenda .cientifico { margin: 2px 0 0; font-size: 12px; font-style: italic; color: var(--text-sec); }
 .legenda .meta { margin: 6px 0 0; font-size: 12px; color: var(--text-muted); }
+
+.carregar-mais-wrap { display: flex; justify-content: center; margin-top: 24px; }
+.carregar-mais-wrap[hidden] { display: none; }
 
 .cartao-vazio {
   border: 2px dashed var(--border);
@@ -869,15 +1300,13 @@ button.figurinha { cursor: pointer; }
 .vazio p { margin: 0; color: var(--text-sec); line-height: 1.55; }
 .sem-resultados { text-align: center; color: var(--text-sec); padding: 32px 16px; }
 
-/* ==================================================================
-   POPOVER DE ESCOLHA DE CAPA
-   ================================================================== */
+/* Popover de escolha de capa */
 .menu-capa {
   position: fixed;
   z-index: 60;
   width: min(310px, calc(100vw - 24px));
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-ctrl);
   border-radius: 14px;
   box-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.35), 0 4px 12px -4px rgba(0, 0, 0, 0.14);
   padding: 6px;
@@ -910,9 +1339,7 @@ button.figurinha { cursor: pointer; }
 .menu-capa-reset { width: 100%; background: transparent; border: none; border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: 600; color: var(--teal); text-align: left; cursor: pointer; }
 .menu-capa-reset:hover { background: var(--surface-alt); }
 
-/* ==================================================================
-   MODAL HD E APRESENTAÇÃO TV
-   ================================================================== */
+/* Modal HD e Apresentação TV */
 .modal { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: max(16px, 3vw); }
 .modal[hidden] { display: none; }
 .modal-fundo { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.78); }
@@ -927,7 +1354,7 @@ button.figurinha { cursor: pointer; }
   max-height: 92vh;
   overflow: auto;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
   box-shadow: 0 28px 70px -20px rgba(0, 0, 0, 0.65);
 }
 .modal-imagem-wrap { background: #0A1110; display: grid; place-items: center; min-height: 280px; }
@@ -935,11 +1362,16 @@ button.figurinha { cursor: pointer; }
 .modal-info { padding: 24px; display: flex; flex-direction: column; gap: 10px; }
 .modal-info h2 { margin: 0; font-size: 22px; line-height: 1.2; }
 .modal-info .cientifico { color: var(--text-sec); margin: 0; }
+.modal-selos { display: flex; flex-wrap: wrap; gap: 6px; }
+.modal-selos[hidden] { display: none; }
 .detalhes, .nota { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-sec); }
+.detalhes[hidden], .nota[hidden] { display: none; }
 .numero { font-size: 13px; font-weight: 700; color: var(--teal); font-variant-numeric: tabular-nums; }
-.badge-especial { align-self: flex-start; background: var(--special-bg); color: var(--special-text); font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+.modal-mapa-link { align-self: flex-start; color: var(--teal); font-size: 13px; font-weight: 600; text-decoration: none; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-ctrl); background: var(--surface-alt); }
+.modal-mapa-link:hover { border-color: var(--teal); background: var(--teal-soft); }
+.modal-mapa-link[hidden] { display: none; }
 .modal-nav { margin-top: auto; display: flex; gap: 8px; padding-top: 14px; }
-.btn-fechar { position: absolute; top: 12px; right: 12px; z-index: 2; width: 36px; height: 36px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; display: grid; place-items: center; font-size: 15px; }
+.btn-fechar { position: absolute; top: 12px; right: 12px; z-index: 2; width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--border-ctrl); background: var(--surface); color: var(--text); cursor: pointer; display: grid; place-items: center; font-size: 16px; }
 
 .apresentacao {
   position: fixed;
@@ -984,28 +1416,28 @@ button.figurinha { cursor: pointer; }
 }
 
 /* ==================================================================
-   RESPONSIVIDADE — Smart TV (>= 1700px)
+   RESPONSIVIDADE — Smart TV (>= 1700px) — overscan 5% (54px/96px)
    ================================================================== */
 @media (min-width: 1700px) {
   .marca-logo, .caderno-topo .marca-logo { width: 224px; }
   .vitrine-topo .marca-logo { width: 230px; }
   .marca-modulo { font-size: 18px; }
-  .btn { min-height: 58px; padding: 0 30px; font-size: 19px; }
-  .btn-fantasma, .btn-compacto { min-height: 48px; padding: 0 20px; font-size: 17px; }
-  .caderno-pagina { padding: 60px 96px; }
+  .btn { min-height: 54px; padding: 0 26px; font-size: 18px; }
+  .btn-fantasma, .btn-compacto { min-height: 48px; padding: 0 20px; font-size: 18px; }
+  .caderno-pagina { padding: 54px 96px; }
   .caderno-desc, .caderno-metricas { font-size: 19px; }
   .caderno-legenda-texto { font-size: 16px; }
-  .capa-mosaico { max-width: 1920px; padding: 58px 96px; }
+  .capa-mosaico { max-width: 1920px; padding: 54px 96px; }
   .mosaico-grade { max-width: 780px; gap: 22px; }
   .progresso-linha { height: 10px; }
   .progresso-topo { font-size: 18px; }
   .progresso-extra, .mosaico-rodape, .caderno-rodape { font-size: 16px; }
   .fig-m2-nome { font-size: 18px; }
   .fig-m2-sci { font-size: 15px; }
-  .selo-num, .selo-especial, .selo-capa { font-size: 14px; padding: 4px 12px; }
+  .selo-num, .selo-especial, .selo-capa, .selo-gps { font-size: 14px; padding: 4px 12px; }
   .vazia-num { font-size: 18px; }
   .vazia-texto { font-size: 15px; }
-  .vitrine-camada { padding: 68px 96px 86px; }
+  .vitrine-camada { padding: 54px 96px 72px; }
   .vitrine-sub-topo { font-size: 18px; }
   .vitrine-resumo { font-size: 20px; }
   .vitrine-credito { font-size: 17px; }
@@ -1015,13 +1447,30 @@ button.figurinha { cursor: pointer; }
   .logo-stamps { font-size: 16px; }
   .linha-edicao { font-size: 16px; max-width: 720px; }
   .painel-ave figcaption { font-size: 14px; }
-  .capa-galeria { max-width: 1920px; padding: 48px 96px 0; }
-  .catalogo { max-width: 1920px; padding: 28px 96px 64px; }
-  .aba { font-size: 17px; padding: 10px 20px; }
-  .galeria-sub, .progresso-compacto { font-size: 17px; }
+  .capa-galeria { max-width: 1920px; padding: 54px 96px 0; }
+  .catalogo { max-width: 1920px; padding: 36px 96px 54px; }
+  .explorar { max-width: 1920px; padding: 54px 96px 54px; gap: 20px; }
+  .exp-hero h1 { font-size: 46px; }
+  .exp-sub { font-size: 19px; }
+  .busca-input { min-height: 64px; font-size: 20px; padding-left: 60px; }
+  .busca-lupa { left: 20px; width: 24px; height: 24px; }
+  .busca-atalho { display: none !important; }
+  .atalhos-label { font-size: 18px; }
+  .atalhos-rapidos, .drill-abas { padding: 10px 8px; margin: -10px -8px; }
+  .chip, .aba { min-height: 48px; padding: 0 20px; font-size: 18px; }
+  .cards-grade { gap: 20px; }
+  .cat-card { padding: 20px 24px; min-height: 190px; }
+  .cat-icone-wrap { width: 48px; height: 48px; }
+  .cat-icone-wrap svg { width: 24px; height: 24px; }
+  .cat-titulo { font-size: 24px; }
+  .cat-dica, .cat-subtitulo { font-size: 18px; }
+  .cat-metrica { font-size: 20px; }
+  .cat-thumb { height: 84px; }
+  .rodape { font-size: 18px; padding: 18px 96px 40px; }
   .legenda .comum { font-size: 18px; }
   .legenda .cientifico, .legenda .meta { font-size: 15px; }
   .grade { gap: 24px; }
+  button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline-width: 4px; outline-offset: 4px; }
 }
 
 /* ==================================================================
@@ -1029,6 +1478,11 @@ button.figurinha { cursor: pointer; }
    ================================================================== */
 @media (max-width: 1180px) {
   .grade, :root[data-capa="galeria"] .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 980px) {
+  .cards-grade, .drill-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mapa-layout { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 900px) {
@@ -1059,15 +1513,24 @@ button.figurinha { cursor: pointer; }
 }
 
 @media (max-width: 680px) {
-  .marca-wrap { gap: 12px; }
-  .marca-logo, .caderno-topo .marca-logo, .vitrine-topo .marca-logo { width: 162px; }
-  .marca-divisor { height: 20px; }
+  .marca-wrap { gap: 10px; }
+  .marca-logo, .caderno-topo .marca-logo, .vitrine-topo .marca-logo { width: 160px; }
+  .marca-divisor { height: 18px; }
   .marca-modulo { font-size: 13px; }
   .capa-galeria { padding: 14px 14px 0; }
   .faixa-capa { padding: 16px 14px 14px; gap: 14px; }
   .galeria-miolo { align-items: stretch; gap: 14px; }
   .galeria-mini-capa { display: none; }
   .catalogo { padding: 16px 14px 32px; }
+  .explorar { padding: 12px 12px 28px; gap: 14px; }
+  .cards-grade, .drill-grade { grid-template-columns: 1fr; gap: 10px; }
+  .cat-card { min-height: auto; padding: 15px 16px; }
+  .busca-input { font-size: 16px; padding: 0 50px 0 44px; }
+  .busca-atalho { display: none !important; }
+  .atalhos-label { display: none; }
+  .atalhos-rapidos { mask-image: linear-gradient(to right, #000 88%, transparent); -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); padding-right: 28px; }
+  .chip, .aba, .breadcrumb button { min-height: 44px; display: inline-flex; align-items: center; }
+  .filtro-ativo-chip button { width: 38px; height: 38px; }
   .grade, :root[data-capa="galeria"] .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .figurinha { padding: 6px 6px 10px; }
   .legenda .comum { font-size: 13px; }
@@ -1086,12 +1549,11 @@ button.figurinha { cursor: pointer; }
   .marca-logo, .caderno-topo .marca-logo, .vitrine-topo .marca-logo { width: 160px; }
   .btn-tema-texto { display: none; }
   .topo-controles { gap: 5px; }
-  .btn-capa-topo { min-height: 36px; padding: 0 8px; gap: 4px; font-size: 12px; }
-  .btn-tema-topo { width: 36px; min-height: 36px; padding: 0; }
+  .btn-capa-topo { min-height: 40px; padding: 0 9px; gap: 4px; font-size: 12px; }
+  .btn-tema-topo { width: 40px; min-height: 40px; padding: 0; }
+  .exp-topo .btn-capa-topo, .exp-topo .btn-apres-exp { display: none; }
   .capa-galeria { padding: 10px 8px 0; }
   .faixa-capa { padding: 12px 10px; }
-  .faixa-capa .topo { gap: 6px; }
-  .faixa-capa .marca-modulo { font-size: 12px; }
   .caderno-pagina, .capa-mosaico { padding-left: 12px; padding-right: 12px; }
   .vitrine-camada { padding: 16px 12px 24px; }
 }
@@ -1111,7 +1573,19 @@ JS_ALBUM = """(function () {
     { id: "galeria", alias: "m5", nome: "Galeria limpa", desc: "Filtros e grade logo na entrada" }
   ];
   var ALIAS_CAPA = { m1: "caderno", m2: "mosaico", m3: "vitrine", m4: "colecionador", m5: "galeria" };
-  var METAS = [10, 25, 50, 100, 250, 500, 1000, 1759];
+  var METAS = [10, 25, 50, 100, 250, 500, 1000, 1760];
+  var LOTE_GRADE = 60;
+  var SIGLAS_UF = {
+    "acre": "AC", "alagoas": "AL", "amapa": "AP", "amazonas": "AM", "bahia": "BA",
+    "ceara": "CE", "distrito federal": "DF", "espirito santo": "ES", "goias": "GO",
+    "maranhao": "MA", "mato grosso": "MT", "mato grosso do sul": "MS", "minas gerais": "MG",
+    "para": "PA", "paraiba": "PB", "parana": "PR", "pernambuco": "PE", "piaui": "PI",
+    "rio de janeiro": "RJ", "rio grande do norte": "RN", "rio grande do sul": "RS",
+    "rondonia": "RO", "roraima": "RR", "santa catarina": "SC", "sao paulo": "SP",
+    "sergipe": "SE", "tocantins": "TO"
+  };
+  var MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  var MESES_LONGOS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
   var AVES_PADRAO = {
     papagaio: { src: "assets/capas/papagaio.webp", comum: "Papagaio-de-peito-roxo", sci: "Amazona vinacea", local: "Mata Atlântica", especial: true, selo: "Especial" },
     tucano:   { src: "assets/capas/tucano.webp",   comum: "Tucano-de-bico-verde",   sci: "Ramphastos dicolorus", local: "Mata Atlântica", especial: false, selo: "" },
@@ -1119,31 +1593,53 @@ JS_ALBUM = """(function () {
     saira:    { src: "assets/capas/saira.webp",    comum: "Saíra-sete-cores",       sci: "Tangara seledon", local: "Mata Atlântica", especial: false, selo: "" },
     sabia:    { src: "assets/capas/sabia.webp",    comum: "Sabiá-laranjeira",       sci: "Turdus rufiventris", local: "Mata Atlântica", especial: false, selo: "" }
   };
-  var ICONE_LUA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>';
-  var ICONE_SOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>';
-  var ICONE_CAPA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="18" height="8" rx="1.5"/></svg>';
+  var IC = {
+    lua: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>',
+    sol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>',
+    capa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="18" height="8" rx="1.5"/></svg>',
+    lupa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>',
+    loc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+    arv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M12 7.5v4.5M12 12H6v3.5M12 12h6v3.5"/></svg>',
+    esc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>',
+    est: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.9 6.6 19.8l1-6.1-4.4-4.3 6.1-.9L12 3z"/></svg>',
+    cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>',
+    vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>'
+  };
 
   var capaEl = document.getElementById("capa");
+  var explorarEl = document.getElementById("explorar");
   var grade = document.getElementById("grade");
   var vazio = document.getElementById("estado-vazio");
   var semRes = document.getElementById("sem-resultados");
   var filtrosEl = document.getElementById("filtros");
   var buscaWrap = document.getElementById("busca-wrap");
-  var campoBusca = document.getElementById("campo-busca");
+  var campoBuscaGrade = document.getElementById("campo-busca");
   var contador = document.getElementById("contador");
+  var tituloGrade = document.getElementById("titulo-grade");
+  var breadcrumbGrade = document.getElementById("breadcrumb-grade");
+  var filtroChip = document.getElementById("filtro-ativo-chip");
   var btnSlideshow = document.getElementById("btn-slideshow");
   var btnVoltarCapa = document.getElementById("btn-voltar-capa");
+  var btnVoltarExplorar = document.getElementById("btn-voltar-explorar");
+  var btnIrExplorarGrade = document.getElementById("btn-ir-explorar-grade");
+  var carregarMaisWrap = document.getElementById("carregar-mais-wrap");
+  var btnCarregarMais = document.getElementById("btn-carregar-mais");
   var albumMarcaSlot = document.getElementById("album-marca-slot");
   var albumControlesSlot = document.getElementById("album-controles-slot");
   var menuCapa = document.getElementById("menu-capa");
+  var statusAnuncio = document.getElementById("status-anuncio");
 
   var modal = document.getElementById("modal");
   var modalImg = document.getElementById("modal-img");
   var modalNumero = document.getElementById("modal-numero");
-  var modalSelo = document.getElementById("modal-selo");
+  var modalSelos = document.getElementById("modal-selos");
   var modalNome = document.getElementById("modal-nome");
   var modalCientifico = document.getElementById("modal-cientifico");
+  var modalTaxonomia = document.getElementById("modal-taxonomia");
   var modalDetalhes = document.getElementById("modal-detalhes");
+  var modalConservacao = document.getElementById("modal-conservacao");
+  var modalMapaLink = document.getElementById("modal-mapa-link");
   var modalNota = document.getElementById("modal-nota");
 
   var apres = document.getElementById("apresentacao");
@@ -1161,18 +1657,56 @@ JS_ALBUM = """(function () {
     capa: { estilo: document.documentElement.getAttribute("data-capa") || "mosaico", foto_origem: "automatica" },
     figurinhas: []
   };
+  var mapaBrasil = null;
+  var mapaPromise = null;
   var figurinhas = [];
+  var indiceBusca = [];
   var filtradas = [];
-  var filtroAtivo = "todas";
-  var termoBusca = "";
+  var limiteGrade = LOTE_GRADE;
+  var filtroChipGaleria = "todas";
+  var filtroExplorar = null; // { tipo, valor, rotulo, origemCard }
+  var termoGrade = "";
   var estiloAtual = "mosaico";
   var estiloPadraoAlbum = "mosaico";
-  var visaoAtual = "capa";
+  var visaoAtual = "capa"; // "capa" | "explorar" | "grade"
+  var subVisaoExp = "hub"; // "hub" | "drill"
+  var cardDrill = null;
+  var abaDrill = null;
+  var filtroDrill = "";
+  var pontoMapaSel = null;
+  var modoCards = "p1"; // "p1" | "p2"
+  var termoExp = "";
+  var acItens = [];
+  var acAtivo = -1;
+  var timerDebounce = null;
+  var indiceModalLista = [];
   var indiceAtual = -1;
   var indiceApres = 0;
+  var slidesLista = [];
   var timerSlide = null;
   var ultimoFoco = null;
   var ultimoBtnCapa = null;
+
+  function storageGet(k) { try { return window.localStorage.getItem(k); } catch (_e) { return null; } }
+  function storageSet(k, v) { try { window.localStorage.setItem(k, v); } catch (_e) {} }
+  function storageDel(k) { try { window.localStorage.removeItem(k); } catch (_e) {} }
+
+  function norm(s) {
+    return String(s || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+  }
+  function escHtml(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function destacar(texto, q) {
+    var o = String(texto || "");
+    var nq = norm(q);
+    if (!nq) return escHtml(o);
+    var i = norm(o).indexOf(nq);
+    if (i < 0) return escHtml(o);
+    return escHtml(o.slice(0, i)) + "<mark>" + escHtml(o.slice(i, i + nq.length)) + "</mark>" + escHtml(o.slice(i + nq.length));
+  }
+  function plural(n, sing, plur) { return n + " " + (n === 1 ? sing : plur); }
+  function anunciar(msg) { if (statusAnuncio) statusAnuncio.textContent = msg; }
 
   function normCapa(v) {
     var k = String(v || "").trim().toLowerCase();
@@ -1180,10 +1714,6 @@ JS_ALBUM = """(function () {
     for (var i = 0; i < CAPAS.length; i++) if (CAPAS[i].id === k) return k;
     return "mosaico";
   }
-
-  function storageGet(k) { try { return window.localStorage.getItem(k); } catch (_e) { return null; } }
-  function storageSet(k, v) { try { window.localStorage.setItem(k, v); } catch (_e) {} }
-  function storageDel(k) { try { window.localStorage.removeItem(k); } catch (_e) {} }
 
   function temaAtual() {
     var attr = document.documentElement.getAttribute("data-tema");
@@ -1198,7 +1728,7 @@ JS_ALBUM = """(function () {
     for (var i = 0; i < btns.length; i++) {
       btns[i].setAttribute("aria-label", rotulo);
       btns[i].setAttribute("title", rotulo);
-      btns[i].innerHTML = '<span class="btn-icone">' + (escuro ? ICONE_SOL : ICONE_LUA) + '</span><span class="btn-tema-texto">' + rotulo + "</span>";
+      btns[i].innerHTML = '<span class="btn-icone">' + (escuro ? IC.sol : IC.lua) + '</span><span class="btn-tema-texto">' + rotulo + "</span>";
     }
   }
 
@@ -1253,35 +1783,205 @@ JS_ALBUM = """(function () {
     return partes.join(" · ");
   }
 
-  function rotuloEspecial(f) {
-    if (!f || !f.especial) return "";
-    var m = String(f.motivo_especial || "").toLowerCase();
-    if (m.indexOf("ameaçada") >= 0 || m.indexOf("ameacada") >= 0 || m.indexOf("cites") >= 0) return "Ameaçada";
-    if (m.indexOf("endêmic") >= 0 || m.indexOf("endemic") >= 0) return "Endêmica";
-    return "Especial";
+  function rotuloCientifico(f) {
+    if (!f) return "";
+    var n = String(f.nome_cientifico || "").trim();
+    if (f.rank === "genero" && n && n.toLowerCase().indexOf(" sp") < 0) return n + " sp.";
+    return n;
+  }
+
+  function ufDe(estado) {
+    var n = norm(estado);
+    return SIGLAS_UF[n] || "";
+  }
+
+  // Retrocompatível com album.json schema v1
+  function normalizarFigurinha(raw) {
+    var f = Object.assign({}, raw || {});
+    var sci = String(f.nome_cientifico || "").trim();
+    var rank = f.rank || "especie";
+    var genero = f.genero || "";
+    if (!genero && (rank === "especie" || rank === "genero") && sci) {
+      genero = sci.split(/\\s+/)[0] || "";
+    }
+    if (rank === "familia" || rank === "ordem") genero = "";
+    f.rank = rank;
+    f.genero = genero;
+
+    var cons = f.conservacao && typeof f.conservacao === "object" ? Object.assign({}, f.conservacao) : {};
+    var motivoLow = norm(f.motivo_especial || "");
+    if (!cons.mma_sigla && motivoLow.indexOf("mma:") >= 0) {
+      var mm = /mma:\\s*([a-z() ]+)/i.exec(f.motivo_especial || "");
+      if (mm) cons.mma_sigla = mm[1].trim().toUpperCase();
+    }
+    if (!cons.iucn_sigla && motivoLow.indexOf("iucn:") >= 0) {
+      var mi = /iucn:\\s*([a-z]+)/i.exec(f.motivo_especial || "");
+      if (mi) cons.iucn_sigla = mi[1].trim().toUpperCase();
+    }
+    if (!Array.isArray(cons.anexos_cites)) {
+      cons.anexos_cites = motivoLow.indexOf("cites anexo i") >= 0 ? ["I"] : [];
+    }
+    var ameacada = Boolean(
+      cons.ameacada ||
+      ["CR (PEX)", "CR", "EN", "VU", "EW", "EX", "RE"].indexOf(cons.mma_sigla || "") >= 0 ||
+      ["CR", "EN", "VU", "EW", "EX"].indexOf(cons.iucn_sigla || "") >= 0
+    );
+    cons.ameacada = ameacada;
+    f.conservacao = cons;
+
+    if (!f.endemismo && motivoLow.indexOf("endemic") >= 0) f.endemismo = "endemica";
+    if (!f.ocorrencia_brasil && f.endemismo === "endemica") f.ocorrencia_brasil = "Endêmica do Brasil";
+
+    if (!Array.isArray(f.selos)) {
+      var s = [];
+      if (f.endemismo === "endemica") s.push("Endêmica do Brasil");
+      if (cons.mma_sigla) s.push("Ameaçada (MMA: " + cons.mma_sigla + ")");
+      if (cons.iucn_sigla && ["CR", "EN", "VU", "EW", "EX"].indexOf(cons.iucn_sigla) >= 0) s.push("Ameaçada (IUCN: " + cons.iucn_sigla + ")");
+      if (cons.anexos_cites.indexOf("I") >= 0) s.push("CITES Anexo I");
+      if (!s.length && f.especial && f.motivo_especial) s.push(f.motivo_especial);
+      f.selos = s;
+    }
+    f.favorita = Boolean(f.favorita);
+    f.local = f.local && typeof f.local === "object" ? Object.assign({}, f.local) : {};
+    if (!f.local.tipo_area && f.local.bioma) f.local.tipo_area = "bioma_terrestre";
+    return f;
+  }
+
+  function ehPremiada(f) {
+    return Boolean(f.especial || f.favorita || f.endemismo === "endemica" || (f.conservacao && (f.conservacao.ameacada || (f.conservacao.anexos_cites || []).indexOf("I") >= 0)));
+  }
+
+  function rotuloSeloCurto(f) {
+    if (!f) return "";
+    var s = f.selos || [];
+    if (f.conservacao && f.conservacao.mma_sigla) return f.conservacao.mma_sigla;
+    if (f.conservacao && (f.conservacao.anexos_cites || []).indexOf("I") >= 0) return "CITES I";
+    if (f.endemismo === "endemica") return "Endêmica";
+    if (f.favorita) return "Favorita";
+    if (s.length) {
+      var low = norm(s[0]);
+      if (low.indexOf("ameacada") >= 0) return "Ameaçada";
+      if (low.indexOf("endemic") >= 0) return "Endêmica";
+      return "Especial";
+    }
+    return f.especial ? "Especial" : "";
+  }
+
+  function estacaoSul(mesStr) {
+    var m = parseInt(mesStr, 10);
+    if (!m) return "Sem data";
+    if (m === 12 || m <= 2) return "Verão";
+    if (m <= 5) return "Outono";
+    if (m <= 8) return "Inverno";
+    return "Primavera";
+  }
+
+  function contarPor(lista, fnChave) {
+    var mapa = {};
+    lista.forEach(function (f) {
+      var k = fnChave(f);
+      if (!k) return;
+      if (!mapa[k]) mapa[k] = [];
+      mapa[k].push(f);
+    });
+    return mapa;
+  }
+
+  function contarEspeciesUnicas(lista) {
+    var s = {};
+    lista.forEach(function (f) {
+      if (f.rank === "especie" || !f.rank) {
+        var k = norm(f.nome_cientifico || f.id);
+        if (k) s[k] = true;
+      }
+    });
+    return Object.keys(s).length;
   }
 
   function calcularMetricas() {
-    var especies = {}, biomas = {}, especiais = 0;
+    var especies = {}, biomas = {}, areasExtras = {}, estados = {}, muns = {}, ordens = {}, familias = {}, generos = {};
+    var ameacadasEsp = {}, citesIEsp = {}, endemicas = 0, favoritas = 0, premiadas = 0, protegidas = 0;
+    var anos = {}, meses = {}, comNota = 0, semData = 0, acimaEspecie = 0;
+    var espCont = {};
+
     figurinhas.forEach(function (f) {
-      var chave = String(f.nome_cientifico || f.id || "").trim().toLowerCase();
-      if (chave) especies[chave] = true;
-      var bioma = f.local && f.local.bioma ? String(f.local.bioma).trim() : "";
-      if (bioma) biomas[bioma] = true;
-      if (f.especial) especiais += 1;
+      var rank = f.rank || "especie";
+      if (rank === "especie") {
+        var kEsp = norm(f.nome_cientifico || f.id);
+        if (kEsp) { especies[kEsp] = true; espCont[kEsp] = (espCont[kEsp] || 0) + 1; }
+      } else {
+        acimaEspecie += 1;
+      }
+      if (f.ordem) ordens[f.ordem] = true;
+      if (f.familia) familias[f.familia] = true;
+      if (f.genero) generos[f.genero] = true;
+      var l = f.local || {};
+      if (l.bioma) {
+        if (l.tipo_area === "zona_costeira_marinha" || l.tipo_area === "agua_continental") areasExtras[l.bioma] = true;
+        else biomas[l.bioma] = true;
+      }
+      if (l.estado) estados[l.estado] = true;
+      if (l.municipio && !l.municipio_ocultado) muns[l.municipio] = true;
+      if (l.municipio_ocultado) protegidas += 1;
+
+      var c = f.conservacao || {};
+      if (c.ameacada) ameacadasEsp[norm(f.nome_cientifico || f.id)] = true;
+      if ((c.anexos_cites || []).indexOf("I") >= 0) citesIEsp[norm(f.nome_cientifico || f.id)] = true;
+      if (f.endemismo === "endemica") endemicas += 1;
+      if (f.favorita) favoritas += 1;
+      if (ehPremiada(f)) premiadas += 1;
+
+      if (f.data_foto) {
+        var a = String(f.data_foto).slice(0, 4);
+        var ms = String(f.data_foto).slice(0, 7);
+        if (/^\\d{4}$/.test(a)) anos[a] = true;
+        if (/^\\d{4}-\\d{2}$/.test(ms)) meses[ms] = true;
+      } else {
+        semData += 1;
+      }
+      if (f.nota && String(f.nota).trim()) comNota += 1;
     });
+
     var nEsp = Object.keys(especies).length;
     var nBio = Object.keys(biomas).length;
+    var anosOrd = Object.keys(anos).sort();
+    var faixaAnos = anosOrd.length === 0 ? "Sem datas" : (anosOrd.length === 1 ? anosOrd[0] : (anosOrd[0] + " – " + anosOrd[anosOrd.length - 1]));
+    var variasFotos = figurinhas.filter(function (f) { return f.rank === "especie" && espCont[norm(f.nome_cientifico || f.id)] > 1; }).length;
     var meta = METAS[METAS.length - 1];
     for (var i = 0; i < METAS.length; i++) if (nEsp < METAS[i]) { meta = METAS[i]; break; }
     var pct = meta > 0 ? Math.min(100, Math.round((nEsp / meta) * 100)) : 0;
-    return { totalFigurinhas: figurinhas.length, totalEspecies: nEsp, totalBiomas: nBio, totalEspeciais: especiais, meta: meta, pct: pct };
+
+    return {
+      totalFigurinhas: figurinhas.length,
+      totalEspecies: nEsp,
+      totalBiomas: nBio,
+      totalAreasExtras: Object.keys(areasExtras).length,
+      totalEstados: Object.keys(estados).length,
+      totalMunicipios: Object.keys(muns).length,
+      totalProtegidas: protegidas,
+      totalOrdens: Object.keys(ordens).length,
+      totalFamilias: Object.keys(familias).length,
+      totalGeneros: Object.keys(generos).length,
+      totalAmeacadas: Object.keys(ameacadasEsp).length,
+      totalCitesI: Object.keys(citesIEsp).length,
+      totalEndemicas: endemicas,
+      totalFavoritas: favoritas,
+      totalEspeciais: premiadas,
+      totalAnos: anosOrd.length,
+      faixaAnos: faixaAnos,
+      totalMeses: Object.keys(meses).length,
+      semData: semData,
+      comNota: comNota,
+      variasFotos: variasFotos,
+      acimaEspecie: acimaEspecie,
+      meta: meta,
+      pct: pct
+    };
   }
 
   function ordenarPorNumero(lista) {
     return lista.slice().sort(function (a, b) { return (Number(a.numero) || 0) - (Number(b.numero) || 0); });
   }
-
   function proximoNumero() {
     var max = 0;
     figurinhas.forEach(function (f) { var n = Number(f.numero) || 0; if (n > max) max = n; });
@@ -1295,18 +1995,7 @@ JS_ALBUM = """(function () {
     var sub = c.autor_foto ? ("Foto de " + c.autor_foto) : (dadosAlbum.autor ? ("Foto de " + dadosAlbum.autor) : "Foto de capa");
     var brutas = Array.isArray(c.fotos) && c.fotos.length ? c.fotos : (c.foto_hd || c.foto_thumb ? [c] : []);
     return brutas.map(function (entry) {
-      return {
-        origem: "personalizada",
-        src: entry.foto_hd || entry.foto_thumb,
-        thumb: entry.foto_thumb || entry.foto_hd,
-        comum: legenda,
-        sci: sub,
-        local: "",
-        selo: "Capa",
-        badgeTipo: "capa",
-        especial: false,
-        figurinha: null
-      };
+      return { origem: "personalizada", src: entry.foto_hd || entry.foto_thumb, thumb: entry.foto_thumb || entry.foto_hd, comum: legenda, sci: sub, local: "", selo: "Capa", badgeTipo: "capa", especial: false, figurinha: null };
     });
   }
 
@@ -1316,45 +2005,19 @@ JS_ALBUM = """(function () {
     for (var i = 0; i < figurinhas.length; i++) {
       if (figurinhas[i].id === c.figurinha_id) {
         var fg = figurinhas[i];
-        return {
-          origem: "figurinha",
-          src: fg.hd || fg.thumb,
-          thumb: fg.thumb || fg.hd,
-          numero: fg.numero,
-          comum: fg.nome_comum || fg.nome_cientifico || "Espécie",
-          sci: fg.nome_cientifico || "",
-          local: fmtLocal(fg.local),
-          selo: rotuloEspecial(fg),
-          badgeTipo: "especial",
-          especial: !!fg.especial,
-          figurinha: fg
-        };
+        return { origem: "figurinha", src: fg.hd || fg.thumb, thumb: fg.thumb || fg.hd, numero: fg.numero, comum: fg.nome_comum || fg.nome_cientifico || "Espécie", sci: rotuloCientifico(fg), local: fmtLocal(fg.local), selo: rotuloSeloCurto(fg), badgeTipo: "especial", especial: ehPremiada(fg), figurinha: fg };
       }
     }
     return null;
   }
 
   function itemDeFigurinha(fg) {
-    return {
-      origem: "figurinha",
-      src: fg.thumb || fg.hd,
-      hd: fg.hd || fg.thumb,
-      numero: fg.numero,
-      comum: fg.nome_comum || fg.nome_cientifico || "Espécie",
-      sci: fg.nome_cientifico || "",
-      local: fmtLocal(fg.local),
-      selo: rotuloEspecial(fg),
-      badgeTipo: "especial",
-      especial: !!fg.especial,
-      figurinha: fg
-    };
+    return { origem: "figurinha", src: fg.thumb || fg.hd, hd: fg.hd || fg.thumb, numero: fg.numero, comum: fg.nome_comum || fg.nome_cientifico || "Espécie", sci: rotuloCientifico(fg), local: fmtLocal(fg.local), selo: rotuloSeloCurto(fg), badgeTipo: "especial", especial: ehPremiada(fg), figurinha: fg };
   }
-
   function itemPadrao(chave) {
     var a = AVES_PADRAO[chave];
     return { origem: "padrao", src: a.src, hd: a.src, comum: a.comum, sci: a.sci, local: a.local, selo: a.selo, badgeTipo: "especial", especial: a.especial, figurinha: null };
   }
-
   function fotoPrincipal(padraoChave) {
     var user = listaFotosUsuario();
     if (user.length) return user[0];
@@ -1363,16 +2026,36 @@ JS_ALBUM = """(function () {
     return itemPadrao(padraoChave);
   }
 
-  function definirVisao(visao) {
-    visaoAtual = visao === "album" ? "album" : "capa";
+  function atualizarHash() {
+    try {
+      var alvo = visaoAtual === "explorar" ? "#explorar" : (visaoAtual === "grade" ? "#album" : "#capa");
+      if (window.location.hash !== alvo) window.history.replaceState(null, "", alvo);
+    } catch (_e) {}
+  }
+
+  function definirVisao(visao, opcoes) {
+    opcoes = opcoes || {};
+    if (visao === "explorar" && figurinhas.length === 0 && !opcoes.forcar) {
+      visao = "grade";
+    }
+    visaoAtual = visao === "explorar" ? "explorar" : (visao === "grade" ? "grade" : "capa");
     document.documentElement.setAttribute("data-visao", visaoAtual);
-    if (visaoAtual === "album") {
-      try { if (window.location.hash !== "#album") window.history.replaceState(null, "", "#album"); } catch (_e) {}
+    atualizarHash();
+    if (visaoAtual === "explorar") {
+      if (opcoes.subVisao) subVisaoExp = opcoes.subVisao;
+      if (opcoes.card !== undefined) cardDrill = opcoes.card;
+      if (opcoes.aba !== undefined) abaDrill = opcoes.aba;
+      renderExplorar();
+      window.scrollTo(0, 0);
+      var h = explorarEl.querySelector("h1");
+      if (h && h.focus && !opcoes.semFoco) h.focus();
+    } else if (visaoAtual === "grade") {
+      limiteGrade = LOTE_GRADE;
       renderFiltros();
       renderGrade();
       window.scrollTo(0, 0);
+      if (!opcoes.semFoco && tituloGrade && tituloGrade.focus && estiloAtual !== "galeria") tituloGrade.focus();
     } else {
-      try { if (window.location.hash === "#album") window.history.replaceState(null, "", "#capa"); } catch (_e) {}
       window.scrollTo(0, 0);
     }
   }
@@ -1384,7 +2067,7 @@ JS_ALBUM = """(function () {
     a.addEventListener("click", function (ev) {
       ev.preventDefault();
       if (estiloAtual !== "galeria") definirVisao("capa");
-      else window.scrollTo(0, 0);
+      else { filtroExplorar = null; filtroChipGaleria = "todas"; definirVisao("capa"); }
     });
     if (variante === "branco") {
       var imgB = el("img", "marca-logo");
@@ -1417,7 +2100,7 @@ JS_ALBUM = """(function () {
     btnCapa.setAttribute("aria-expanded", "false");
     btnCapa.setAttribute("aria-controls", "menu-capa");
     btnCapa.setAttribute("aria-label", "Trocar estilo da capa");
-    btnCapa.innerHTML = '<span class="btn-icone">' + ICONE_CAPA + "</span><span>Capa</span>";
+    btnCapa.innerHTML = '<span class="btn-icone">' + IC.capa + "</span><span>Capa</span>";
     btnCapa.addEventListener("click", function (ev) { ev.stopPropagation(); alternarMenuCapa(btnCapa); });
 
     var btnTema = el("button", "btn btn-fantasma btn-tema-topo" + (classeExtra ? " " + classeExtra : ""));
@@ -1434,12 +2117,21 @@ JS_ALBUM = """(function () {
     var acoes = el("div", "acoes");
     var btnAbrir = el("button", "btn " + (classePrim || "btn-primario"), rotuloAbrir || "Abrir álbum");
     btnAbrir.type = "button";
-    btnAbrir.addEventListener("click", function () { definirVisao("album"); });
+    btnAbrir.addEventListener("click", function () {
+      if (figurinhas.length >= 6) {
+        subVisaoExp = "hub";
+        cardDrill = null;
+        definirVisao("explorar");
+      } else {
+        filtroExplorar = null;
+        definirVisao("grade");
+      }
+    });
     acoes.appendChild(btnAbrir);
 
     var btnApres = el("button", "btn " + (classeSec || "btn-secundario"), rotuloApres || "Apresentação");
     btnApres.type = "button";
-    btnApres.addEventListener("click", function () { abrirApresentacao(0); });
+    btnApres.addEventListener("click", function () { abrirApresentacao(0, figurinhas); });
     acoes.appendChild(btnApres);
     return acoes;
   }
@@ -1457,22 +2149,9 @@ JS_ALBUM = """(function () {
     return div;
   }
 
-  function slidesAtivos() {
-    if (figurinhas.length > 0) {
-      return figurinhas.map(function (f) {
-        return { src: f.hd || f.thumb, num: fmtNumero(f.numero), nome: f.nome_comum || f.nome_cientifico || "Espécie", sci: f.nome_cientifico || "", local: fmtLocal(f.local) };
-      });
-    }
-    var user = listaFotosUsuario();
-    var lista = user.map(function (u) { return { src: u.src, num: "Capa", nome: u.comum, sci: u.sci, local: "" }; });
-    ["papagaio", "tucano", "gralha", "saira", "sabia"].forEach(function (k) {
-      var a = AVES_PADRAO[k];
-      lista.push({ src: a.src, num: "Prévia", nome: a.comum, sci: a.sci, local: a.local });
-    });
-    return lista;
-  }
-
-  /* -------------------------------- m1 Caderno de campo */
+  /* ==================================================================
+     CAPAS m1..m5 (fiéis aos mockups aprovados)
+     ================================================================== */
   function renderCaderno(m) {
     var sec = el("section", "capa-caderno");
     var lombada = el("div", "lombada"); lombada.setAttribute("aria-hidden", "true"); sec.appendChild(lombada);
@@ -1487,7 +2166,7 @@ JS_ALBUM = """(function () {
     ed.appendChild(el("p", "sobtitulo", "Álbum de figurinhas"));
     ed.appendChild(el("h1", "", dadosAlbum.titulo));
     ed.appendChild(el("p", "caderno-autor", dadosAlbum.autor ? ("Coleção de " + dadosAlbum.autor) : "Álbum online de figurinhas de aves"));
-    ed.appendChild(el("p", "caderno-desc", "Registros fotográficos reunidos em páginas temáticas, sem coordenadas de GPS e com proteção para espécies ameaçadas."));
+    ed.appendChild(el("p", "caderno-desc", "Registros fotográficos reunidos em páginas temáticas, com mapa interativo e proteção de localização para espécies ameaçadas."));
 
     var met = el("div", "caderno-metricas");
     var sp1 = el("span"); sp1.appendChild(el("strong", "", String(m.totalEspecies))); sp1.appendChild(document.createTextNode(m.totalEspecies === 1 ? " espécie" : " espécies")); met.appendChild(sp1);
@@ -1524,13 +2203,12 @@ JS_ALBUM = """(function () {
 
     var rod = el("div", "caderno-rodape");
     rod.appendChild(el("span", "", m.totalEspecies + " de " + m.meta + " espécies · " + m.pct + "%"));
-    rod.appendChild(el("span", "", "Privacidade ativa · Sem GPS"));
+    rod.appendChild(el("span", "", "Proteção ativa em ameaçadas"));
     page.appendChild(rod);
     sec.appendChild(page);
     return sec;
   }
 
-  /* -------------------------------- m2 Mosaico de figurinhas */
   function renderMosaico(m) {
     var sec = el("section", "capa-mosaico");
     var topo = el("header", "topo");
@@ -1552,8 +2230,8 @@ JS_ALBUM = """(function () {
     trilha.appendChild(bar);
     prog.appendChild(pt); prog.appendChild(trilha);
     var extras = [];
-    if (m.totalBiomas > 0) extras.push(m.totalBiomas + (m.totalBiomas === 1 ? " bioma registrado" : " biomas registrados"));
-    if (m.totalEspeciais > 0) extras.push(m.totalEspeciais + (m.totalEspeciais === 1 ? " figurinha especial" : " figurinhas especiais"));
+    if (m.totalBiomas > 0) extras.push(plural(m.totalBiomas, "bioma registrado", "biomas registrados"));
+    if (m.totalEspeciais > 0) extras.push(plural(m.totalEspeciais, "figurinha especial", "figurinhas especiais"));
     prog.appendChild(el("span", "progresso-extra", extras.length ? extras.join(" · ") : "Pronto para colar sua primeira figurinha"));
     txt.appendChild(prog);
     txt.appendChild(criarAcoesHero("Abrir álbum", "btn-primario", "Apresentação", "btn-secundario"));
@@ -1575,17 +2253,14 @@ JS_ALBUM = """(function () {
     }
     var padroes = ["tucano", "papagaio", "gralha"];
     var idxP = 0;
-    while (slots.length < 3) {
-      slots.push(itemPadrao(padroes[idxP % padroes.length]));
-      idxP += 1;
-    }
+    while (slots.length < 3) { slots.push(itemPadrao(padroes[idxP % padroes.length])); idxP += 1; }
 
     slots.forEach(function (it) {
       var ehBotao = it.origem === "figurinha" && it.figurinha;
       var card = el(ehBotao ? "button" : "article", "fig-m2" + (it.especial ? " especial" : ""));
       if (ehBotao) {
         card.type = "button";
-        card.addEventListener("click", function () { var i = figurinhas.indexOf(it.figurinha); if (i >= 0) abrirModal(i); });
+        card.addEventListener("click", function () { abrirModalLista([it.figurinha], 0); });
       }
       var fw = el("div", "fig-m2-foto");
       var img = el("img"); img.src = it.thumb || it.src; img.alt = it.comum; fw.appendChild(img);
@@ -1607,13 +2282,12 @@ JS_ALBUM = """(function () {
     sec.appendChild(hero);
 
     var rod = el("div", "mosaico-rodape");
-    rod.appendChild(el("span", "", "Álbum de figurinhas · " + m.totalEspecies + (m.totalEspecies === 1 ? " espécie" : " espécies")));
-    rod.appendChild(el("span", "", "Sem coordenadas de GPS"));
+    rod.appendChild(el("span", "", "Álbum de figurinhas · " + plural(m.totalEspecies, "espécie", "espécies")));
+    rod.appendChild(el("span", "", "Proteção ativa em ameaçadas"));
     sec.appendChild(rod);
     return sec;
   }
 
-  /* -------------------------------- m3 Vitrine fotográfica (EXATA) */
   function renderVitrine(m) {
     var fp = fotoPrincipal("gralha");
     var sec = el("section", "capa-vitrine");
@@ -1636,7 +2310,7 @@ JS_ALBUM = """(function () {
     res.appendChild(document.createTextNode((m.totalFigurinhas === 1 ? " figurinha" : " figurinhas") + " · "));
     if (m.totalBiomas > 0) { res.appendChild(el("strong", "", String(m.totalBiomas))); res.appendChild(document.createTextNode((m.totalBiomas === 1 ? " bioma" : " biomas") + " · ")); }
     if (m.totalEspeciais > 0) { res.appendChild(el("strong", "", String(m.totalEspeciais))); res.appendChild(document.createTextNode(" especiais · ")); }
-    res.appendChild(document.createTextNode("Sem GPS"));
+    res.appendChild(document.createTextNode("Proteção ativa"));
     bloco.appendChild(res);
     bloco.appendChild(criarAcoesHero("Folhear álbum", "btn-foto-primario", "Apresentação na TV", "btn-foto-sec"));
     rod.appendChild(bloco);
@@ -1658,7 +2332,6 @@ JS_ALBUM = """(function () {
     return sec;
   }
 
-  /* -------------------------------- m4 Capa de colecionador (EXATA) */
   function renderColecionador(m) {
     var sec = el("section", "capa-colecionador");
     var barra = el("div", "colec-barra-topo");
@@ -1676,18 +2349,13 @@ JS_ALBUM = """(function () {
     var figCapa = fotoFigurinhaCapa();
     var ordenadas = ordenarPorNumero(figurinhas);
     var itens = [];
-    if (user.length === 1) {
-      itens = [itemPadrao("tucano"), user[0], itemPadrao("saira")];
-    } else if (user.length === 2) {
-      itens = [user[0], user[1], itemPadrao("saira")];
-    } else if (user.length >= 3) {
-      itens = user.slice(0, 3);
-    } else if (figCapa) {
+    if (user.length === 1) itens = [itemPadrao("tucano"), user[0], itemPadrao("saira")];
+    else if (user.length === 2) itens = [user[0], user[1], itemPadrao("saira")];
+    else if (user.length >= 3) itens = user.slice(0, 3);
+    else if (figCapa) {
       var outras = ordenadas.filter(function (f) { return f.id !== figCapa.figurinha.id; });
       itens = [outras[0] ? itemDeFigurinha(outras[0]) : itemPadrao("tucano"), figCapa, outras[1] ? itemDeFigurinha(outras[1]) : itemPadrao("saira")];
-    } else {
-      itens = [itemPadrao("tucano"), itemPadrao("papagaio"), itemPadrao("saira")];
-    }
+    } else itens = [itemPadrao("tucano"), itemPadrao("papagaio"), itemPadrao("saira")];
 
     var trip = el("section", "triptico");
     itens.forEach(function (it) {
@@ -1705,7 +2373,6 @@ JS_ALBUM = """(function () {
     cab.appendChild(el("h1", "", dadosAlbum.titulo));
     cab.appendChild(el("p", "colec-subtitulo", dadosAlbum.autor ? ("Álbum de figurinhas · Coleção de " + dadosAlbum.autor) : "Álbum de figurinhas de aves"));
     livro.appendChild(cab);
-
     livro.appendChild(criarAcoesHero("Abrir álbum", "btn-primario", "Apresentação", "btn-secundario"));
 
     var rod = el("div", "linha-edicao");
@@ -1717,14 +2384,13 @@ JS_ALBUM = """(function () {
       if (m.totalEspeciais > 0) { r2.appendChild(el("strong", "", String(m.totalEspeciais))); r2.appendChild(document.createTextNode(m.totalEspeciais === 1 ? " especial" : " especiais")); }
       rod.appendChild(r2);
     }
-    rod.appendChild(el("span", "", "Edição Brasil · Sem GPS"));
+    rod.appendChild(el("span", "", "Edição Brasil"));
     livro.appendChild(rod);
 
     sec.appendChild(livro);
     return sec;
   }
 
-  /* -------------------------------- m5 Galeria limpa (EXATA) */
   function renderGaleria(m) {
     var sec = el("section", "capa-galeria");
     var faixa = el("div", "faixa-capa");
@@ -1742,7 +2408,7 @@ JS_ALBUM = """(function () {
     var tr = el("div", "progresso-linha progresso-mini"); tr.setAttribute("role", "progressbar"); tr.setAttribute("aria-valuenow", String(m.pct)); tr.setAttribute("aria-valuemin", "0"); tr.setAttribute("aria-valuemax", "100");
     var bar = el("div", "progresso-barra"); bar.style.width = m.pct + "%"; if (m.totalEspecies > 0) bar.style.minWidth = "4px"; tr.appendChild(bar); pc.appendChild(tr);
     pc.appendChild(el("span", "progresso-pct", m.pct + "%"));
-    pc.appendChild(el("span", "", "Sem GPS"));
+    pc.appendChild(el("span", "", "Proteção ativa"));
     left.appendChild(pc);
     miolo.appendChild(left);
 
@@ -1753,9 +2419,15 @@ JS_ALBUM = """(function () {
       var im = el("img"); im.src = user[0].thumb || user[0].src; im.alt = user[0].comum; mini.appendChild(im);
       dir.appendChild(mini);
     }
+    var btnExp = el("button", "btn btn-secundario btn-explorar-galeria");
+    btnExp.type = "button";
+    btnExp.innerHTML = '<span class="btn-icone">' + IC.lupa + "</span><span>Explorar e buscar</span>";
+    btnExp.addEventListener("click", function () { subVisaoExp = "hub"; cardDrill = null; definirVisao("explorar", { forcar: true }); });
+    dir.appendChild(btnExp);
+
     var btnApres = el("button", "btn btn-primario", "Apresentação");
     btnApres.type = "button";
-    btnApres.addEventListener("click", function () { abrirApresentacao(0); });
+    btnApres.addEventListener("click", function () { abrirApresentacao(0, figurinhas); });
     dir.appendChild(btnApres);
     miolo.appendChild(dir);
     faixa.appendChild(miolo);
@@ -1770,6 +2442,985 @@ JS_ALBUM = """(function () {
     return sec;
   }
 
+  /* ==================================================================
+     MOTOR DE BUSCA AUTOCOMPLETÁVEL E FILTRAGEM (PÁGINA 2)
+     ================================================================== */
+  function filtrarLista(lista, flt) {
+    if (!flt || flt.tipo === "todas") return lista.slice();
+    var espCont = {};
+    if (flt.tipo === "varias_fotos") {
+      lista.forEach(function (x) {
+        if (x.rank === "especie") {
+          var k = norm(x.nome_cientifico || x.id);
+          espCont[k] = (espCont[k] || 0) + 1;
+        }
+      });
+    }
+    return lista.filter(function (f) {
+      var c = f.conservacao || {};
+      var l = f.local || {};
+      var anexos = c.anexos_cites || [];
+      switch (flt.tipo) {
+        case "especie": return norm(f.nome_cientifico) === norm(flt.valor);
+        case "genero": return norm(f.genero) === norm(flt.valor);
+        case "familia": return norm(f.familia) === norm(flt.valor);
+        case "ordem": return norm(f.ordem) === norm(flt.valor);
+        case "bioma": return norm(l.bioma) === norm(flt.valor);
+        case "estado": return norm(l.estado) === norm(flt.valor);
+        case "municipio": return !l.municipio_ocultado && norm(l.municipio) === norm(flt.valor);
+        case "protegidas": return Boolean(l.municipio_ocultado);
+        case "ano": return flt.valor === "sem_data" ? !f.data_foto : String(f.data_foto || "").indexOf(flt.valor) === 0;
+        case "mes": return String(f.data_foto || "").slice(0, 7) === flt.valor;
+        case "estacao": return estacaoSul(String(f.data_foto || "").slice(5, 7)) === flt.valor;
+        case "recentes": return Boolean(f.data_foto);
+        case "conservacao":
+          if (flt.valor === "ameacadas") return Boolean(c.ameacada);
+          if (flt.valor === "CR") return c.mma_sigla === "CR" || c.mma_sigla === "CR (PEX)" || c.iucn_sigla === "CR";
+          if (flt.valor === "EN") return c.mma_sigla === "EN" || c.iucn_sigla === "EN";
+          if (flt.valor === "VU") return c.mma_sigla === "VU" || c.iucn_sigla === "VU";
+          if (flt.valor === "NT") return c.iucn_sigla === "NT";
+          if (flt.valor === "LC") return c.iucn_sigla === "LC";
+          if (flt.valor === "EXT") return ["EW", "EX", "RE"].indexOf(c.mma_sigla) >= 0 || ["EW", "EX"].indexOf(c.iucn_sigla) >= 0;
+          if (flt.valor === "CITES-I") return anexos.indexOf("I") >= 0;
+          if (flt.valor === "CITES-II") return anexos.indexOf("II") >= 0;
+          if (flt.valor === "CITES-III") return anexos.indexOf("III") >= 0;
+          if (flt.valor === "sem_aval") return !c.mma_sigla && !c.iucn_sigla && !anexos.length;
+          return true;
+        case "endemismo":
+          if (flt.valor === "endemica") return f.endemismo === "endemica";
+          return f.endemismo === flt.valor;
+        case "premiadas":
+          if (flt.valor === "todas") return ehPremiada(f);
+          if (flt.valor === "ameacada") return Boolean(c.ameacada);
+          if (flt.valor === "cites") return anexos.indexOf("I") >= 0;
+          if (flt.valor === "endemica") return f.endemismo === "endemica";
+          if (flt.valor === "favorita") return Boolean(f.favorita);
+          return ehPremiada(f);
+        case "com_nota": return Boolean(f.nota && String(f.nota).trim());
+        case "varias_fotos": return f.rank === "especie" && espCont[norm(f.nome_cientifico || f.id)] > 1;
+        case "acima_especie": return f.rank && f.rank !== "especie";
+        case "texto": {
+          var q = norm(flt.valor);
+          if (!q) return true;
+          var texto = [
+            fmtNumero(f.numero), f.nome_comum, rotuloCientifico(f), f.nome_ingles,
+            f.genero, f.familia, f.ordem,
+            l.bioma, l.estado, ufDe(l.estado), l.municipio_ocultado ? "local protegido" : l.municipio,
+            f.ocorrencia_brasil, c.mma_texto, c.mma_sigla, c.iucn_texto, c.iucn_sigla, c.cites_raw,
+            (c.anexos_cites || []).map(function (a) { return "cites anexo " + a; }).join(" "),
+            f.favorita ? "favorita premiada" : "",
+            ehPremiada(f) ? "premiada especial destaque" : "",
+            f.data_foto ? f.data_foto.slice(0, 4) : "sem data",
+            q.length >= 3 ? f.nota : ""
+          ].join(" ");
+          return norm(texto).indexOf(q) >= 0;
+        }
+        default: return true;
+      }
+    });
+  }
+
+  function construirIndice() {
+    var itens = [];
+    var vistos = {};
+    function add(grupo, chave, label, sub, count, flt, chaves, extra) {
+      var id = grupo + ":" + chave;
+      if (vistos[id]) return;
+      vistos[id] = true;
+      itens.push({
+        id: id, grupo: grupo, label: label, sub: sub || "", count: count, flt: flt,
+        chaves: (chaves || [label]).map(norm).filter(Boolean),
+        thumb: extra && extra.thumb || "",
+        italico: Boolean(extra && extra.italico),
+        especial: Boolean(extra && extra.especial),
+        marcarSub: Boolean(extra && extra.marcarSub),
+        notas: extra && extra.notas ? norm(extra.notas) : ""
+      });
+    }
+
+    var porEsp = contarPor(figurinhas, function (f) { return f.nome_cientifico; });
+    Object.keys(porEsp).forEach(function (sci) {
+      var grp = porEsp[sci];
+      var f0 = grp[0];
+      var notasTodas = grp.map(function (x) { return x.nota || ""; }).join(" ");
+      add(
+        "Espécies", sci, f0.nome_comum || rotuloCientifico(f0), rotuloCientifico(f0), grp.length,
+        { tipo: "especie", valor: sci, rotulo: f0.nome_comum || rotuloCientifico(f0) },
+        [f0.nome_comum || "", rotuloCientifico(f0), f0.nome_ingles || "", fmtNumero(f0.numero)],
+        { thumb: f0.thumb || f0.hd, italico: true, especial: ehPremiada(f0), marcarSub: true, notas: notasTodas }
+      );
+    });
+
+    var porOrd = contarPor(figurinhas, function (f) { return f.ordem; });
+    Object.keys(porOrd).sort().forEach(function (v) { add("Taxonomia", "o:" + v, v, "Ordem", porOrd[v].length, { tipo: "ordem", valor: v, rotulo: "Ordem: " + v }, [v]); });
+    var porFam = contarPor(figurinhas, function (f) { return f.familia; });
+    Object.keys(porFam).sort().forEach(function (v) { add("Taxonomia", "f:" + v, v, "Família", porFam[v].length, { tipo: "familia", valor: v, rotulo: "Família: " + v }, [v]); });
+    var porGen = contarPor(figurinhas, function (f) { return f.genero; });
+    Object.keys(porGen).sort().forEach(function (v) { add("Taxonomia", "g:" + v, v, "Gênero", porGen[v].length, { tipo: "genero", valor: v, rotulo: "Gênero: " + v }, [v], { italico: true }); });
+
+    var porBio = contarPor(figurinhas, function (f) { return f.local && f.local.bioma; });
+    Object.keys(porBio).sort().forEach(function (v) { add("Localização", "b:" + v, v, "Bioma", porBio[v].length, { tipo: "bioma", valor: v, rotulo: "Bioma: " + v }, [v]); });
+    var porUF = contarPor(figurinhas, function (f) { return f.local && f.local.estado; });
+    Object.keys(porUF).sort().forEach(function (v) {
+      var sig = ufDe(v);
+      add("Localização", "u:" + v, v + (sig ? " (" + sig + ")" : ""), "Estado", porUF[v].length, { tipo: "estado", valor: v, rotulo: "Estado: " + v }, sig ? [v, sig] : [v]);
+    });
+    var porMun = contarPor(figurinhas, function (f) { return (f.local && !f.local.municipio_ocultado && f.local.municipio) || ""; });
+    Object.keys(porMun).sort().forEach(function (v) {
+      var est = porMun[v][0].local.estado || "";
+      add("Localização", "m:" + v, v, est ? ("Município · " + est) : "Município", porMun[v].length, { tipo: "municipio", valor: v, rotulo: "Município: " + v }, [v]);
+    });
+    var nProt = figurinhas.filter(function (f) { return f.local && f.local.municipio_ocultado; }).length;
+    if (nProt > 0) add("Localização", "prot", "Locais protegidos (conservação)", "Município e GPS exato ocultados", nProt, { tipo: "protegidas", valor: "1", rotulo: "Local protegido (conservação)" }, ["protegido", "protegidos", "ocultado", "privacidade"]);
+
+    var consDef = [
+      ["ameacadas", "Ameaçadas (MMA / IUCN)", "CR, EN ou VU", ["ameacada", "ameacadas", "risco"], { tipo: "conservacao", valor: "ameacadas", rotulo: "Ameaçadas (MMA/IUCN)" }],
+      ["CR", "Criticamente em Perigo (CR)", "MMA / IUCN", ["cr", "cr (pex)", "criticamente em perigo", "provavelmente extinta"], { tipo: "conservacao", valor: "CR", rotulo: "Criticamente em Perigo (CR)" }],
+      ["EN", "Em Perigo (EN)", "MMA / IUCN", ["en", "em perigo"], { tipo: "conservacao", valor: "EN", rotulo: "Em Perigo (EN)" }],
+      ["VU", "Vulnerável (VU)", "MMA / IUCN", ["vu", "vulneravel"], { tipo: "conservacao", valor: "VU", rotulo: "Vulnerável (VU)" }],
+      ["CITES-I", "CITES Anexo I", "Comércio internacional estrito", ["cites", "cites i", "anexo i", "anexo 1"], { tipo: "conservacao", valor: "CITES-I", rotulo: "CITES Anexo I" }],
+      ["CITES-II", "CITES Anexo II", "Comércio controlado", ["cites ii", "anexo ii", "anexo 2"], { tipo: "conservacao", valor: "CITES-II", rotulo: "CITES Anexo II" }],
+      ["CITES-III", "CITES Anexo III", "Proteção nacional declarada", ["cites iii", "anexo iii", "anexo 3"], { tipo: "conservacao", valor: "CITES-III", rotulo: "CITES Anexo III" }],
+      ["NT", "Quase Ameaçada (NT)", "Lista global IUCN", ["nt", "quase ameacada"], { tipo: "conservacao", valor: "NT", rotulo: "Quase Ameaçada (NT)" }],
+      ["LC", "Pouco Preocupante (LC)", "Lista global IUCN", ["lc", "pouco preocupante"], { tipo: "conservacao", valor: "LC", rotulo: "Pouco Preocupante (LC)" }],
+      ["EXT", "Extinta / Regionalmente extinta", "EW, EX ou RE", ["ew", "ex", "re", "extinta"], { tipo: "conservacao", valor: "EXT", rotulo: "Extinta (EW/EX/RE)" }],
+      ["endemica", "Endêmicas do Brasil", "Só ocorrem no país", ["endemica", "endemicas", "endemico", "endemismo", "so do brasil"], { tipo: "endemismo", valor: "endemica", rotulo: "Endêmicas do Brasil" }],
+      ["premiadas", "Figurinhas premiadas", "Especiais, endêmicas e favoritas", ["premiada", "premiadas", "especial", "especiais", "favorita", "destaque"], { tipo: "premiadas", valor: "todas", rotulo: "Figurinhas premiadas" }]
+    ];
+    consDef.forEach(function (t) {
+      var cnt = filtrarLista(figurinhas, t[4]).length;
+      if (cnt > 0) add("Conservação e destaques", t[0], t[1], t[2], cnt, t[4], t[3], { especial: t[0] === "premiadas" || t[0] === "endemica" || t[0] === "ameacadas" });
+    });
+
+    var porAno = contarPor(figurinhas, function (f) { return f.data_foto ? String(f.data_foto).slice(0, 4) : "sem_data"; });
+    Object.keys(porAno).sort().reverse().forEach(function (a) {
+      add("Data", "ano:" + a, a === "sem_data" ? "Sem data registrada" : a, "Ano do registro", porAno[a].length, { tipo: "ano", valor: a, rotulo: a === "sem_data" ? "Sem data" : "Ano: " + a }, [a === "sem_data" ? "sem data" : a]);
+    });
+    return itens;
+  }
+
+  function scoreItem(it, q) {
+    var best = 99;
+    it.chaves.forEach(function (c) {
+      if (c === q) best = Math.min(best, 0);
+      else if (c.indexOf(q) === 0) best = Math.min(best, 1);
+      else if ((" " + c).indexOf(" " + q) >= 0) best = Math.min(best, 2);
+      else if (c.indexOf(q) >= 0) best = Math.min(best, 3);
+    });
+    if (best === 99 && q.length >= 3 && it.notas && (" " + it.notas).indexOf(" " + q) >= 0) best = 4;
+    return best;
+  }
+
+  function buscarAc(q) {
+    var nq = norm(q);
+    if (!nq) return [];
+    var hits = [];
+    indiceBusca.forEach(function (it) {
+      var s = scoreItem(it, nq);
+      if (s < 99) hits.push({ it: it, s: s });
+    });
+    hits.sort(function (a, b) {
+      if (a.s !== b.s) return a.s - b.s;
+      return b.it.count - a.it.count;
+    });
+    var top = hits.slice(0, 8);
+    // Ordena grupos pelo melhor score encontrado dentro de cada grupo
+    var melhorPorGrupo = {};
+    var mapaGrupos = {};
+    top.forEach(function (h) {
+      var g = h.it.grupo;
+      if (melhorPorGrupo[g] === undefined || h.s < melhorPorGrupo[g]) melhorPorGrupo[g] = h.s;
+      if (!mapaGrupos[g]) mapaGrupos[g] = [];
+      mapaGrupos[g].push(h.it);
+    });
+    return Object.keys(mapaGrupos).sort(function (a, b) { return melhorPorGrupo[a] - melhorPorGrupo[b]; }).map(function (g) {
+      return { grupo: g, itens: mapaGrupos[g] };
+    });
+  }
+
+  /* ==================================================================
+     MAPA VETORIAL OFFLINE DO BRASIL (/assets/mapa_brasil.json)
+     ================================================================== */
+  function carregarMapaBrasil() {
+    if (mapaBrasil) return Promise.resolve(mapaBrasil);
+    if (mapaPromise) return mapaPromise;
+    mapaPromise = fetch("assets/mapa_brasil.json")
+      .then(function (r) { return r.json(); })
+      .then(function (d) { mapaBrasil = d; return d; })
+      .catch(function () { return null; });
+    return mapaPromise;
+  }
+
+  function projBrasil(lon, lat, b) {
+    var x = (lon - b.lon_min) / (b.lon_max - b.lon_min) * b.width;
+    var y = (b.lat_max - lat) / (b.lat_max - b.lat_min) * b.height;
+    return [x, y];
+  }
+
+  function renderAbaMapa(container) {
+    container.innerHTML = '<p class="detalhes">Carregando mapa dos biomas do Brasil...</p>';
+    carregarMapaBrasil().then(function (dados) {
+      if (!dados || !Array.isArray(dados.biomas)) {
+        container.innerHTML = '<p class="detalhes">Mapa indisponível offline.</p>';
+        return;
+      }
+      var b = dados.bounds;
+      var porBioma = contarPor(figurinhas, function (f) { return f.local && f.local.bioma; });
+      var pontos = figurinhas.filter(function (f) {
+        var l = f.local || {};
+        return (typeof l.latitude === "number" && typeof l.longitude === "number") || (typeof l.lat_aprox === "number" && typeof l.lon_aprox === "number");
+      });
+
+      var layout = el("div", "mapa-layout");
+      var cartao = el("div", "mapa-cartao");
+      var svgWrap = el("div", "mapa-svg-wrap");
+      var ns = "http://www.w3.org/2000/svg";
+      var svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 " + b.width + " " + b.height);
+      svg.setAttribute("class", "mapa-svg");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", "Mapa dos 6 biomas do Brasil com a localização das fotografias");
+
+      dados.biomas.forEach(function (bio) {
+        var cnt = porBioma[bio.nome] ? porBioma[bio.nome].length : 0;
+        var path = document.createElementNS(ns, "path");
+        path.setAttribute("d", bio.d);
+        path.setAttribute("class", "bioma-path" + (cnt > 0 ? " com-registro" : ""));
+        path.setAttribute("tabindex", "0");
+        path.setAttribute("role", "button");
+        path.setAttribute("aria-label", bio.nome + ": " + plural(cnt, "figurinha", "figurinhas"));
+        var title = document.createElementNS(ns, "title");
+        title.textContent = bio.nome + " (" + plural(cnt, "figurinha", "figurinhas") + ")";
+        path.appendChild(title);
+        if (cnt > 0) {
+          var ir = function () { abrirGradeComFiltro({ tipo: "bioma", valor: bio.nome, rotulo: "Bioma: " + bio.nome, origemCard: "localizacao" }); };
+          path.addEventListener("click", ir);
+          path.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ir(); } });
+        }
+        svg.appendChild(path);
+      });
+
+      dados.biomas.forEach(function (bio) {
+        var txt = document.createElementNS(ns, "text");
+        txt.setAttribute("x", String(bio.label_x));
+        txt.setAttribute("y", String(bio.label_y));
+        txt.setAttribute("class", "bioma-label");
+        txt.textContent = bio.nome === "Mata Atlântica" ? "M. Atlântica" : bio.nome;
+        svg.appendChild(txt);
+      });
+
+      var lado = el("div", "mapa-lado");
+      var previa = el("div", "mapa-previa");
+      function atualizarPrevia(f) {
+        pontoMapaSel = f ? f.id : null;
+        previa.innerHTML = "";
+        if (!f) {
+          previa.appendChild(el("h3", "", "Selecione um ponto no mapa"));
+          previa.appendChild(el("p", "", pontos.length ? (plural(pontos.length, "registro georreferenciado", "registros georreferenciados") + ". Clique em um pino ou bioma para explorar.") : "Publique fotos com GPS para ver os pinos neste mapa."));
+          return;
+        }
+        var l = f.local || {};
+        var im = el("img", "mapa-previa-foto");
+        im.src = f.thumb || f.hd;
+        im.alt = f.nome_comum || f.nome_cientifico || "Ave";
+        previa.appendChild(im);
+        previa.appendChild(el("h3", "", fmtNumero(f.numero) + " · " + (f.nome_comum || f.nome_cientifico || "Espécie")));
+        previa.appendChild(el("p", "", fmtLocal(l) + (l.gps_ocultado ? " (área aproximada ~20 km)" : " (GPS exato)")));
+        var ac = el("div", "acoes");
+        var bVer = el("button", "btn btn-primario btn-compacto", "Abrir figurinha");
+        bVer.type = "button";
+        bVer.addEventListener("click", function () { abrirModalLista([f], 0); });
+        ac.appendChild(bVer);
+        if (l.precisao_gps === "exata" && typeof l.latitude === "number" && typeof l.longitude === "number") {
+          var aOsm = el("a", "modal-mapa-link", "OpenStreetMap ↗");
+          aOsm.href = "https://www.openstreetmap.org/?mlat=" + l.latitude + "&mlon=" + l.longitude + "#map=13/" + l.latitude + "/" + l.longitude;
+          aOsm.target = "_blank";
+          aOsm.rel = "noopener noreferrer";
+          ac.appendChild(aOsm);
+        }
+        previa.appendChild(ac);
+        var btns = lado.querySelectorAll(".mapa-ponto-btn");
+        for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("ativo", btns[i].getAttribute("data-pid") === f.id);
+      }
+
+      var pontosOrdenadosSvg = pontos.slice().sort(function (a, b) {
+        var pa = Boolean(a.local && a.local.gps_ocultado) ? 0 : 1;
+        var pb = Boolean(b.local && b.local.gps_ocultado) ? 0 : 1;
+        return pa - pb;
+      });
+      pontosOrdenadosSvg.forEach(function (f) {
+        var l = f.local || {};
+        var prot = Boolean(l.gps_ocultado);
+        var lat = prot ? l.lat_aprox : l.latitude;
+        var lon = prot ? l.lon_aprox : l.longitude;
+        var xy = projBrasil(lon, lat, b);
+        var shape = document.createElementNS(ns, "circle");
+        shape.setAttribute("cx", xy[0].toFixed(1));
+        shape.setAttribute("cy", xy[1].toFixed(1));
+        shape.setAttribute("r", prot ? "14" : "6.5");
+        shape.setAttribute("class", prot ? "mapa-circulo-aprox" : "mapa-pino-exato");
+        shape.setAttribute("tabindex", "0");
+        shape.setAttribute("role", "button");
+        shape.setAttribute("aria-label", (f.nome_comum || f.nome_cientifico) + (prot ? " (área aproximada protegida)" : " (ponto exato)"));
+        var tt = document.createElementNS(ns, "title");
+        tt.textContent = (f.nome_comum || f.nome_cientifico) + " — " + (prot ? "Área protegida (~20 km)" : fmtLocal(l));
+        shape.appendChild(tt);
+        shape.addEventListener("click", function () { atualizarPrevia(f); });
+        shape.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); atualizarPrevia(f); } });
+        svg.appendChild(shape);
+      });
+
+      svgWrap.appendChild(svg);
+      cartao.appendChild(svgWrap);
+      var leg = el("div", "mapa-legenda");
+      var li1 = el("span", "legenda-item"); li1.innerHTML = '<span class="leg-dot"></span> Localização exata'; leg.appendChild(li1);
+      var li2 = el("span", "legenda-item"); li2.innerHTML = '<span class="leg-ring"></span> Espécie protegida (área ~20 km)'; leg.appendChild(li2);
+      var li3 = el("span", "legenda-item", "Clique em um bioma para filtrar"); leg.appendChild(li3);
+      cartao.appendChild(leg);
+
+      lado.appendChild(previa);
+      if (pontos.length) {
+        var listaP = el("div", "mapa-lista-pontos");
+        pontos.forEach(function (f) {
+          var prot = Boolean(f.local && f.local.gps_ocultado);
+          var btn = el("button", "mapa-ponto-btn" + (prot ? " protegido" : ""));
+          btn.type = "button";
+          btn.setAttribute("data-pid", f.id);
+          var esq = el("span");
+          esq.appendChild(el("strong", "", f.nome_comum || f.nome_cientifico || "Ave"));
+          esq.appendChild(document.createTextNode(" · " + (prot ? "Protegido" : (f.local.municipio || f.local.estado || ""))));
+          btn.appendChild(esq);
+          btn.appendChild(el("span", "drill-count", fmtNumero(f.numero)));
+          btn.addEventListener("click", function () { atualizarPrevia(f); });
+          listaP.appendChild(btn);
+        });
+        lado.appendChild(listaP);
+      }
+      var selIni = pontos.find(function (p) { return p.id === pontoMapaSel; }) || pontos[0] || null;
+      atualizarPrevia(selIni);
+
+      layout.appendChild(cartao);
+      layout.appendChild(lado);
+      container.innerHTML = "";
+      container.appendChild(layout);
+    });
+  }
+
+  /* ==================================================================
+     RENDERIZAÇÃO DA SEGUNDA PÁGINA (EXPLORAR ÁLBUM)
+     ================================================================== */
+  function criarHeaderExplorar() {
+    var topo = el("header", "exp-topo");
+    topo.appendChild(criarMarca());
+    var dir = el("div", "topo-controles");
+    var bCapa = el("button", "btn btn-fantasma btn-voltar-capa-exp", "← Capa");
+    bCapa.type = "button";
+    bCapa.addEventListener("click", function () { definirVisao("capa"); });
+    dir.appendChild(bCapa);
+
+    var bApres = el("button", "btn btn-fantasma btn-apres-exp", "Apresentação");
+    bApres.type = "button";
+    bApres.addEventListener("click", function () { abrirApresentacao(0, figurinhas); });
+    dir.appendChild(bApres);
+
+    dir.appendChild(criarControlesTopo("", false));
+    topo.appendChild(dir);
+    return topo;
+  }
+
+  function abrirGradeComFiltro(flt) {
+    filtroExplorar = flt;
+    filtroChipGaleria = "todas";
+    termoGrade = "";
+    if (campoBuscaGrade) campoBuscaGrade.value = "";
+    definirVisao("grade");
+  }
+
+  function criarSecaoBusca() {
+    var sec = el("section", "busca-secao");
+    sec.setAttribute("aria-label", "Pesquisa no álbum");
+
+    var combobox = el("div", "combobox-wrap");
+    var box = el("div", "busca-campo-box");
+    var lupa = el("span", "busca-lupa"); lupa.innerHTML = IC.lupa; box.appendChild(lupa);
+
+    var inp = el("input", "busca-input");
+    inp.id = "exp-busca";
+    inp.type = "search";
+    inp.autocomplete = "off";
+    inp.spellcheck = false;
+    inp.value = termoExp;
+    inp.setAttribute("role", "combobox");
+    inp.setAttribute("aria-autocomplete", "list");
+    inp.setAttribute("aria-expanded", "false");
+    inp.setAttribute("aria-controls", "exp-ac");
+    inp.setAttribute("aria-label", "Buscar espécie, gênero, família, município, bioma ou status de conservação");
+    inp.placeholder = window.innerWidth <= 520 ? "Buscar espécie, família ou local..." : "Buscar espécie, gênero, família, município, UF, bioma ou conservação...";
+    box.appendChild(inp);
+
+    var atalho = el("span", "busca-atalho", "/");
+    atalho.setAttribute("aria-hidden", "true");
+    atalho.hidden = Boolean(termoExp.trim());
+    box.appendChild(atalho);
+
+    var limpar = el("button", "busca-limpar", "✕");
+    limpar.type = "button";
+    limpar.setAttribute("aria-label", "Limpar busca");
+    limpar.hidden = !termoExp.trim();
+    box.appendChild(limpar);
+    combobox.appendChild(box);
+
+    var painel = el("div", "autocomplete-painel");
+    painel.id = "exp-ac";
+    painel.setAttribute("role", "listbox");
+    painel.setAttribute("aria-label", "Sugestões de busca");
+    painel.hidden = true;
+    combobox.appendChild(painel);
+    sec.appendChild(combobox);
+
+    function fecharAc() {
+      painel.hidden = true;
+      inp.setAttribute("aria-expanded", "false");
+      inp.removeAttribute("aria-activedescendant");
+      acAtivo = -1;
+    }
+
+    function destacarIdx(novo) {
+      if (!acItens.length) return;
+      acAtivo = (novo + acItens.length) % acItens.length;
+      var opts = painel.querySelectorAll("[data-ac-i]");
+      for (var i = 0; i < opts.length; i++) {
+        var at = i === acAtivo;
+        opts[i].setAttribute("aria-selected", at ? "true" : "false");
+        if (at) {
+          inp.setAttribute("aria-activedescendant", opts[i].id);
+          opts[i].scrollIntoView({ block: "nearest" });
+        }
+      }
+    }
+
+    function atualizarAc(forcar) {
+      termoExp = inp.value || "";
+      var tem = termoExp.trim().length > 0;
+      limpar.hidden = !tem;
+      atalho.hidden = tem;
+      if (!tem && !forcar) { fecharAc(); return; }
+
+      var grupos = buscarAc(termoExp);
+      var flat = [];
+      painel.innerHTML = "";
+      if (!grupos.length) {
+        var vz = el("div", "ac-vazio");
+        vz.appendChild(el("span", "", "Nenhuma sugestão para “" + termoExp.trim() + "”. Tente espécie, UF (PR, SC), bioma ou sigla (CR, EN, VU)."));
+        var vac = el("div", "ac-vazio-acoes");
+        [
+          ["Limpar busca", function () { inp.value = ""; atualizarAc(false); inp.focus(); }],
+          ["Endêmicas", function () { abrirGradeComFiltro({ tipo: "endemismo", valor: "endemica", rotulo: "Endêmicas do Brasil" }); }],
+          ["Ameaçadas", function () { abrirGradeComFiltro({ tipo: "conservacao", valor: "ameacadas", rotulo: "Ameaçadas (MMA / IUCN)" }); }],
+          ["Ver mapa", function () { subVisaoExp = "drill"; cardDrill = "localizacao"; abaDrill = "mapa"; fecharAc(); renderExplorar(); }]
+        ].forEach(function (a) {
+          var b = el("button", "chip", a[0]); b.type = "button"; b.addEventListener("click", a[1]); vac.appendChild(b);
+        });
+        vz.appendChild(vac);
+        painel.appendChild(vz);
+        anunciar("Nenhuma sugestão encontrada.");
+      } else {
+        grupos.forEach(function (g) {
+          var gd = el("div", "ac-grupo");
+          gd.setAttribute("role", "group");
+          gd.setAttribute("aria-label", g.grupo);
+          gd.appendChild(el("div", "ac-grupo-titulo", g.grupo));
+          g.itens.forEach(function (it) {
+            var idx = flat.length;
+            flat.push(it);
+            var opt = el("div", "ac-item");
+            opt.id = "exp-opt-" + idx;
+            opt.setAttribute("role", "option");
+            opt.setAttribute("tabindex", "-1");
+            opt.setAttribute("aria-selected", "false");
+            opt.setAttribute("data-ac-i", String(idx));
+
+            var esq = el("span", "ac-item-esq");
+            if (it.thumb) {
+              var im = el("img", "ac-thumb"); im.src = it.thumb; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; esq.appendChild(im);
+            } else {
+              var ic = el("span", "ac-icone" + (it.especial ? " especial" : ""));
+              ic.innerHTML = it.grupo === "Data" ? IC.cal : (it.grupo === "Localização" ? IC.loc : (it.grupo === "Taxonomia" ? IC.arv : IC.esc));
+              esq.appendChild(ic);
+            }
+            var tx = el("span", "ac-texto");
+            var lb = el("span", "ac-label" + (it.italico && it.grupo === "Taxonomia" ? " italico" : ""));
+            lb.innerHTML = destacar(it.label, termoExp);
+            var sb = el("span", "ac-sub" + (it.italico && it.grupo === "Espécies" ? " italico" : ""));
+            if (it.marcarSub) sb.innerHTML = destacar(it.sub, termoExp);
+            else sb.textContent = it.sub;
+            tx.appendChild(lb); tx.appendChild(sb);
+            esq.appendChild(tx);
+            opt.appendChild(esq);
+            opt.appendChild(el("span", "ac-count", plural(it.count, "fig.", "figs.")));
+            opt.addEventListener("click", function () { fecharAc(); abrirGradeComFiltro(it.flt); });
+            gd.appendChild(opt);
+          });
+          painel.appendChild(gd);
+        });
+        var nTotal = filtrarLista(figurinhas, { tipo: "texto", valor: termoExp }).length;
+        var rod = el("div", "ac-rodape");
+        var idxAll = flat.length;
+        flat.push({ flt: { tipo: "texto", valor: termoExp.trim(), rotulo: 'Busca: "' + termoExp.trim() + '"' } });
+        var bAll = el("div", "ac-ver-todos", "Ver todos os resultados para “" + termoExp.trim() + "” (" + nTotal + ")");
+        bAll.id = "exp-opt-" + idxAll;
+        bAll.setAttribute("role", "option");
+        bAll.setAttribute("tabindex", "-1");
+        bAll.setAttribute("aria-selected", "false");
+        bAll.setAttribute("data-ac-i", String(idxAll));
+        bAll.addEventListener("click", function () { fecharAc(); abrirGradeComFiltro({ tipo: "texto", valor: termoExp.trim(), rotulo: 'Busca: "' + termoExp.trim() + '"' }); });
+        rod.appendChild(bAll);
+        painel.appendChild(rod);
+        anunciar(plural(flat.length - 1, "sugestão encontrada", "sugestões encontradas") + ".");
+      }
+      acItens = flat;
+      acAtivo = -1;
+      painel.hidden = false;
+      inp.setAttribute("aria-expanded", "true");
+      inp.removeAttribute("aria-activedescendant");
+    }
+
+    inp.addEventListener("input", function () {
+      if (timerDebounce) clearTimeout(timerDebounce);
+      timerDebounce = setTimeout(function () { atualizarAc(false); }, 110);
+    });
+    inp.addEventListener("keydown", function (ev) {
+      if (ev.key === "ArrowDown") {
+        ev.preventDefault();
+        if (painel.hidden && inp.value.trim()) atualizarAc(true);
+        else destacarIdx(acAtivo + 1);
+      } else if (ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (painel.hidden && inp.value.trim()) atualizarAc(true);
+        else destacarIdx(acAtivo - 1);
+      } else if (ev.key === "Enter") {
+        if (!painel.hidden && acAtivo >= 0 && acItens[acAtivo]) {
+          ev.preventDefault();
+          var esc = acItens[acAtivo];
+          fecharAc();
+          abrirGradeComFiltro(esc.flt);
+        } else if (inp.value.trim()) {
+          ev.preventDefault();
+          fecharAc();
+          abrirGradeComFiltro({ tipo: "texto", valor: inp.value.trim(), rotulo: 'Busca: "' + inp.value.trim() + '"' });
+        }
+      } else if (ev.key === "Escape") {
+        if (!painel.hidden) { ev.preventDefault(); fecharAc(); }
+        else if (inp.value) { ev.preventDefault(); inp.value = ""; atualizarAc(false); }
+      }
+    });
+    limpar.addEventListener("click", function () { inp.value = ""; atualizarAc(false); inp.focus(); });
+    document.addEventListener("click", function (ev) {
+      if (!painel.hidden && !combobox.contains(ev.target)) fecharAc();
+    });
+
+    // Atalhos rápidos dinâmicos (sempre refletem os dados reais do álbum)
+    var m = calcularMetricas();
+    var atalhos = [];
+    if (m.totalEspeciais > 0) atalhos.push(["Premiadas", m.totalEspeciais, { tipo: "premiadas", valor: "todas", rotulo: "Figurinhas premiadas" }, true]);
+    if (m.totalEndemicas > 0) atalhos.push(["Endêmicas do Brasil", m.totalEndemicas, { tipo: "endemismo", valor: "endemica", rotulo: "Endêmicas do Brasil" }, false]);
+    if (m.totalAmeacadas > 0) atalhos.push(["Ameaçadas", filtrarLista(figurinhas, { tipo: "conservacao", valor: "ameacadas" }).length, { tipo: "conservacao", valor: "ameacadas", rotulo: "Ameaçadas (MMA / IUCN)" }, false]);
+    if (m.totalCitesI > 0) atalhos.push(["CITES I", filtrarLista(figurinhas, { tipo: "conservacao", valor: "CITES-I" }).length, { tipo: "conservacao", valor: "CITES-I", rotulo: "CITES Anexo I" }, false]);
+    var porBio = contarPor(figurinhas, function (f) { return f.local && f.local.bioma; });
+    var bioTop = Object.keys(porBio).sort(function (a, b) { return porBio[b].length - porBio[a].length; })[0];
+    if (bioTop) atalhos.push([bioTop, porBio[bioTop].length, { tipo: "bioma", valor: bioTop, rotulo: "Bioma: " + bioTop }, false]);
+    var porAno = contarPor(figurinhas, function (f) { return f.data_foto ? String(f.data_foto).slice(0, 4) : ""; });
+    var anoTop = Object.keys(porAno).sort().reverse()[0];
+    if (anoTop) atalhos.push([anoTop, porAno[anoTop].length, { tipo: "ano", valor: anoTop, rotulo: "Ano: " + anoTop }, false]);
+
+    if (atalhos.length) {
+      var faixa = el("div", "atalhos-rapidos");
+      faixa.setAttribute("role", "group");
+      faixa.setAttribute("aria-label", "Atalhos rápidos");
+      faixa.appendChild(el("span", "atalhos-label", "Acesso rápido:"));
+      atalhos.forEach(function (a) {
+        var b = el("button", "chip" + (a[3] ? " especial" : ""));
+        b.type = "button";
+        b.appendChild(document.createTextNode(a[0] + " "));
+        b.appendChild(el("span", "chip-n", String(a[1])));
+        b.addEventListener("click", function () { abrirGradeComFiltro(a[2]); });
+        faixa.appendChild(b);
+      });
+      sec.appendChild(faixa);
+    }
+    return sec;
+  }
+
+  function thumbsDisjuntas(candidatas, usadasGlobal, max) {
+    var out = [];
+    for (var i = 0; i < candidatas.length && out.length < max; i++) {
+      var f = candidatas[i];
+      var src = f.thumb || f.hd;
+      if (src && !usadasGlobal[src]) {
+        usadasGlobal[src] = true;
+        out.push(src);
+      }
+    }
+    return out;
+  }
+
+  function renderHubCards(m) {
+    var usadasGlobal = {};
+    var recentes = figurinhas.filter(function (f) { return Boolean(f.data_foto); }).sort(function (a, b) { return String(b.data_foto).localeCompare(String(a.data_foto)); });
+    var comLocal = figurinhas.filter(function (f) { return f.local && f.local.bioma; });
+    var comCons = filtrarLista(figurinhas, { tipo: "conservacao", valor: "ameacadas" });
+    var comPrem = figurinhas.filter(ehPremiada);
+    var comNota = figurinhas.filter(function (f) { return f.nota && String(f.nota).trim(); });
+
+    var cards = [
+      {
+        id: "data", titulo: "Data", dica: "Quando foram fotografadas", icone: IC.cal, destaque: false,
+        metrica: m.faixaAnos,
+        sub: plural(m.totalAnos, "ano", "anos") + " · " + plural(m.totalMeses, "mês", "meses") + (m.semData ? " · " + m.semData + " sem data" : ""),
+        thumbs: thumbsDisjuntas(recentes, usadasGlobal, 3)
+      },
+      {
+        id: "localizacao", titulo: "Localização geográfica", dica: "Mapa, biomas, estados e cidades", icone: IC.loc, destaque: false,
+        metrica: plural(m.totalBiomas, "bioma", "biomas") + " · " + plural(m.totalEstados, "estado", "estados"),
+        sub: plural(m.totalMunicipios, "município público", "municípios públicos") + (m.totalProtegidas ? " · " + plural(m.totalProtegidas, "local protegido", "locais protegidos") : ""),
+        thumbs: thumbsDisjuntas(comLocal, usadasGlobal, 3)
+      },
+      {
+        id: "taxonomia", titulo: "Taxonomia", dica: "Parentesco das aves", icone: IC.arv, destaque: false,
+        metrica: plural(m.totalOrdens, "ordem", "ordens") + " · " + plural(m.totalFamilias, "família", "famílias"),
+        sub: plural(m.totalGeneros, "gênero", "gêneros") + " · " + plural(m.totalEspecies, "espécie", "espécies") + (m.acimaEspecie ? " + " + m.acimaEspecie + " acima" : ""),
+        thumbs: thumbsDisjuntas(figurinhas, usadasGlobal, 3)
+      },
+      {
+        id: "conservacao", titulo: "Status de conservação", dica: "Risco oficial e comércio", icone: IC.esc, destaque: false,
+        metrica: plural(m.totalAmeacadas, "espécie ameaçada", "espécies ameaçadas") + (m.totalCitesI ? " · " + m.totalCitesI + " CITES I" : ""),
+        sub: "Portaria MMA 148/2022, IUCN e CITES",
+        thumbs: thumbsDisjuntas(comCons.concat(figurinhas), usadasGlobal, 3)
+      },
+      {
+        id: "premiadas", titulo: "Figurinhas premiadas", dica: "Especiais, só do Brasil e favoritas", icone: IC.est, destaque: true,
+        metrica: plural(m.totalEspeciais, "premiada", "premiadas"),
+        sub: m.totalEndemicas + " endêmicas · " + m.totalAmeacadas + " ameaçadas · " + m.totalFavoritas + " favoritas",
+        thumbs: thumbsDisjuntas(comPrem.concat(figurinhas), usadasGlobal, 3)
+      },
+      {
+        id: "colecao", titulo: "Coleção e notas", dica: "Mais jeitos de explorar", icone: IC.cam, destaque: false,
+        metrica: plural(m.comNota, "nota de campo", "notas de campo"),
+        sub: "Notas · Várias fotos · Acima de espécie · Sem data",
+        thumbs: thumbsDisjuntas(comNota.concat(figurinhas), usadasGlobal, 3)
+      }
+    ];
+
+    var grid = el("div", "cards-grade");
+    cards.forEach(function (c) {
+      var btn = el("button", "cat-card" + (c.destaque ? " destaque" : ""));
+      btn.type = "button";
+      btn.setAttribute("data-card-id", c.id);
+
+      var topo = el("div", "cat-card-topo");
+      var inline = el("div", "cat-cabeca-inline");
+      var iw = el("span", "cat-icone-wrap"); iw.innerHTML = c.icone; inline.appendChild(iw);
+      var cp = el("div", "cat-card-corpo");
+      cp.appendChild(el("span", "cat-titulo", c.titulo));
+      cp.appendChild(el("span", "cat-dica", c.dica));
+      inline.appendChild(cp);
+      topo.appendChild(inline);
+      topo.appendChild(el("span", "cat-seta", "→"));
+      btn.appendChild(topo);
+
+      if (modoCards === "p2" && c.thumbs.length > 0) {
+        var tw = el("div", "cat-thumbs");
+        tw.setAttribute("aria-hidden", "true");
+        c.thumbs.forEach(function (src) {
+          var td = el("div", "cat-thumb");
+          var im = el("img"); im.src = src; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; td.appendChild(im);
+          tw.appendChild(td);
+        });
+        btn.appendChild(tw);
+      }
+
+      var rod = el("div", "cat-card-rodape");
+      rod.appendChild(el("span", "cat-metrica", c.metrica));
+      rod.appendChild(el("span", "cat-subtitulo", c.sub));
+      btn.appendChild(rod);
+
+      btn.addEventListener("click", function () {
+        subVisaoExp = "drill";
+        cardDrill = c.id;
+        abaDrill = null;
+        filtroDrill = "";
+        renderExplorar();
+        var h = explorarEl.querySelector("h1");
+        if (h && h.focus) h.focus();
+      });
+      btn.addEventListener("keydown", function (ev) {
+        var all = Array.prototype.slice.call(grid.querySelectorAll(".cat-card"));
+        var idx = all.indexOf(btn);
+        var cols = window.innerWidth <= 680 ? 1 : (window.innerWidth <= 980 ? 2 : 3);
+        var alvo = -1;
+        if (ev.key === "ArrowRight") alvo = Math.min(all.length - 1, idx + 1);
+        else if (ev.key === "ArrowLeft") alvo = Math.max(0, idx - 1);
+        else if (ev.key === "ArrowDown") alvo = Math.min(all.length - 1, idx + cols);
+        else if (ev.key === "ArrowUp") alvo = Math.max(0, idx - cols);
+        if (alvo >= 0 && alvo !== idx) { ev.preventDefault(); all[alvo].focus(); }
+      });
+      grid.appendChild(btn);
+    });
+    return grid;
+  }
+
+  function dadosDrilldown(id) {
+    var m = calcularMetricas();
+    function porMapa(mapa, tipo, subFn, italico) {
+      return Object.keys(mapa).map(function (k) {
+        var grp = mapa[k];
+        return {
+          label: k, sub: subFn ? subFn(k, grp) : "", count: grp.length,
+          thumb: grp[0] ? (grp[0].thumb || grp[0].hd) : "", italico: Boolean(italico),
+          flt: { tipo: tipo, valor: k, rotulo: k, origemCard: id }
+        };
+      }).sort(function (a, b) { return b.count - a.count || a.label.localeCompare(b.label); });
+    }
+
+    if (id === "data") {
+      var anos = contarPor(figurinhas, function (f) { return f.data_foto ? String(f.data_foto).slice(0, 4) : "sem_data"; });
+      var meses = contarPor(figurinhas, function (f) { return f.data_foto ? String(f.data_foto).slice(0, 7) : ""; });
+      var ests = contarPor(figurinhas, function (f) { return estacaoSul(String(f.data_foto || "").slice(5, 7)); });
+      return {
+        titulo: "Data", desc: "Linha do tempo dos seus registros em campo.",
+        abas: [
+          { id: "anos", label: "Por ano", itens: Object.keys(anos).sort().reverse().map(function (a) { return { label: a === "sem_data" ? "Sem data registrada" : a, sub: a === "sem_data" ? "EXIF sem data" : "Registros no ano", count: anos[a].length, thumb: anos[a][0].thumb, flt: { tipo: "ano", valor: a, rotulo: a === "sem_data" ? "Sem data" : "Ano: " + a, origemCard: id } }; }) },
+          { id: "meses", label: "Por mês", itens: Object.keys(meses).sort().reverse().map(function (ms) { var p = ms.split("-"); var rot = MESES_LONGOS[parseInt(p[1], 10) - 1] + "/" + p[0]; return { label: rot, sub: "Mês da foto", count: meses[ms].length, thumb: meses[ms][0].thumb, flt: { tipo: "mes", valor: ms, rotulo: rot, origemCard: id } }; }) },
+          { id: "estacoes", label: "Por estação", itens: ["Verão", "Outono", "Inverno", "Primavera", "Sem data"].filter(function (e) { return ests[e]; }).map(function (e) { return { label: e, sub: e === "Sem data" ? "EXIF sem data" : "Hemisfério Sul", count: ests[e].length, thumb: ests[e][0].thumb, flt: { tipo: e === "Sem data" ? "ano" : "estacao", valor: e === "Sem data" ? "sem_data" : e, rotulo: e === "Sem data" ? "Sem data" : "Estação: " + e, origemCard: id } }; }) }
+        ]
+      };
+    }
+
+    if (id === "localizacao") {
+      var porBio = contarPor(figurinhas, function (f) { return f.local && f.local.bioma; });
+      var porUF = contarPor(figurinhas, function (f) { return f.local && f.local.estado; });
+      var porMun = contarPor(figurinhas, function (f) { return (f.local && !f.local.municipio_ocultado && f.local.municipio) || ""; });
+      var itensUF = porMapa(porUF, "estado", function (_k, grp) {
+        var bs = {};
+        grp.forEach(function (x) { if (x.local && x.local.bioma) bs[x.local.bioma] = true; });
+        return Object.keys(bs).sort().join(", ");
+      });
+      var extrasLoc = [];
+      if (m.totalProtegidas > 0) {
+        extrasLoc.push({ label: "Locais protegidos (conservação)", sub: "Município e GPS exato ocultados", count: m.totalProtegidas, especial: true, flt: { tipo: "protegidas", valor: "1", rotulo: "Local protegido (conservação)", origemCard: id } });
+      }
+      return {
+        titulo: "Localização geográfica", desc: "Explore pelo mapa dos biomas do Brasil, estados ou municípios públicos. Espécies protegidas exibem apenas área aproximada (~20 km).",
+        abas: [
+          { id: "mapa", label: "Mapa", mapa: true, itens: [] },
+          { id: "biomas", label: "Biomas (" + (m.totalBiomas + m.totalAreasExtras) + ")", itens: porMapa(porBio, "bioma", function (_k, grp) { var ta = grp[0].local.tipo_area; return ta === "zona_costeira_marinha" ? "Área costeira e marinha" : (ta === "agua_continental" ? "Águas continentais" : plural(contarEspeciesUnicas(grp), "espécie", "espécies")); }) },
+          { id: "estados", label: "Estados (" + m.totalEstados + ")", itens: itensUF },
+          { id: "municipios", label: "Municípios públicos (" + m.totalMunicipios + ")", itens: porMapa(porMun, "municipio", function (_k, grp) { return (grp[0].local.estado || "") + (grp[0].local.bioma ? " · " + grp[0].local.bioma : ""); }), extras: extrasLoc }
+        ]
+      };
+    }
+
+    if (id === "taxonomia") {
+      return {
+        titulo: "Taxonomia", desc: "Hierarquia taxonômica das aves do álbum (base eBird/Clements + Portaria MMA 148/2022).",
+        abas: [
+          { id: "ordens", label: "Ordens (" + m.totalOrdens + ")", itens: porMapa(contarPor(figurinhas, function (f) { return f.ordem; }), "ordem", function (_k, grp) { return plural(contarEspeciesUnicas(grp), "espécie", "espécies"); }) },
+          { id: "familias", label: "Famílias (" + m.totalFamilias + ")", itens: porMapa(contarPor(figurinhas, function (f) { return f.familia; }), "familia", function (_k, grp) { return grp[0].ordem || "Família"; }) },
+          { id: "generos", label: "Gêneros (" + m.totalGeneros + ")", itens: porMapa(contarPor(figurinhas, function (f) { return f.genero; }), "genero", function (_k, grp) { return grp[0].familia || "Gênero"; }, true) }
+        ]
+      };
+    }
+
+    if (id === "conservacao") {
+      var fx = [
+        ["CR", "Criticamente em Perigo (CR)", "MMA 148/2022 ou IUCN", true],
+        ["EN", "Em Perigo (EN)", "MMA 148/2022 ou IUCN", true],
+        ["VU", "Vulnerável (VU)", "MMA 148/2022 ou IUCN", true],
+        ["EXT", "Extinta / Regionalmente extinta", "EW, EX ou RE", true],
+        ["CITES-I", "CITES Anexo I", "Comércio internacional estrito", true],
+        ["CITES-II", "CITES Anexo II", "Comércio internacional controlado", false],
+        ["CITES-III", "CITES Anexo III", "Proteção nacional declarada", false],
+        ["NT", "Quase Ameaçada (NT)", "Lista global IUCN", false],
+        ["LC", "Pouco Preocupante (LC)", "Lista global IUCN", false],
+        ["sem_aval", "Sem avaliação disponível", "Sem categoria registrada na foto", false]
+      ];
+      return {
+        titulo: "Status de conservação", desc: "Ameaçadas (MMA/IUCN) separadas dos anexos comerciais da CITES. Uma mesma espécie pode aparecer em mais de uma faixa.",
+        abas: [{ id: "cat", label: "Categorias", itens: fx.map(function (t) { var g = filtrarLista(figurinhas, { tipo: "conservacao", valor: t[0] }); return { label: t[1], sub: t[2], count: g.length, especial: t[3], thumb: g[0] ? (g[0].thumb || g[0].hd) : "", flt: { tipo: "conservacao", valor: t[0], rotulo: t[1], origemCard: id } }; }).filter(function (x) { return x.count > 0; }) }]
+      };
+    }
+
+    if (id === "premiadas") {
+      var gs = [
+        ["todas", "Todas as premiadas", "Com sobreposição entre critérios abaixo", true],
+        ["ameacada", "Ameaçadas (MMA / IUCN)", "CR, CR (PEX), EN e VU", true],
+        ["cites", "CITES Anexo I", "Proteção máxima ao comércio", true],
+        ["endemica", "Endêmicas do Brasil", "Ocorrem somente no país", true],
+        ["favorita", "Favoritas do fotógrafo", "Destaques escolhidos ao publicar", false]
+      ];
+      return {
+        titulo: "Figurinhas premiadas", desc: "Critérios oficiais e destaques pessoais reunidos com transparência (uma mesma ave pode atender a mais de um critério).",
+        abas: [{ id: "crit", label: "Por critério", itens: gs.map(function (t) { var g = filtrarLista(figurinhas, { tipo: "premiadas", valor: t[0] }); return { label: t[1], sub: t[2], count: g.length, especial: t[3], thumb: g[0] ? (g[0].thumb || g[0].hd) : "", flt: { tipo: "premiadas", valor: t[0], rotulo: t[1], origemCard: id } }; }).filter(function (x) { return x.count > 0; }) }]
+      };
+    }
+
+    return {
+      titulo: "Coleção e notas", desc: "Recortes práticos para revisar e aproveitar suas histórias de campo.",
+      abas: [{
+        id: "rec", label: "Recortes",
+        itens: [
+          { label: "Com notas de campo", sub: "Relatos e observações escritas por você", count: m.comNota, flt: { tipo: "com_nota", valor: "1", rotulo: "Com notas de campo", origemCard: id } },
+          { label: "Espécies com várias fotos", sub: "Somente espécies com mais de um registro", count: m.variasFotos, flt: { tipo: "varias_fotos", valor: "1", rotulo: "Espécies com várias fotos", origemCard: id } },
+          { label: "Acima de espécie (a confirmar)", sub: "Registros em gênero sp., família ou ordem", count: m.acimaEspecie, flt: { tipo: "acima_especie", valor: "1", rotulo: "Acima de espécie", origemCard: id } },
+          { label: "Sem data registrada", sub: "Fotos sem Data Original no EXIF", count: m.semData, flt: { tipo: "ano", valor: "sem_data", rotulo: "Sem data", origemCard: id } }
+        ].filter(function (x) { return x.count > 0; })
+      }]
+    };
+  }
+
+  function renderExplorar() {
+    explorarEl.innerHTML = "";
+    explorarEl.appendChild(criarHeaderExplorar());
+    var m = calcularMetricas();
+
+    if (subVisaoExp === "hub") {
+      var hero = el("div", "exp-hero");
+      var left = el("div");
+      var h1 = el("h1", "", "Explorar álbum");
+      h1.tabIndex = -1;
+      left.appendChild(h1);
+      var sub = el("p", "exp-sub");
+      sub.innerHTML = escHtml(dadosAlbum.titulo) + " · <strong>" + m.totalEspecies + "</strong> " + (m.totalEspecies === 1 ? "espécie" : "espécies") + " · <strong>" + m.totalFigurinhas + "</strong> " + (m.totalFigurinhas === 1 ? "figurinha" : "figurinhas") + (m.totalBiomas > 0 ? " · <strong>" + m.totalBiomas + "</strong> " + (m.totalBiomas === 1 ? "bioma" : "biomas") : "");
+      left.appendChild(sub);
+      hero.appendChild(left);
+
+      var acs = el("div", "exp-hero-acoes");
+      var toggle = el("div", "modo-cards-toggle");
+      toggle.setAttribute("role", "group");
+      toggle.setAttribute("aria-label", "Visual dos cartões");
+      [["p1", "Limpo"], ["p2", "Fotos"]].forEach(function (op) {
+        var b = el("button", "modo-cards-btn", op[1]);
+        b.type = "button";
+        b.setAttribute("aria-pressed", modoCards === op[0] ? "true" : "false");
+        b.addEventListener("click", function () {
+          modoCards = op[0];
+          storageSet("ibirder_stamps_cards", modoCards);
+          renderExplorar();
+        });
+        toggle.appendChild(b);
+      });
+      acs.appendChild(toggle);
+
+      var bTodas = el("button", "btn btn-primario btn-compacto", "Ver todas (" + m.totalFigurinhas + ")");
+      bTodas.type = "button";
+      bTodas.addEventListener("click", function () { abrirGradeComFiltro({ tipo: "todas", valor: "", rotulo: "Todas as figurinhas" }); });
+      acs.appendChild(bTodas);
+      hero.appendChild(acs);
+      explorarEl.appendChild(hero);
+      explorarEl.appendChild(criarSecaoBusca());
+      explorarEl.appendChild(renderHubCards(m));
+    } else {
+      var dd = dadosDrilldown(cardDrill || "localizacao");
+      var aba = dd.abas.find(function (a) { return a.id === abaDrill; }) || dd.abas[0];
+      abaDrill = aba.id;
+
+      var bc = el("nav", "breadcrumb");
+      bc.setAttribute("aria-label", "Caminho de navegação");
+      var bcCapa = el("button", "", "Capa"); bcCapa.type = "button"; bcCapa.addEventListener("click", function () { definirVisao("capa"); }); bc.appendChild(bcCapa);
+      bc.appendChild(el("span", "bc-sep", "›"));
+      var bcExp = el("button", "", "Explorar"); bcExp.type = "button"; bcExp.addEventListener("click", function () { subVisaoExp = "hub"; cardDrill = null; renderExplorar(); }); bc.appendChild(bcExp);
+      bc.appendChild(el("span", "bc-sep", "›"));
+      var bcAt = el("span", "bc-atual", dd.titulo); bcAt.setAttribute("aria-current", "page"); bc.appendChild(bcAt);
+      explorarEl.appendChild(bc);
+
+      var painel = el("section", "painel-drill");
+      var cab = el("div", "drill-cabeca");
+      var ti = el("div");
+      var h1d = el("h1", "", dd.titulo); h1d.tabIndex = -1; ti.appendChild(h1d);
+      ti.appendChild(el("p", "drill-desc", dd.desc));
+      cab.appendChild(ti);
+      var bVolt = el("button", "btn btn-fantasma", "← Voltar às categorias"); bVolt.type = "button"; bVolt.addEventListener("click", function () { subVisaoExp = "hub"; cardDrill = null; renderExplorar(); }); cab.appendChild(bVolt);
+      painel.appendChild(cab);
+
+      if (dd.abas.length > 1) {
+        var abasEl = el("div", "drill-abas");
+        abasEl.setAttribute("role", "tablist");
+        dd.abas.forEach(function (a) {
+          var b = el("button", "chip" + (a.id === aba.id ? " ativo" : ""), a.label);
+          b.type = "button";
+          b.setAttribute("role", "tab");
+          b.setAttribute("aria-selected", a.id === aba.id ? "true" : "false");
+          b.addEventListener("click", function () { abaDrill = a.id; filtroDrill = ""; renderExplorar(); });
+          abasEl.appendChild(b);
+        });
+        painel.appendChild(abasEl);
+      }
+
+      if (aba.mapa) {
+        var mapWrap = el("div");
+        painel.appendChild(mapWrap);
+        renderAbaMapa(mapWrap);
+      } else {
+        if (aba.itens.length > 12) {
+          var fi = el("div", "drill-filtro-inline");
+          var inpF = el("input"); inpF.type = "search"; inpF.placeholder = "Filtrar lista..."; inpF.value = filtroDrill;
+          inpF.addEventListener("input", function () { filtroDrill = inpF.value || ""; renderListaDrill(); });
+          fi.appendChild(inpF);
+          painel.appendChild(fi);
+        }
+        var listaWrap = el("div");
+        painel.appendChild(listaWrap);
+
+        function renderListaDrill() {
+          listaWrap.innerHTML = "";
+          var q = norm(filtroDrill);
+          var vis = aba.itens.filter(function (it) { return !q || norm(it.label + " " + it.sub).indexOf(q) >= 0; });
+          var g = el("div", "drill-grade");
+          vis.forEach(function (it) {
+            var b = el("button", "drill-item" + (it.especial ? " especial" : ""));
+            b.type = "button";
+            var esq = el("span", "drill-item-esq");
+            if (it.thumb) {
+              var im = el("img", "drill-thumb"); im.src = it.thumb; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; esq.appendChild(im);
+            } else {
+              var ic = el("span", "ac-icone" + (it.especial ? " especial" : "")); ic.innerHTML = IC.esc; esq.appendChild(ic);
+            }
+            var tx = el("span");
+            tx.appendChild(el("span", "drill-item-titulo" + (it.italico ? " italico" : ""), it.label));
+            if (it.sub) tx.appendChild(el("span", "drill-item-sub", it.sub));
+            esq.appendChild(tx);
+            b.appendChild(esq);
+            b.appendChild(el("span", "drill-count", String(it.count)));
+            b.addEventListener("click", function () { abrirGradeComFiltro(it.flt); });
+            g.appendChild(b);
+          });
+          listaWrap.appendChild(g);
+          if (aba.extras && aba.extras.length && !q) {
+            listaWrap.appendChild(el("p", "drill-secao-titulo", "Privacidade e conservação"));
+            var ge = el("div", "drill-grade");
+            aba.extras.forEach(function (it) {
+              var b = el("button", "drill-item especial");
+              b.type = "button";
+              var esq = el("span", "drill-item-esq");
+              var ic = el("span", "ac-icone especial"); ic.innerHTML = IC.esc; esq.appendChild(ic);
+              var tx = el("span"); tx.appendChild(el("span", "drill-item-titulo", it.label)); tx.appendChild(el("span", "drill-item-sub", it.sub)); esq.appendChild(tx);
+              b.appendChild(esq); b.appendChild(el("span", "drill-count", String(it.count)));
+              b.addEventListener("click", function () { abrirGradeComFiltro(it.flt); });
+              ge.appendChild(b);
+            });
+            listaWrap.appendChild(ge);
+          }
+        }
+        renderListaDrill();
+      }
+      explorarEl.appendChild(painel);
+    }
+    atualizarBotoesTema();
+  }
+
+  /* ==================================================================
+     MENU DE CAPAS + FILTROS + GRADE + MODAL HD + APRESENTAÇÃO
+     ================================================================== */
   function renderBarraAlbum() {
     albumMarcaSlot.innerHTML = "";
     albumMarcaSlot.appendChild(criarMarca());
@@ -1779,7 +3430,7 @@ JS_ALBUM = """(function () {
 
   function renderCapa() {
     document.documentElement.setAttribute("data-capa", estiloAtual);
-    if (estiloAtual === "galeria") document.documentElement.setAttribute("data-visao", "capa");
+    if (estiloAtual === "galeria" && visaoAtual === "explorar") document.documentElement.setAttribute("data-visao", "explorar");
     var m = calcularMetricas();
     capaEl.innerHTML = "";
     if (estiloAtual === "caderno") capaEl.appendChild(renderCaderno(m));
@@ -1826,7 +3477,6 @@ JS_ALBUM = """(function () {
     menuCapa.style.left = Math.min(window.innerWidth - w - 12, Math.max(12, rect.right - w)) + "px";
     menuCapa.style.top = Math.max(12, Math.min(window.innerHeight - 160, rect.bottom + 8)) + "px";
   }
-
   function alternarMenuCapa(btn) {
     if (!menuCapa.hidden) { fecharMenuCapa(false); return; }
     ultimoBtnCapa = btn;
@@ -1837,25 +3487,24 @@ JS_ALBUM = """(function () {
     var ativo = menuCapa.querySelector('[aria-checked="true"]') || menuCapa.querySelector("button");
     if (ativo && ativo.focus) ativo.focus();
   }
-
   function fecharMenuCapa(restaurarFoco) {
     if (menuCapa.hidden) return;
     menuCapa.hidden = true;
     var btn = ultimoBtnCapa || document.getElementById("btn-capa");
     if (btn) { btn.setAttribute("aria-expanded", "false"); if (restaurarFoco && btn.focus) btn.focus(); }
   }
-
   function selecionarCapa(novoEstilo, persistir) {
     estiloAtual = normCapa(novoEstilo);
     if (persistir) {
       storageSet("ibirder_stamps_capa", estiloAtual);
       storageSet("ibirder_stamps_capa_base", estiloPadraoAlbum);
     }
+    if (estiloAtual === "galeria" && visaoAtual === "grade" && !filtroExplorar) visaoAtual = "capa";
+    document.documentElement.setAttribute("data-visao", visaoAtual);
     renderCapa();
+    if (visaoAtual === "explorar") renderExplorar();
     renderFiltros();
     renderGrade();
-    var btn = document.getElementById("btn-capa");
-    if (btn && btn.focus) btn.focus();
   }
 
   function popularChips(container) {
@@ -1866,19 +3515,25 @@ JS_ALBUM = """(function () {
       figurinhas.forEach(function (f) {
         var b = f.local && f.local.bioma ? String(f.local.bioma).trim() : "";
         if (b) biomas[b] = (biomas[b] || 0) + 1;
-        if (f.especial) especiais += 1;
+        if (ehPremiada(f)) especiais += 1;
       });
       opcoes.push({ id: "todas", rotulo: "Todas (" + figurinhas.length + ")" });
       Object.keys(biomas).sort().forEach(function (b) { opcoes.push({ id: "bioma:" + b, rotulo: b + " (" + biomas[b] + ")" }); });
-      if (especiais > 0) opcoes.push({ id: "especiais", rotulo: "Especiais (" + especiais + ")" });
+      if (especiais > 0) opcoes.push({ id: "especiais", rotulo: "Premiadas (" + especiais + ")" });
     } else {
-      opcoes = [{ id: "todas", rotulo: "Todas" }, { id: "bioma:Mata Atlântica", rotulo: "Mata Atlântica" }, { id: "especiais", rotulo: "Especiais" }];
+      opcoes = [{ id: "todas", rotulo: "Todas" }, { id: "bioma:Mata Atlântica", rotulo: "Mata Atlântica" }, { id: "especiais", rotulo: "Premiadas" }];
     }
     opcoes.forEach(function (op) {
-      var btn = el("button", "aba" + (filtroAtivo === op.id ? " ativa" : ""), op.rotulo);
+      var btn = el("button", "aba" + (filtroChipGaleria === op.id ? " ativa" : ""), op.rotulo);
       btn.type = "button";
-      btn.setAttribute("aria-pressed", filtroAtivo === op.id ? "true" : "false");
-      btn.addEventListener("click", function () { filtroAtivo = op.id; renderFiltros(); renderGrade(); });
+      btn.setAttribute("aria-pressed", filtroChipGaleria === op.id ? "true" : "false");
+      btn.addEventListener("click", function () {
+        filtroExplorar = null;
+        filtroChipGaleria = op.id;
+        limiteGrade = LOTE_GRADE;
+        renderFiltros();
+        renderGrade();
+      });
       container.appendChild(btn);
     });
   }
@@ -1890,20 +3545,17 @@ JS_ALBUM = """(function () {
     buscaWrap.hidden = figurinhas.length < 6;
   }
 
-  function aplicarFiltro() {
-    var q = termoBusca.trim().toLowerCase();
-    filtradas = figurinhas.filter(function (f) {
-      if (filtroAtivo === "especiais" && !f.especial) return false;
-      if (filtroAtivo.indexOf("bioma:") === 0) {
+  function aplicarFiltroGrade() {
+    var base = filtroExplorar ? filtrarLista(figurinhas, filtroExplorar) : figurinhas.filter(function (f) {
+      if (filtroChipGaleria === "especiais" && !ehPremiada(f)) return false;
+      if (filtroChipGaleria.indexOf("bioma:") === 0) {
         var b = f.local && f.local.bioma ? String(f.local.bioma).trim() : "";
-        if (b !== filtroAtivo.slice(6)) return false;
-      }
-      if (q) {
-        var pal = [f.nome_comum || "", f.nome_cientifico || "", f.familia || "", f.local ? (f.local.bioma || "") : "", f.local ? (f.local.estado || "") : ""].join(" ").toLowerCase();
-        if (pal.indexOf(q) < 0) return false;
+        if (b !== filtroChipGaleria.slice(6)) return false;
       }
       return true;
     });
+    if (termoGrade.trim()) base = filtrarLista(base, { tipo: "texto", valor: termoGrade });
+    filtradas = base;
   }
 
   function renderCartaoPreview(it, num) {
@@ -1925,10 +3577,38 @@ JS_ALBUM = """(function () {
 
   function renderGrade() {
     grade.innerHTML = "";
-    contador.textContent = figurinhas.length + (figurinhas.length === 1 ? " figurinha" : " figurinhas");
     btnSlideshow.hidden = figurinhas.length === 0;
+    if (filtroExplorar && visaoAtual === "grade") {
+      breadcrumbGrade.hidden = false;
+      breadcrumbGrade.innerHTML = "";
+      var b1 = el("button", "", "Capa"); b1.type = "button"; b1.addEventListener("click", function () { definirVisao("capa"); }); breadcrumbGrade.appendChild(b1);
+      breadcrumbGrade.appendChild(el("span", "bc-sep", "›"));
+      var b2 = el("button", "", "Explorar"); b2.type = "button"; b2.addEventListener("click", function () { subVisaoExp = "hub"; definirVisao("explorar", { forcar: true }); }); breadcrumbGrade.appendChild(b2);
+      if (filtroExplorar.origemCard) {
+        breadcrumbGrade.appendChild(el("span", "bc-sep", "›"));
+        var b3 = el("button", "", dadosDrilldown(filtroExplorar.origemCard).titulo); b3.type = "button"; b3.addEventListener("click", function () { subVisaoExp = "drill"; cardDrill = filtroExplorar.origemCard; definirVisao("explorar", { forcar: true }); }); breadcrumbGrade.appendChild(b3);
+      }
+      breadcrumbGrade.appendChild(el("span", "bc-sep", "›"));
+      var ba = el("span", "bc-atual", filtroExplorar.rotulo || "Resultado"); ba.setAttribute("aria-current", "page"); breadcrumbGrade.appendChild(ba);
+
+      filtroChip.hidden = false;
+      filtroChip.innerHTML = "";
+      filtroChip.appendChild(document.createTextNode(filtroExplorar.rotulo || "Filtro"));
+      var bx = el("button", "", "✕"); bx.type = "button"; bx.setAttribute("aria-label", "Remover filtro");
+      bx.addEventListener("click", function () {
+        filtroExplorar = null;
+        if (estiloAtual === "galeria") definirVisao("capa");
+        else definirVisao("explorar", { forcar: true });
+      });
+      filtroChip.appendChild(bx);
+    } else {
+      breadcrumbGrade.hidden = true;
+      filtroChip.hidden = true;
+    }
 
     if (figurinhas.length === 0) {
+      contador.textContent = "0 figurinhas";
+      carregarMaisWrap.hidden = true;
       if (estiloAtual === "galeria") {
         vazio.hidden = true;
         semRes.hidden = true;
@@ -1944,97 +3624,143 @@ JS_ALBUM = """(function () {
       return;
     }
 
-    aplicarFiltro();
+    aplicarFiltroGrade();
+    contador.textContent = plural(filtradas.length, "figurinha", "figurinhas");
+    anunciar(plural(filtradas.length, "figurinha exibida", "figurinhas exibidas") + ".");
     vazio.hidden = true;
     semRes.hidden = filtradas.length > 0;
-    filtradas.forEach(function (f) {
-      var idxGlobal = figurinhas.indexOf(f);
-      var card = el("button", "figurinha" + (f.especial ? " especial" : ""));
+
+    var visiveis = filtradas.slice(0, limiteGrade);
+    visiveis.forEach(function (f, iVis) {
+      var card = el("button", "figurinha" + (ehPremiada(f) ? " especial" : ""));
       card.type = "button";
-      card.addEventListener("click", function () { abrirModal(idxGlobal); });
+      card.addEventListener("click", function () { abrirModalLista(filtradas, iVis); });
       var wrap = el("div", "foto-wrap");
-      var img = el("img"); img.src = f.thumb || f.hd; img.loading = "lazy"; img.alt = f.nome_comum || f.nome_cientifico || "Ave"; wrap.appendChild(img);
+      var img = el("img"); img.src = f.thumb || f.hd; img.loading = "lazy"; img.decoding = "async"; img.alt = f.nome_comum || f.nome_cientifico || "Ave"; wrap.appendChild(img);
       var badges = el("div", "badges-card");
       badges.appendChild(el("span", "selo-num", fmtNumero(f.numero)));
-      var rot = rotuloEspecial(f);
-      if (rot) badges.appendChild(el("span", "selo-especial", rot));
+      var dirB = el("span", "badges-dir");
+      var rot = rotuloSeloCurto(f);
+      if (rot) {
+        var extra = (f.selos || []).length > 1 ? " +" + ((f.selos || []).length - 1) : "";
+        dirB.appendChild(el("span", "selo-especial", rot + extra));
+      }
+      if (f.local && f.local.precisao_gps === "exata") dirB.appendChild(el("span", "selo-gps", "GPS"));
+      badges.appendChild(dirB);
       wrap.appendChild(badges);
       var leg = el("div", "legenda");
-      leg.appendChild(el("p", "comum", f.nome_comum || f.nome_cientifico || "Espécie"));
-      if (f.nome_cientifico) leg.appendChild(el("p", "cientifico", f.nome_cientifico));
+      leg.appendChild(el("p", "comum", f.nome_comum || rotuloCientifico(f) || "Espécie"));
+      if (f.nome_cientifico) leg.appendChild(el("p", "cientifico", rotuloCientifico(f)));
       var loc = fmtLocal(f.local);
       if (loc) leg.appendChild(el("p", "meta", loc));
       card.appendChild(wrap); card.appendChild(leg);
       grade.appendChild(card);
     });
-    if (filtroAtivo === "todas" && !termoBusca.trim()) {
+
+    carregarMaisWrap.hidden = filtradas.length <= limiteGrade;
+    if (!filtroExplorar && filtroChipGaleria === "todas" && !termoGrade.trim() && filtradas.length <= limiteGrade) {
       var slot = criarVazia(proximoNumero(), estiloAtual === "galeria" ? "Faltante neste capítulo" : "Próxima figurinha da coleção");
       slot.className = "cartao-vazio";
       grade.appendChild(slot);
     }
   }
 
-  function abrirModal(idx) {
-    if (!figurinhas.length) return;
+  function abrirModalLista(lista, idx) {
+    if (!lista || !lista.length) return;
     if (modal.hidden) ultimoFoco = document.activeElement;
-    indiceAtual = (idx + figurinhas.length) % figurinhas.length;
-    var f = figurinhas[indiceAtual];
+    indiceModalLista = lista;
+    indiceAtual = (idx + lista.length) % lista.length;
+    var f = lista[indiceAtual];
     modalImg.src = f.hd || f.thumb;
     modalImg.alt = f.nome_comum || f.nome_cientifico || "Ave";
     modalNumero.textContent = "Figurinha " + fmtNumero(f.numero);
-    if (f.especial && f.motivo_especial) { modalSelo.textContent = f.motivo_especial; modalSelo.hidden = false; }
-    else modalSelo.hidden = true;
-    modalNome.textContent = f.nome_comum || f.nome_cientifico || "Espécie";
-    modalCientifico.textContent = f.nome_cientifico || "";
+
+    modalSelos.innerHTML = "";
+    var todosSelos = (f.selos || []).slice();
+    if (f.favorita && todosSelos.indexOf("Favorita") < 0) todosSelos.push("Favorita");
+    if (todosSelos.length) {
+      todosSelos.forEach(function (s) { modalSelos.appendChild(el("span", "selo-especial", s)); });
+      modalSelos.hidden = false;
+    } else modalSelos.hidden = true;
+
+    modalNome.textContent = f.nome_comum || rotuloCientifico(f) || "Espécie";
+    modalCientifico.textContent = rotuloCientifico(f);
+
+    var tax = [];
+    if (f.ordem) tax.push("Ordem: " + f.ordem);
+    if (f.familia) tax.push("Família: " + f.familia);
+    if (f.genero) tax.push("Gênero: " + f.genero);
+    if (tax.length) { modalTaxonomia.textContent = tax.join(" · "); modalTaxonomia.hidden = false; } else modalTaxonomia.hidden = true;
+
     var det = [];
-    if (f.familia) det.push("Família: " + f.familia);
     var loc = fmtLocal(f.local);
     if (loc) det.push(loc);
     if (f.data_foto) det.push("Data: " + fmtData(f.data_foto));
     modalDetalhes.textContent = det.join(" · ");
-    if (f.nota) { modalNota.textContent = f.nota; modalNota.hidden = false; }
-    else modalNota.hidden = true;
+
+    var consPartes = [];
+    var c = f.conservacao || {};
+    if (c.mma_texto) consPartes.push("MMA: " + c.mma_texto);
+    if (c.iucn_texto) consPartes.push("IUCN: " + c.iucn_texto);
+    if (c.cites_raw) consPartes.push("CITES: " + c.cites_raw);
+    if (consPartes.length) { modalConservacao.textContent = consPartes.join(" · "); modalConservacao.hidden = false; } else modalConservacao.hidden = true;
+
+    if (f.local && f.local.precisao_gps === "exata" && typeof f.local.latitude === "number" && typeof f.local.longitude === "number") {
+      modalMapaLink.href = "https://www.openstreetmap.org/?mlat=" + f.local.latitude + "&mlon=" + f.local.longitude + "#map=13/" + f.local.latitude + "/" + f.local.longitude;
+      modalMapaLink.hidden = false;
+    } else {
+      modalMapaLink.hidden = true;
+    }
+
+    if (f.nota) { modalNota.textContent = f.nota; modalNota.hidden = false; } else modalNota.hidden = true;
     modal.hidden = false;
   }
 
-  function fecharModal() {
-    modal.hidden = true;
-    if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
+  function fecharModal() { modal.hidden = true; if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus(); }
+
+  function montarSlides(lista) {
+    if (lista && lista.length) {
+      return lista.map(function (f) { return { src: f.hd || f.thumb, num: fmtNumero(f.numero), nome: f.nome_comum || f.nome_cientifico || "Espécie", sci: rotuloCientifico(f), local: fmtLocal(f.local) }; });
+    }
+    var user = listaFotosUsuario();
+    var out = user.map(function (u) { return { src: u.src, num: "Capa", nome: u.comum, sci: u.sci, local: "" }; });
+    ["papagaio", "tucano", "gralha", "saira", "sabia"].forEach(function (k) { var a = AVES_PADRAO[k]; out.push({ src: a.src, num: "Prévia", nome: a.comum, sci: a.sci, local: a.local }); });
+    return out;
   }
 
   function atualizarSlide() {
-    var lista = slidesAtivos();
-    if (!lista.length) return;
-    indiceApres = (indiceApres + lista.length) % lista.length;
-    var s = lista[indiceApres];
+    if (!slidesLista.length) return;
+    indiceApres = (indiceApres + slidesLista.length) % slidesLista.length;
+    var s = slidesLista[indiceApres];
     apresImg.src = s.src; apresImg.alt = s.nome;
     apresNum.textContent = s.num; apresNome.textContent = s.nome; apresSci.textContent = s.sci; apresLocal.textContent = s.local;
-    apresContador.textContent = (indiceApres + 1) + " / " + lista.length;
+    apresContador.textContent = (indiceApres + 1) + " / " + slidesLista.length;
   }
-
   function pararTimerSlide() { if (timerSlide) { clearInterval(timerSlide); timerSlide = null; } apresPausa.textContent = "Reproduzir"; }
   function iniciarTimerSlide() { pararTimerSlide(); timerSlide = setInterval(function () { indiceApres += 1; atualizarSlide(); }, 6000); apresPausa.textContent = "Pausar"; }
-
-  function abrirApresentacao(idx) {
+  function abrirApresentacao(idx, lista) {
     ultimoFoco = document.activeElement;
     fecharMenuCapa(false);
     modal.hidden = true;
+    slidesLista = montarSlides(lista);
     indiceApres = idx || 0;
     atualizarSlide();
     apres.hidden = false;
     iniciarTimerSlide();
     if (apresPausa.focus) apresPausa.focus();
   }
-
   function fecharApresentacao() { pararTimerSlide(); apres.hidden = true; if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus(); }
 
   btnVoltarCapa.addEventListener("click", function () { definirVisao("capa"); });
+  btnVoltarExplorar.addEventListener("click", function () { subVisaoExp = "hub"; definirVisao("explorar", { forcar: true }); });
+  btnIrExplorarGrade.addEventListener("click", function () { subVisaoExp = "hub"; definirVisao("explorar", { forcar: true }); });
+  btnCarregarMais.addEventListener("click", function () { limiteGrade += LOTE_GRADE; renderGrade(); });
   document.getElementById("btn-fechar").addEventListener("click", fecharModal);
   document.querySelector(".modal-fundo").addEventListener("click", fecharModal);
-  document.getElementById("btn-ant").addEventListener("click", function () { abrirModal(indiceAtual - 1); });
-  document.getElementById("btn-prox").addEventListener("click", function () { abrirModal(indiceAtual + 1); });
-  btnSlideshow.addEventListener("click", function () { abrirApresentacao(0); });
-  campoBusca.addEventListener("input", function () { termoBusca = campoBusca.value || ""; renderGrade(); });
+  document.getElementById("btn-ant").addEventListener("click", function () { abrirModalLista(indiceModalLista, indiceAtual - 1); });
+  document.getElementById("btn-prox").addEventListener("click", function () { abrirModalLista(indiceModalLista, indiceAtual + 1); });
+  btnSlideshow.addEventListener("click", function () { abrirApresentacao(0, filtradas.length ? filtradas : figurinhas); });
+  campoBuscaGrade.addEventListener("input", function () { termoGrade = campoBuscaGrade.value || ""; limiteGrade = LOTE_GRADE; renderGrade(); });
   document.getElementById("apres-fechar").addEventListener("click", fecharApresentacao);
   document.getElementById("apres-ant").addEventListener("click", function () { indiceApres -= 1; atualizarSlide(); if (timerSlide) iniciarTimerSlide(); });
   document.getElementById("apres-prox").addEventListener("click", function () { indiceApres += 1; atualizarSlide(); if (timerSlide) iniciarTimerSlide(); });
@@ -2054,16 +3780,32 @@ JS_ALBUM = """(function () {
     }
     if (!modal.hidden) {
       if (ev.key === "Escape") fecharModal();
-      else if (ev.key === "ArrowLeft") abrirModal(indiceAtual - 1);
-      else if (ev.key === "ArrowRight") abrirModal(indiceAtual + 1);
+      else if (ev.key === "ArrowLeft") abrirModalLista(indiceModalLista, indiceAtual - 1);
+      else if (ev.key === "ArrowRight") abrirModalLista(indiceModalLista, indiceAtual + 1);
+      return;
+    }
+    if (ev.key === "/" && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      var ae = document.activeElement;
+      var tag = ae ? ae.tagName : "";
+      if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && !(ae && ae.isContentEditable)) {
+        ev.preventDefault();
+        if (visaoAtual !== "explorar") { subVisaoExp = "hub"; definirVisao("explorar", { forcar: true, semFoco: true }); }
+        var bi = document.getElementById("exp-busca");
+        if (bi && bi.focus) bi.focus();
+      }
     }
   });
 
   initTema();
+  var modoSalvo = storageGet("ibirder_stamps_cards");
+  if (modoSalvo === "p1" || modoSalvo === "p2") modoCards = modoSalvo;
   estiloAtual = resolverCapaInicial(document.documentElement.getAttribute("data-capa") || "mosaico");
-  if (window.location.hash === "#album" && estiloAtual !== "galeria") visaoAtual = "album";
+  var hash = window.location.hash;
+  if (hash === "#explorar") visaoAtual = "explorar";
+  else if (hash === "#album" && estiloAtual !== "galeria") visaoAtual = "grade";
   document.documentElement.setAttribute("data-visao", visaoAtual);
   renderCapa();
+  if (visaoAtual === "explorar") renderExplorar();
   renderFiltros();
   renderGrade();
 
@@ -2074,14 +3816,16 @@ JS_ALBUM = """(function () {
       dadosAlbum = dados || dadosAlbum;
       dadosAlbum.titulo = dados.titulo || capaEl.getAttribute("data-titulo") || "Meu álbum de aves";
       dadosAlbum.autor = dados.autor !== undefined ? dados.autor : (capaEl.getAttribute("data-autor") || "");
-      figurinhas = Array.isArray(dados.figurinhas) ? dados.figurinhas : [];
+      figurinhas = (Array.isArray(dados.figurinhas) ? dados.figurinhas : []).map(normalizarFigurinha);
+      indiceBusca = construirIndice();
       estiloAtual = resolverCapaInicial((dados.capa && dados.capa.estilo) ? dados.capa.estilo : "mosaico");
       renderCapa();
+      if (visaoAtual === "explorar") renderExplorar();
       renderFiltros();
       renderGrade();
     })
     .catch(function () {
-      if (estiloAtual !== "galeria") vazio.hidden = false;
+      if (estiloAtual !== "galeria" && visaoAtual === "grade") vazio.hidden = false;
     });
 })();
 """

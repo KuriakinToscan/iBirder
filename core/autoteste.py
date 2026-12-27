@@ -145,7 +145,8 @@ def _audio():
 
 
 def _stamps():
-    """Confere o módulo iBirder Stamps (WebP sem GPS, geração do álbum e diálogos)."""
+    """Confere o módulo iBirder Stamps (Opção 1 GPS, geração do álbum e diálogos)."""
+    import json
     import tempfile
     from pathlib import Path
     from PIL import Image
@@ -161,27 +162,72 @@ def _stamps():
 
     with tempfile.TemporaryDirectory() as tmp:
         pasta = Path(tmp)
-        foto = pasta / "teste.jpg"
+        foto_pub = pasta / "teste_pub.jpg"
+        foto_prot = pasta / "teste_prot.jpg"
         exif = Image.Exif()
         gps = exif.get_ifd(0x8825)
         gps[1] = "S"
         gps[2] = (23.0, 33.0, 1.0)
-        Image.new("RGB", (32, 32), (15, 118, 110)).save(foto, format="JPEG", exif=exif)
+        gps[3] = "W"
+        gps[4] = (46.0, 38.0, 0.0)
+        Image.new("RGB", (32, 32), (15, 118, 110)).save(foto_pub, format="JPEG", exif=exif)
+        Image.new("RGB", (32, 32), (180, 83, 9)).save(foto_prot, format="JPEG", exif=exif)
         pasta_album = pasta / "stamps"
-        item = stamps_album.adicionar_figurinha(
+        item_pub = stamps_album.adicionar_figurinha(
             pasta_album,
-            foto,
-            {"nome_cientifico": "Turdus rufiventris", "nome_comum": "Sabiá-laranjeira"},
+            foto_pub,
+            {
+                "nome_cientifico": "Turdus rufiventris",
+                "nome_comum": "Sabiá-laranjeira",
+                "municipio": "Curitiba",
+                "estado": "PR",
+                "bioma": "Mata Atlântica",
+                "latitude": -25.4284,
+                "longitude": -49.2733,
+            },
+            ocultar_municipio=False,
         )
-        capa = stamps_album.definir_foto_capa(pasta_album, foto, legenda="Capa teste")
+        item_prot = stamps_album.adicionar_figurinha(
+            pasta_album,
+            foto_prot,
+            {
+                "nome_cientifico": "Amazona vinacea",
+                "nome_comum": "Papagaio-de-peito-roxo",
+                "municipio": "Canela",
+                "estado": "RS",
+                "bioma": "Mata Atlântica",
+                "latitude": -29.36,
+                "longitude": -50.81,
+            },
+            ocultar_municipio=True,
+        )
+        # Pública preserva GPS no WebP e no JSON; protegida remove GPS e oculta município
+        with Image.open(pasta_album / item_pub["hd"]) as h_pub:
+            if not h_pub.getexif().get_ifd(0x8825):
+                raise RuntimeError("figurinha pública não preservou GPS no WebP")
+        if item_pub["local"].get("precisao_gps") != "exata" or "latitude" not in item_pub["local"]:
+            raise RuntimeError("figurinha pública não registrou coordenadas exatas")
+        if b"GPS" in (pasta_album / item_prot["hd"]).read_bytes():
+            raise RuntimeError("figurinha protegida reteve dados GPS")
+        if (
+            item_prot["local"].get("municipio") != ""
+            or "latitude" in item_prot["local"]
+            or "lat_aprox" not in item_prot["local"]
+        ):
+            raise RuntimeError("figurinha protegida não aplicou ofuscação de localização")
+
+        capa = stamps_album.definir_foto_capa(pasta_album, foto_pub, legenda="Capa teste")
         if b"GPS" in (pasta_album / capa["foto_hd"]).read_bytes():
             raise RuntimeError("foto de capa reteve dados GPS")
         for estilo_info in stamps_album.CAPAS_ALBUM:
             bundle = stamps_album.gerar_arquivos_album(pasta_album, capa_estilo=estilo_info["id"])
             if (
                 "/index.html" not in bundle
-                or f"/fotos/h/{item['id']}.webp" not in bundle
+                or f"/fotos/h/{item_pub['id']}.webp" not in bundle
+                or f"/fotos/h/{item_prot['id']}.webp" not in bundle
                 or f'data-capa="{estilo_info["id"]}"'.encode("utf-8") not in bundle["/index.html"]
+                or b'id="explorar"' not in bundle["/index.html"]
+                or "/assets/mapa_brasil.json" not in bundle
                 or "/assets/marca/ibirder_lockup_horizontal_sem_slogan_claro.svg" not in bundle
                 or "/assets/marca/ibirder_simbolo.svg" not in bundle
                 or "/assets/Figtree-VariableFont_wght.ttf" not in bundle
@@ -189,7 +235,10 @@ def _stamps():
                 or "/assets/capas/gralha.webp" not in bundle
             ):
                 raise RuntimeError(f"bundle do iBirder Stamps incompleto para capa '{estilo_info['id']}'")
-    return f"5 capas, fotos padrão, logos, Figtree e WebP sem GPS OK ({len(bundle)} arquivos)"
+        album_json = json.loads(bundle["/dados/album.json"].decode("utf-8"))
+        if album_json.get("schema") != stamps_album.VERSAO_SCHEMA:
+            raise RuntimeError("versão de schema inesperada no album.json")
+    return f"5 capas, Página 2, mapa, logos, Figtree e GPS Opção 1 OK ({len(bundle)} arquivos)"
 
 
 VERIFICACOES = [
