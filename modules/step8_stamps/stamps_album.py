@@ -21,11 +21,12 @@ Mantém os arquivos em ``BASE_DIR/stamps/``:
   - ``album.json``: metadados públicos das figurinhas coladas e da capa
   - ``fotos/t/<id>.webp``: miniaturas (lado maior <= 440 px)
   - ``fotos/h/<id>.webp``: fotos HD (lado maior <= 1920 px)
-  - ``fotos/capa/<id>_t.webp`` e ``fotos/capa/<id>_h.webp``: foto de capa personalizada
+  - ``fotos/capa/<id>_t.webp`` e ``fotos/capa/<id>_h.webp``: 1 a 3 fotos de capa próprias
 
 As imagens exportadas nunca recebem dados EXIF nem coordenadas de GPS. O site gerado
-reúne os 5 estilos de capa aprovados, permite trocar o estilo ao vivo e funciona em
-smartphones, tablets, PCs e Smart TVs.
+reproduz fielmente os 5 mockups aprovados (com as fotografias de aves padrão em
+``assets/stamps_capas/``), permite trocar estilo e fotos de capa quando o usuário quiser
+e funciona em smartphones, tablets, PCs e Smart TVs.
 
 Sem Qt: funções puras testáveis offline.
 """
@@ -39,7 +40,7 @@ import os
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, Iterable, Optional, Tuple
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -55,6 +56,8 @@ LADO_CAPA_THUMB = 960
 QUALIDADE_CAPA_THUMB = 82
 LADO_CAPA_HD = 1920
 QUALIDADE_CAPA_HD = 86
+
+MAX_FOTOS_CAPA = 3
 
 VERSAO_SCHEMA = 1
 ARQUIVO_ALBUM = "album.json"
@@ -77,7 +80,7 @@ CAPAS_ALBUM = (
         "id": "vitrine",
         "alias": "m3",
         "nome": "Vitrine fotográfica",
-        "descricao": "Foto em tela cheia com adaptação real para modo claro e escuro e boa leitura à distância.",
+        "descricao": "Foto em tela cheia com logo branco monocromático e ótima leitura à distância.",
     },
     {
         "id": "colecionador",
@@ -89,9 +92,18 @@ CAPAS_ALBUM = (
         "id": "galeria",
         "alias": "m5",
         "nome": "Galeria limpa",
-        "descricao": "Faixa compacta no topo com entrada direta nos capítulos e na grade de figurinhas.",
+        "descricao": "Faixa compacta no topo com filtros integrados e entrada direta na grade de figurinhas.",
     },
 )
+
+FOTOS_CAPA_PADRAO = ("papagaio.webp", "gralha.webp", "tucano.webp", "saira.webp", "sabia.webp")
+FOTOS_CAPA_PADRAO_POR_ESTILO = {
+    "mosaico": "tucano.webp",
+    "caderno": "papagaio.webp",
+    "vitrine": "gralha.webp",
+    "colecionador": "papagaio.webp",
+    "galeria": "sabia.webp",
+}
 
 _MAPA_ESTILOS_CAPA = {}
 for _capa in CAPAS_ALBUM:
@@ -195,13 +207,16 @@ def preparar_imagens_capa(caminho_foto) -> Tuple[str, bytes, bytes]:
     return foto_id, thumb, hd
 
 
-def _limpar_arquivos_capa_antigos(pasta: Path, manter_id: str = "") -> None:
+def _limpar_arquivos_capa_antigos(pasta: Path, manter_ids: Iterable[str] = ()) -> None:
     pasta_capa = Path(pasta) / "fotos" / "capa"
     if not pasta_capa.is_dir():
         return
-    prefixo_manter = f"{manter_id}_" if manter_id else ""
+    if isinstance(manter_ids, str):
+        prefixos = (f"{manter_ids}_",) if manter_ids else ()
+    else:
+        prefixos = tuple(f"{mid}_" for mid in manter_ids if mid)
     for arq in pasta_capa.glob("*.webp"):
-        if prefixo_manter and arq.name.startswith(prefixo_manter):
+        if prefixos and arq.name.startswith(prefixos):
             continue
         try:
             arq.unlink()
@@ -306,31 +321,55 @@ def _proximo_numero(figurinhas: list) -> int:
     return max(int(f.get("numero") or 0) for f in figurinhas) + 1
 
 
-def definir_foto_capa(pasta, caminho_foto, legenda: str = "", autor_foto: str = "") -> dict:
+def definir_fotos_capa(pasta, caminhos_fotos, legenda: str = "", autor_foto: str = "") -> dict:
     """
-    Salva uma fotografia de autoria do usuário como capa personalizada do álbum
+    Salva de 1 a 3 fotografias de autoria do usuário como capa personalizada do álbum
     (WebP sem EXIF/GPS em ``fotos/capa/``) e registra metadados seguros em ``album.json``.
     """
+    lista_caminhos = [c for c in (caminhos_fotos or []) if c][:MAX_FOTOS_CAPA]
+    if not lista_caminhos:
+        raise ValueError("Escolha pelo menos uma imagem para a capa.")
+
     pasta = Path(pasta)
-    foto_id, thumb, hd = preparar_imagens_capa(caminho_foto)
     pasta_capa = pasta / "fotos" / "capa"
     pasta_capa.mkdir(parents=True, exist_ok=True)
-    (pasta_capa / f"{foto_id}_t.webp").write_bytes(thumb)
-    (pasta_capa / f"{foto_id}_h.webp").write_bytes(hd)
-    _limpar_arquivos_capa_antigos(pasta, manter_id=foto_id)
+
+    fotos_salvas = []
+    ids_vistos = []
+    for caminho in lista_caminhos:
+        foto_id, thumb, hd = preparar_imagens_capa(caminho)
+        if foto_id in ids_vistos:
+            continue
+        ids_vistos.append(foto_id)
+        (pasta_capa / f"{foto_id}_t.webp").write_bytes(thumb)
+        (pasta_capa / f"{foto_id}_h.webp").write_bytes(hd)
+        fotos_salvas.append({
+            "foto_id": foto_id,
+            "foto_thumb": f"fotos/capa/{foto_id}_t.webp",
+            "foto_hd": f"fotos/capa/{foto_id}_h.webp",
+        })
+
+    _limpar_arquivos_capa_antigos(pasta, manter_ids=ids_vistos)
 
     album = carregar_album(pasta)
+    primeira = fotos_salvas[0]
     capa = {
         "foto_origem": "personalizada",
-        "foto_id": foto_id,
-        "foto_thumb": f"fotos/capa/{foto_id}_t.webp",
-        "foto_hd": f"fotos/capa/{foto_id}_h.webp",
+        "foto_id": primeira["foto_id"],
+        "foto_thumb": primeira["foto_thumb"],
+        "foto_hd": primeira["foto_hd"],
+        "fotos": fotos_salvas,
         "legenda": str(legenda or "").strip(),
         "autor_foto": str(autor_foto or "").strip(),
     }
     album["capa"] = capa
     salvar_album(pasta, album)
     return dict(capa)
+
+
+def definir_foto_capa(pasta, caminho_foto, legenda: str = "", autor_foto: str = "") -> dict:
+    """Salva uma única fotografia própria como capa personalizada do álbum."""
+    return definir_fotos_capa(pasta, [caminho_foto], legenda=legenda, autor_foto=autor_foto)
 
 
 def definir_foto_capa_da_figurinha(pasta, figurinha_ou_id) -> dict:
@@ -352,7 +391,7 @@ def definir_foto_capa_da_figurinha(pasta, figurinha_ou_id) -> dict:
 
 
 def limpar_foto_capa(pasta) -> dict:
-    """Remove a foto de capa personalizada e volta à seleção automática."""
+    """Remove a foto de capa personalizada e volta às fotos padrão dos mockups."""
     pasta = Path(pasta)
     _limpar_arquivos_capa_antigos(pasta)
     album = carregar_album(pasta)
@@ -370,14 +409,27 @@ def obter_capa_album(pasta) -> dict:
     origem = str(bruta.get("foto_origem") or "automatica").strip().lower()
 
     if origem == "personalizada":
-        rel_t = str(bruta.get("foto_thumb") or "").lstrip("/")
-        rel_h = str(bruta.get("foto_hd") or "").lstrip("/")
-        if rel_t and rel_h and (pasta / rel_t).is_file() and (pasta / rel_h).is_file():
+        candidatas = bruta.get("fotos") if isinstance(bruta.get("fotos"), list) else [bruta]
+        validas = []
+        for entry in candidatas:
+            if not isinstance(entry, dict):
+                continue
+            rel_t = str(entry.get("foto_thumb") or "").lstrip("/")
+            rel_h = str(entry.get("foto_hd") or "").lstrip("/")
+            if rel_t and rel_h and (pasta / rel_t).is_file() and (pasta / rel_h).is_file():
+                validas.append({
+                    "foto_id": str(entry.get("foto_id") or "").strip(),
+                    "foto_thumb": rel_t,
+                    "foto_hd": rel_h,
+                })
+        if validas:
+            primeira = validas[0]
             return {
                 "foto_origem": "personalizada",
-                "foto_id": str(bruta.get("foto_id") or "").strip(),
-                "foto_thumb": rel_t,
-                "foto_hd": rel_h,
+                "foto_id": primeira["foto_id"],
+                "foto_thumb": primeira["foto_thumb"],
+                "foto_hd": primeira["foto_hd"],
+                "fotos": validas,
                 "legenda": str(bruta.get("legenda") or "").strip(),
                 "autor_foto": str(bruta.get("autor_foto") or "").strip(),
             }
@@ -461,7 +513,7 @@ def adicionar_figurinha(
 
 
 def _carregar_assets_marca(assets_dir=None) -> Dict[str, bytes]:
-    """Lê os logos vetoriais oficiais (sem bloco <metadata>) e a fonte Figtree do app."""
+    """Lê os logos oficiais (sem <metadata>), a fonte Figtree e as fotos padrão das capas."""
     raiz = Path(assets_dir) if assets_dir is not None else (APP_DIR / "assets")
     arquivos: Dict[str, bytes] = {}
     pasta_marca = raiz / "marca"
@@ -474,6 +526,11 @@ def _carregar_assets_marca(assets_dir=None) -> Dict[str, bytes]:
     caminho_fonte = raiz / _FONTE_FIGTREE
     if caminho_fonte.is_file():
         arquivos[f"/assets/{_FONTE_FIGTREE}"] = caminho_fonte.read_bytes()
+    pasta_capas_padrao = raiz / "stamps_capas"
+    for nome in FOTOS_CAPA_PADRAO:
+        caminho_capa = pasta_capas_padrao / nome
+        if caminho_capa.is_file():
+            arquivos[f"/assets/capas/{nome}"] = caminho_capa.read_bytes()
     return arquivos
 
 
@@ -512,6 +569,13 @@ def gerar_arquivos_album(
         "figurinhas": album.get("figurinhas", []),
     }
 
+    css_bytes = stamps_web.CSS_ALBUM.encode("utf-8")
+    js_bytes = stamps_web.JS_ALBUM.encode("utf-8")
+    dados_bytes = json.dumps(payload_album, ensure_ascii=False, indent=2).encode("utf-8")
+    v_css = hashlib.sha256(css_bytes).hexdigest()[:8]
+    v_js = hashlib.sha256(js_bytes).hexdigest()[:8]
+    v_dados = hashlib.sha256(dados_bytes).hexdigest()[:8]
+
     assets_marca = _carregar_assets_marca(assets_dir=assets_dir)
     usar_icone_svg = "/assets/marca/ibirder_simbolo.svg" in assets_marca
 
@@ -522,22 +586,27 @@ def gerar_arquivos_album(
             noindex,
             capa_estilo=estilo,
             usar_icone_svg=usar_icone_svg,
+            versao_css=v_css,
+            versao_js=v_js,
+            versao_dados=v_dados,
         ).encode("utf-8"),
-        "/styles.css": stamps_web.CSS_ALBUM.encode("utf-8"),
-        "/app.js": stamps_web.JS_ALBUM.encode("utf-8"),
+        "/styles.css": css_bytes,
+        "/app.js": js_bytes,
         "/manifest.webmanifest": stamps_web.montar_manifest(titulo).encode("utf-8"),
-        "/dados/album.json": json.dumps(payload_album, ensure_ascii=False, indent=2).encode("utf-8"),
+        "/dados/album.json": dados_bytes,
     }
     arquivos.update(assets_marca)
 
     if capa_info.get("foto_origem") == "personalizada":
-        for chave in ("foto_thumb", "foto_hd"):
-            rel = str(capa_info.get(chave) or "").lstrip("/")
-            if not rel:
-                continue
-            caminho_img = pasta / rel
-            if caminho_img.is_file():
-                arquivos[f"/{rel}"] = caminho_img.read_bytes()
+        lista_fotos = capa_info.get("fotos") or [capa_info]
+        for entry in lista_fotos:
+            for chave in ("foto_thumb", "foto_hd"):
+                rel = str(entry.get(chave) or "").lstrip("/")
+                if not rel:
+                    continue
+                caminho_img = pasta / rel
+                if caminho_img.is_file():
+                    arquivos[f"/{rel}"] = caminho_img.read_bytes()
 
     for fig in payload_album["figurinhas"]:
         for chave in ("thumb", "hd"):

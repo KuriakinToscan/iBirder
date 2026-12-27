@@ -185,9 +185,11 @@ def _stamps():
                 or "/assets/marca/ibirder_lockup_horizontal_sem_slogan_claro.svg" not in bundle
                 or "/assets/marca/ibirder_simbolo.svg" not in bundle
                 or "/assets/Figtree-VariableFont_wght.ttf" not in bundle
+                or "/assets/capas/papagaio.webp" not in bundle
+                or "/assets/capas/gralha.webp" not in bundle
             ):
                 raise RuntimeError(f"bundle do iBirder Stamps incompleto para capa '{estilo_info['id']}'")
-    return f"5 capas, logos, Figtree e WebP sem GPS OK ({len(bundle)} arquivos)"
+    return f"5 capas, fotos padrão, logos, Figtree e WebP sem GPS OK ({len(bundle)} arquivos)"
 
 
 VERIFICACOES = [

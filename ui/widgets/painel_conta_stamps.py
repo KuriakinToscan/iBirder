@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.paths import APP_DIR
 from core.style_manager import StyleManager
 from modules.step8_stamps import cloudflare_client as cf
 from modules.step8_stamps import stamps_album
@@ -44,7 +45,7 @@ from modules.step8_stamps.stamps_worker import ProvisionarStampsWorker, Verifica
 class PainelContaStamps(QWidget):
     """
     Guia de três passos para autorizar o iBirder na conta gratuita da Cloudflare
-    (Workers Static Assets), escolher estilo/foto de capa e criar ou atualizar o álbum online.
+    (Workers Static Assets), escolher estilo/fotos de capa e criar ou atualizar o álbum online.
     """
 
     conta_configurada = Signal(dict)
@@ -57,6 +58,7 @@ class PainelContaStamps(QWidget):
         self._worker_provisionar = None
         self._capa_acao = ""
         self._capa_caminho = ""
+        self._capa_caminhos = []
         self._capa_figurinha_id = ""
         self._capa_salva = {"foto_origem": "automatica"}
         self._montar_ui(destaque_primario)
@@ -186,17 +188,17 @@ class PainelContaStamps(QWidget):
         coluna_capa = QVBoxLayout()
         coluna_capa.setContentsMargins(0, 0, 0, 0)
         coluna_capa.setSpacing(4)
-        self.lbl_info_capa = QLabel("Capa automática (usa os destaques do álbum).")
+        self.lbl_info_capa = QLabel("Fotos padrão dos mockups (altere quando quiser).")
         self.lbl_info_capa.setWordWrap(True)
         StyleManager.estilizar(self.lbl_info_capa, "color: var(--texto_secundario); font-size: 12px;")
         coluna_capa.addWidget(self.lbl_info_capa)
 
         botoes_capa = QHBoxLayout()
         botoes_capa.setSpacing(6)
-        self.btn_escolher_capa = QPushButton("Escolher foto...")
+        self.btn_escolher_capa = QPushButton("Escolher fotos...")
         self.btn_escolher_capa.setCursor(Qt.PointingHandCursor)
         self.btn_escolher_capa.setToolTip(
-            "Usa uma fotografia sua como capa do álbum (otimizada e sem coordenadas)."
+            "Escolha de 1 a 3 fotografias suas para a capa do álbum (otimizadas e sem coordenadas)."
         )
         self.btn_escolher_capa.clicked.connect(self._escolher_foto_capa)
 
@@ -205,9 +207,9 @@ class PainelContaStamps(QWidget):
         self.btn_usar_album_capa.setToolTip("Escolhe uma figurinha já adicionada como foto de capa.")
         self.btn_usar_album_capa.clicked.connect(self._escolher_capa_do_album)
 
-        self.btn_remover_capa = QPushButton("Voltar ao automático")
+        self.btn_remover_capa = QPushButton("Restaurar fotos padrão")
         self.btn_remover_capa.setCursor(Qt.PointingHandCursor)
-        self.btn_remover_capa.setToolTip("Remove a seleção manual e volta a destacar automaticamente.")
+        self.btn_remover_capa.setToolTip("Remove as fotos próprias e restaura as aves padrão dos mockups.")
         self.btn_remover_capa.clicked.connect(self._voltar_capa_automatica)
 
         botoes_capa.addWidget(self.btn_escolher_capa)
@@ -252,7 +254,7 @@ class PainelContaStamps(QWidget):
         self.btn_criar_album = QPushButton("Criar álbum no servidor")
         self.btn_criar_album.setCursor(Qt.PointingHandCursor)
         self.btn_criar_album.setToolTip(
-            "Cria ou atualiza a estrutura, o estilo e a foto de capa do álbum na sua conta Cloudflare."
+            "Cria ou atualiza a estrutura, o estilo e as fotos de capa do álbum na sua conta Cloudflare."
         )
         if destaque_primario:
             self.btn_criar_album.setProperty("class", "primario")
@@ -283,17 +285,24 @@ class PainelContaStamps(QWidget):
         dado = self.combo_estilo_capa.currentData()
         return stamps_album.normalizar_estilo_capa(dado)
 
+    def _caminho_foto_padrao_estilo(self) -> Path:
+        estilo = self._estilo_capa_selecionado()
+        nome = stamps_album.FOTOS_CAPA_PADRAO_POR_ESTILO.get(estilo, "papagaio.webp")
+        return APP_DIR / "assets" / "stamps_capas" / nome
+
     def _atualizar_descricao_capa(self):
         estilo = self._estilo_capa_selecionado()
         item = next((c for c in stamps_album.CAPAS_ALBUM if c["id"] == estilo), stamps_album.CAPAS_ALBUM[0])
         self.lbl_desc_capa.setText(
             f"{item['descricao']} Visitantes também podem trocar o estilo direto no álbum."
         )
+        if hasattr(self, "lbl_previa_capa"):
+            self._atualizar_previa_capa()
 
     def _mostrar_miniatura_arquivo(self, caminho: Path) -> bool:
         if not caminho.is_file():
             self.lbl_previa_capa.setPixmap(QPixmap())
-            self.lbl_previa_capa.setText("Auto")
+            self.lbl_previa_capa.setText("Padrão")
             return False
         pix = QPixmap(str(caminho))
         if pix.isNull():
@@ -309,16 +318,27 @@ class PainelContaStamps(QWidget):
         self.lbl_previa_capa.setText("")
         return True
 
+    def _caminhos_pendentes(self) -> list:
+        if self._capa_caminhos:
+            return list(self._capa_caminhos)
+        return [self._capa_caminho] if self._capa_caminho else []
+
     def _atualizar_previa_capa(self, pasta=None):
         pasta_local = Path(pasta) if pasta is not None else stamps_album.pasta_stamps()
         album = stamps_album.carregar_album(pasta_local)
         figurinhas = album.get("figurinhas") or []
         self.btn_usar_album_capa.setEnabled(bool(figurinhas))
 
-        if self._capa_acao == "arquivo" and self._capa_caminho:
-            caminho = Path(self._capa_caminho)
+        pendentes = self._caminhos_pendentes()
+        if self._capa_acao == "arquivo" and pendentes:
+            caminho = Path(pendentes[0])
             self._mostrar_miniatura_arquivo(caminho)
-            self.lbl_info_capa.setText(f"Foto escolhida (pendente): {caminho.name}")
+            if len(pendentes) == 1:
+                self.lbl_info_capa.setText(f"Foto escolhida (pendente): {caminho.name}")
+            else:
+                self.lbl_info_capa.setText(
+                    f"{len(pendentes)} fotos escolhidas (pendentes): {caminho.name}..."
+                )
             self.btn_remover_capa.setEnabled(True)
             return
 
@@ -335,9 +355,8 @@ class PainelContaStamps(QWidget):
                 return
 
         if self._capa_acao == "limpar":
-            self.lbl_previa_capa.setPixmap(QPixmap())
-            self.lbl_previa_capa.setText("Auto")
-            self.lbl_info_capa.setText("Capa automática (pendente ao salvar ou atualizar).")
+            self._mostrar_miniatura_arquivo(self._caminho_foto_padrao_estilo())
+            self.lbl_info_capa.setText("Fotos padrão dos mockups (pendente ao salvar ou atualizar).")
             self.btn_remover_capa.setEnabled(False)
             return
 
@@ -345,8 +364,12 @@ class PainelContaStamps(QWidget):
         if origem == "personalizada":
             rel = str(self._capa_salva.get("foto_thumb") or "").lstrip("/")
             self._mostrar_miniatura_arquivo(pasta_local / rel)
+            qtd = len(self._capa_salva.get("fotos") or [self._capa_salva])
             legenda = self._capa_salva.get("legenda") or "sem legenda"
-            self.lbl_info_capa.setText(f"Foto própria ativa na capa ({legenda}).")
+            if qtd > 1:
+                self.lbl_info_capa.setText(f"{qtd} fotos próprias ativas na capa ({legenda}).")
+            else:
+                self.lbl_info_capa.setText(f"Foto própria ativa na capa ({legenda}).")
             self.btn_remover_capa.setEnabled(True)
             return
 
@@ -359,29 +382,34 @@ class PainelContaStamps(QWidget):
             self.btn_remover_capa.setEnabled(True)
             return
 
-        self.lbl_previa_capa.setPixmap(QPixmap())
-        self.lbl_previa_capa.setText("Auto")
-        self.lbl_info_capa.setText("Capa automática (usa os destaques do álbum).")
+        self._mostrar_miniatura_arquivo(self._caminho_foto_padrao_estilo())
+        self.lbl_info_capa.setText("Fotos padrão dos mockups (altere quando quiser).")
         self.btn_remover_capa.setEnabled(False)
 
     def _escolher_foto_capa(self):
-        caminho, _ = QFileDialog.getOpenFileName(
+        caminhos, _ = QFileDialog.getOpenFileNames(
             self,
-            "Escolher foto de capa",
+            "Escolher fotos de capa",
             "",
             "Imagens (*.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff)",
         )
-        if not caminho:
+        if not caminhos:
             return
+        aviso_limite = len(caminhos) > stamps_album.MAX_FOTOS_CAPA
+        selecionados = caminhos[:stamps_album.MAX_FOTOS_CAPA]
         try:
-            stamps_album.preparar_imagens_capa(caminho)
+            for c in selecionados:
+                stamps_album.preparar_imagens_capa(c)
         except (ValueError, OSError) as e:
             QMessageBox.warning(self, "Imagem inválida", str(e))
             return
         self._capa_acao = "arquivo"
-        self._capa_caminho = caminho
+        self._capa_caminhos = list(selecionados)
+        self._capa_caminho = selecionados[0]
         self._capa_figurinha_id = ""
         self._atualizar_previa_capa()
+        if aviso_limite:
+            self._definir_status("Foram usadas apenas as 3 primeiras fotos selecionadas.", "info")
 
     def _escolher_capa_do_album(self):
         pasta_local = stamps_album.pasta_stamps()
@@ -410,22 +438,25 @@ class PainelContaStamps(QWidget):
         self._capa_acao = "figurinha"
         self._capa_figurinha_id = ids[indice]
         self._capa_caminho = ""
+        self._capa_caminhos = []
         self._atualizar_previa_capa(pasta=pasta_local)
 
     def _voltar_capa_automatica(self):
         self._capa_acao = "limpar"
         self._capa_caminho = ""
+        self._capa_caminhos = []
         self._capa_figurinha_id = ""
         self._atualizar_previa_capa()
 
     def aplicar_alteracoes_capa_locais(self, pasta=None) -> dict:
-        """Persiste localmente a foto de capa pendente (usado ao salvar Configurações)."""
+        """Persiste localmente as fotos de capa pendentes (usado ao salvar Configurações)."""
         pasta_local = Path(pasta) if pasta is not None else stamps_album.pasta_stamps()
         acao = self._capa_acao
-        if acao == "arquivo" and self._capa_caminho:
-            stamps_album.definir_foto_capa(
+        pendentes = self._caminhos_pendentes()
+        if acao == "arquivo" and pendentes:
+            stamps_album.definir_fotos_capa(
                 pasta_local,
-                self._capa_caminho,
+                pendentes,
                 legenda=self.input_legenda_capa.text().strip(),
                 autor_foto=self.input_autor.text().strip(),
             )
@@ -435,6 +466,7 @@ class PainelContaStamps(QWidget):
             stamps_album.limpar_foto_capa(pasta_local)
         self._capa_acao = ""
         self._capa_caminho = ""
+        self._capa_caminhos = []
         self._capa_figurinha_id = ""
         self._capa_salva = stamps_album.obter_capa_album(pasta_local)
         self._atualizar_previa_capa(pasta=pasta_local)
@@ -559,6 +591,7 @@ class PainelContaStamps(QWidget):
         self._account_name = str(resultado.get("account_name") or "").strip()
         self._capa_acao = ""
         self._capa_caminho = ""
+        self._capa_caminhos = []
         self._capa_figurinha_id = ""
         self._capa_salva = stamps_album.obter_capa_album(stamps_album.pasta_stamps())
         self._atualizar_previa_capa()
@@ -603,6 +636,7 @@ class PainelContaStamps(QWidget):
 
         self._capa_acao = ""
         self._capa_caminho = ""
+        self._capa_caminhos = []
         self._capa_figurinha_id = ""
         self._capa_salva = stamps_album.obter_capa_album(stamps_album.pasta_stamps())
         self._atualizar_descricao_capa()
@@ -627,11 +661,13 @@ class PainelContaStamps(QWidget):
         }
 
     def coletar_parametros_provisionamento(self) -> dict:
-        """Retorna a configuração do Stamps junto da ação pendente de foto de capa."""
+        """Retorna a configuração do Stamps junto da ação pendente de foto(s) de capa."""
         dados = self.coletar_config()
+        pendentes = self._caminhos_pendentes()
         dados.update({
             "capa_acao": self._capa_acao,
-            "capa_caminho": self._capa_caminho,
+            "capa_caminho": pendentes[0] if pendentes else "",
+            "capa_caminhos": pendentes,
             "capa_figurinha_id": self._capa_figurinha_id,
         })
         return dados

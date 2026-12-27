@@ -67,11 +67,14 @@ class ProvisionarStampsWorker(QThread):
 
             if capa_acao in ("arquivo", "figurinha", "limpar"):
                 try:
-                    if capa_acao == "arquivo" and p.get("capa_caminho"):
-                        self.progresso.emit("Preparando foto de capa em WebP sem GPS...")
-                        stamps_album.definir_foto_capa(
+                    caminhos_capa = [c for c in (p.get("capa_caminhos") or []) if c]
+                    if not caminhos_capa and p.get("capa_caminho"):
+                        caminhos_capa = [p["capa_caminho"]]
+                    if capa_acao == "arquivo" and caminhos_capa:
+                        self.progresso.emit("Preparando foto(s) de capa em WebP sem GPS...")
+                        stamps_album.definir_fotos_capa(
                             pasta,
-                            p["capa_caminho"],
+                            caminhos_capa,
                             legenda=capa_legenda,
                             autor_foto=p.get("stamps_autor", ""),
                         )
@@ -79,7 +82,7 @@ class ProvisionarStampsWorker(QThread):
                         self.progresso.emit("Atualizando foto de capa do álbum...")
                         stamps_album.definir_foto_capa_da_figurinha(pasta, p["capa_figurinha_id"])
                     elif capa_acao == "limpar":
-                        self.progresso.emit("Restaurando capa automática...")
+                        self.progresso.emit("Restaurando fotos padrão da capa...")
                         stamps_album.limpar_foto_capa(pasta)
                 except (ValueError, OSError) as e:
                     self.falhou.emit(str(e))

@@ -1405,3 +1405,66 @@ def test_ui_controles_capa_painel_e_dialogos(tmp_path):
     finally:
         dlg_pub.close()
 
+
+def test_fotos_capa_padrao_multiplas_fotos_e_anticache(tmp_path):
+    pasta = tmp_path / "stamps_multi"
+    f1 = _criar_jpeg_com_gps(tmp_path / "f1.jpg", tamanho=(400, 300))
+    f2 = _criar_jpeg_com_gps(tmp_path / "f2.jpg", tamanho=(500, 300))
+    f3 = _criar_jpeg_com_gps(tmp_path / "f3.jpg", tamanho=(600, 300))
+    f4 = _criar_jpeg_com_gps(tmp_path / "f4.jpg", tamanho=(700, 300))
+
+    # Bundle vazio traz todas as 5 aves padrão dos mockups e ?v= anti-cache
+    bundle_padrao = stamps_album.gerar_arquivos_album(pasta, titulo="Padrão", autor="Kuriakin")
+    html_txt = bundle_padrao["/index.html"].decode("utf-8")
+    assert 'href="styles.css?v=' in html_txt
+    assert 'src="app.js?v=' in html_txt
+    assert 'data-versao="' in html_txt
+    for nome in stamps_album.FOTOS_CAPA_PADRAO:
+        assert f"/assets/capas/{nome}" in bundle_padrao
+        assert b"GPS" not in bundle_padrao[f"/assets/capas/{nome}"]
+
+    # definir_fotos_capa aceita até 3 fotos, descarta a 4ª e remove EXIF/GPS de todas
+    capa = stamps_album.definir_fotos_capa(pasta, [f1, f2, f3, f4], legenda="Tríptico próprio", autor_foto="Ana")
+    assert capa["foto_origem"] == "personalizada"
+    assert len(capa["fotos"]) == 3
+    bundle_multi = stamps_album.gerar_arquivos_album(pasta, titulo="Com 3 fotos", autor="Ana")
+    for entry in capa["fotos"]:
+        assert f"/{entry['foto_hd']}" in bundle_multi
+        assert f"/{entry['foto_thumb']}" in bundle_multi
+        assert b"GPS" not in bundle_multi[f"/{entry['foto_hd']}"]
+        assert b"Exif" not in bundle_multi[f"/{entry['foto_hd']}"]
+
+    with pytest.raises(ValueError, match="pelo menos uma imagem"):
+        stamps_album.definir_fotos_capa(pasta, [])
+
+    # Trocar para 1 foto limpa as sobras das 3 anteriores
+    capa_uma = stamps_album.definir_foto_capa(pasta, f4, legenda="Só uma", autor_foto="Ana")
+    assert len(capa_uma["fotos"]) == 1
+    restantes = {p.name for p in (pasta / "fotos" / "capa").glob("*.webp")}
+    assert restantes == {f"{capa_uma['foto_id']}_t.webp", f"{capa_uma['foto_id']}_h.webp"}
+
+    # Painel mostra miniatura padrão real ao abrir e ao trocar o estilo
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtWidgets import QApplication
+    from ui.widgets.painel_conta_stamps import PainelContaStamps
+
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    with patch("modules.step8_stamps.stamps_album.pasta_stamps", return_value=tmp_path / "vazio"):
+        painel = PainelContaStamps()
+        try:
+            assert not painel.lbl_previa_capa.pixmap().isNull()
+            assert "padrão dos mockups" in painel.lbl_info_capa.text()
+            idx_vit = painel.combo_estilo_capa.findData("vitrine")
+            painel.combo_estilo_capa.setCurrentIndex(idx_vit)
+            assert not painel.lbl_previa_capa.pixmap().isNull()
+            painel._capa_acao = "arquivo"
+            painel._capa_caminhos = [str(f1), str(f2)]
+            painel._capa_caminho = str(f1)
+            params = painel.coletar_parametros_provisionamento()
+            assert params["capa_caminhos"] == [str(f1), str(f2)]
+            assert params["capa_caminho"] == str(f1)
+        finally:
+            painel.close()
+
+
