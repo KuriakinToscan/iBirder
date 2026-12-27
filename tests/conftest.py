@@ -29,6 +29,13 @@ def _memoria_ia_temporaria(tmp_path, monkeypatch):
     monkeypatch.setattr(memoria_ia, "_memoria", memoria_ia.MemoriaIA(tmp_path / "memoria_ia.npz", "teste"))
 
 
+@pytest.fixture(autouse=True)
+def _indice_fotos_temporario(tmp_path, monkeypatch):
+    """O índice de fotos (core/indice_fotos.py) dos testes nunca toca no banco real do usuário."""
+    from core import indice_fotos
+    monkeypatch.setattr(indice_fotos, "_indice", indice_fotos.IndiceFotos(tmp_path / "indice_fotos.db"))
+
+
 @pytest.fixture(autouse=True, scope="module")
 def _coletar_lixo_por_modulo():
     """

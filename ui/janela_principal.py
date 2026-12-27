@@ -505,9 +505,12 @@ class JanelaPrincipal(QMainWindow):
         cabecalho = Cabecalho()
         self.lbl_logo = cabecalho.lbl_logo
         self.lbl_slogan = cabecalho.lbl_slogan
+        self.btn_indice = cabecalho.btn_indice
         self.btn_reload = cabecalho.btn_reload
         self.btn_ajuda = cabecalho.btn_ajuda
         self.btn_config = cabecalho.btn_config
+        self._dialogo_indice = None
+        self.btn_indice.clicked.connect(self._abrir_indice_fotos)
         self.btn_reload.clicked.connect(self._ao_clicar_recomecar)
         self.btn_ajuda.clicked.connect(self._abrir_menu_ajuda)
         self.btn_config.clicked.connect(self._abrir_configuracoes)
@@ -821,6 +824,25 @@ class JanelaPrincipal(QMainWindow):
         QShortcut(QKeySequence.Save, self, activated=self._atalho_gravar)
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self._atalho_buscar_especie)
         QShortcut(QKeySequence("Ctrl+Shift+O"), self, activated=self._atalho_abrir_pasta)
+        QShortcut(QKeySequence("Ctrl+I"), self, activated=self._abrir_indice_fotos)
+
+    def _abrir_indice_fotos(self):
+        """Abre (ou traz à frente) o Índice de fotos processadas em paralelo à janela principal."""
+        from ui.dialogs.indice_dialog import IndiceDialog
+        if self._dialogo_indice is None or not shiboken6.isValid(self._dialogo_indice):
+            self._dialogo_indice = IndiceDialog(parent=self)
+            self._dialogo_indice.abrir_no_ibirder.connect(self._abrir_foto_do_indice)
+        else:
+            self._dialogo_indice.recarregar()
+        self._dialogo_indice.show()
+        self._dialogo_indice.raise_()
+        self._dialogo_indice.activateWindow()
+
+    def _abrir_foto_do_indice(self, caminho):
+        """Abre na janela principal uma foto escolhida no Índice."""
+        self.raise_()
+        self.activateWindow()
+        self._carregar_imagem(caminho)
 
     def _atalho_abrir_pasta(self):
         """Ctrl+Shift+O: abre uma pasta na fila (só nos layouts que têm a fila)."""
@@ -2100,6 +2122,7 @@ class JanelaPrincipal(QMainWindow):
                         if not ok:
                             titulo = "Dados gravados (atenção ao nome)"
                     self._guardar_na_memoria_ia(foto_identificada, dados)
+                    self._registrar_no_indice(self.caminho_imagem_atual, caminho_anterior=foto_identificada)
                     nome_gravado = Path(self.caminho_imagem_atual).name
                     self.estado.gravada(self.caminho_imagem_atual)
                     if avancar_fila and titulo == "Sucesso":
@@ -2121,6 +2144,16 @@ class JanelaPrincipal(QMainWindow):
         except Exception as e:
             # A gravação já deu certo: a memória nunca atrapalha
             logging.error(f"Memória da IA: falha ao guardar a foto gravada: {e}", exc_info=True)
+
+    def _registrar_no_indice(self, caminho, caminho_anterior=None):
+        """Registra ou atualiza a foto no índice SQLite local sem interromper o fluxo principal."""
+        try:
+            from core.indice_fotos import registrar_foto_no_indice
+            registrar_foto_no_indice(caminho, caminho_anterior=caminho_anterior)
+            if self._dialogo_indice is not None and shiboken6.isValid(self._dialogo_indice) and self._dialogo_indice.isVisible():
+                self._dialogo_indice.recarregar()
+        except Exception as e:
+            logging.error(f"Índice de fotos: falha ao registrar {caminho}: {e}", exc_info=True)
 
     def _publicar_inaturalist(self):
         """Publica a foto como observação no iNaturalist, depois da conferência do usuário (issue #9)."""
@@ -2204,6 +2237,7 @@ class JanelaPrincipal(QMainWindow):
     def _ao_publicar_inaturalist(self, resultado, caminho):
         self.btn_publicar_inat.setEnabled(True)
         registrado = EXIFManager().gravar_publicacao(caminho, "iNaturalist", resultado["id"])
+        self._registrar_no_indice(caminho)
         self.status_bar.showMessage(f"Publicado no iNaturalist: observação {resultado['id']}", 10000)
         mensagem = f"Observação {resultado['id']} criada no iNaturalist."
         if not resultado.get("foto_ok"):

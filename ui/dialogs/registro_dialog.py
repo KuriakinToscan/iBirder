@@ -126,7 +126,13 @@ class DialogoFotoProcessada(BaseDialog):
             logging.error(f"Falha ao desfazer a renomeação de {self.caminho.name}: {e}")
             self._mostrar_resultado(f"Não foi possível desfazer: {e}", erro=True)
             return
+        antigo = self.caminho
         self.caminho = novo
+        try:
+            from core.indice_fotos import obter_indice
+            obter_indice().registrar_renomeacao(antigo, novo)
+        except Exception as e:
+            logging.debug(f"Índice de fotos: falha ao atualizar caminho desfeito: {e}")
         self._atualizar_cabecalho(novo.name)
         self.btn_desfazer.setVisible(False)
         nomes = ", ".join(n.name for _, n in feitos)

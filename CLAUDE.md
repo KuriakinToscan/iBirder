@@ -203,6 +203,14 @@ inclusive com Chrome headless).
   (fotos gravadas pelo iBirder dão a espécie pelo XMP). Cossenos imagem x imagem do BioCLIP são altos (0,6 a 0,9 entre
   fotos diferentes): beta baixo dá bônus a qualquer espécie da memória.
 
+## Índice de fotos processadas (12/2026)
+
+- `core/leitor_exif.py`: leitura completa de EXIF (IFD0, ExifIFD, GPSInfo, Interop, tags `XP*`, `UserComment`) + XMP + registro iBirder + status iBirder Stamps/iNaturalist + SHA-256 em uma passagem via Pillow (sem ExifTool, sem Qt).
+- `core/indice_fotos.py`: banco SQLite local (`BASE_DIR/indice_fotos.db`, WAL, isolado em `tmp_path` por `tests/conftest.py`), com colunas indexadas + `exif_json` completo, gestão de pastas salvas e exportação CSV.
+- Identificador único para fotos movidas: `EXIFManager._gerar_comandos` gera e preserva `iBirder|Arquivo|Id|<uuid4>` no XMP; `IndiceFotos._localizar_registro_movido` relocaliza por `foto_uid` ou `hash_arquivo` (SHA-256 para fotos antigas) quando o caminho anterior não existe mais no disco (cópias com o original presente criam novo registro). Arquivos deletados ficam com `arquivo_ausente = 1`.
+- `core/varredura_indice.py` e `ui/dialogs/indice_dialog.py`: varredura incremental em `QThread` (ignora ocultas/sistema/symlinks; reconciliação de ausentes em segunda passada) e janela mestre-detalhe não-modal aberta pelo cabeçalho (`btn_indice`, **Ctrl+I**).
+- Detecção do iBirder Stamps em `modules/step6_persistence/registro_ibirder.py` (`extrair_publicacao_stamps`): padrão `iBirder|Publicacao|iBirderStamps|<id>` e variações XMP/EXIF.
+
 ## Testes
 
 - Offline: `python -m pytest tests` (sem rede, sem Chrome).

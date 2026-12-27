@@ -39,12 +39,14 @@ class Cabecalho(QWidget):
         layout.addWidget(self.lbl_slogan, 0, Qt.AlignVCenter)
         layout.addStretch()
 
+        self.btn_indice = self._botao("icon_indice.svg", "☰", "Índice de fotos",
+                                      "Índice de fotos processadas (Ctrl+I)")
         self.btn_reload = self._botao("icon_reload.svg", "⟳", "Recomeçar",
                                       "Recomeçar: limpa a identificação atual")
         self.btn_ajuda = self._botao("icon_help.svg", "?", "Ajuda", "Ajuda: manual e diagnóstico")
         self.btn_config = self._botao("icon_config.svg", "⚙", "Configurações",
                                       "Configurações: aparência e integrações")
-        for botao in (self.btn_reload, self.btn_ajuda, self.btn_config):
+        for botao in (self.btn_indice, self.btn_reload, self.btn_ajuda, self.btn_config):
             layout.addWidget(botao, 0, Qt.AlignVCenter)
 
         self.atualizar_logo()

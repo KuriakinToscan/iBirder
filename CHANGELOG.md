@@ -2,6 +2,13 @@
 
 ## Próxima versão (em desenvolvimento)
 
+### Índice de fotos processadas e varredura de pastas
+- **Índice local em SQLite** (`core/indice_fotos.py`, `BASE_DIR/indice_fotos.db`): registra automaticamente cada foto gravada, renomeada ou publicada no iBirder, acessível pelo botão do cabeçalho ou por **Ctrl+I** em paralelo à janela principal (`ui/dialogs/indice_dialog.py`).
+- **Todos os dados EXIF e XMP** (`core/leitor_exif.py`): tabela ordenável com busca livre (inclusive dentro do EXIF) + painel de detalhes com prévia, link direto para abrir a imagem, **Mostrar na pasta**, **Abrir no iBirder**, árvore agrupada e pesquisável com todos os campos EXIF/XMP salvos localmente e **Exportar CSV**.
+- **Detecção do iBirder Stamps**: reconhece automaticamente pelas tags EXIF/XMP da foto (`iBirder|Publicacao|iBirderStamps|<id>` e variações) se a imagem já foi publicada no **iBirder Stamps**, com selo visual, contagem no resumo e filtro dedicado. A tag de publicação é preservada ao reprocessar a foto.
+- **Varredura incremental de pastas** (`core/varredura_indice.py`, `VarreduraPastasDialog`): percorre recursivamente as pastas indicadas pelo usuário em `QThread` (sem seguir links simbólicos, ignorando pastas ocultas/de sistema), pula arquivos inalterados e permite interromper com **Parar**.
+- **Rastreamento de fotos movidas e apagadas**: grava identificador único estável `iBirder|Arquivo|Id|<uuid>` (preservado no reprocessamento) e calcula SHA-256 para fotos antigas. Se uma imagem for movida de pasta (ou movida e editada), a varredura atualiza apenas a nova localização no mesmo registro do banco; cópias mantêm o original; arquivos apagados são marcados como ausentes (**Verificar arquivos** / **Limpar ausentes**).
+
 ### Marca nova e revisão dos layouts (rebranding de 12/2026)
 - **Logo novo**: a ave do logo original, agora pousada num galho com folha, ao lado do nome. Ícone do Windows
   (quadrado teal com a ave em branco, 16 a 256 px), pino do mapa e imagens do instalador com a marca. O logo segue
