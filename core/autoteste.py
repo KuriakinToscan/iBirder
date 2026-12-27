@@ -162,17 +162,32 @@ def _stamps():
     with tempfile.TemporaryDirectory() as tmp:
         pasta = Path(tmp)
         foto = pasta / "teste.jpg"
-        Image.new("RGB", (32, 32), (15, 118, 110)).save(foto, format="JPEG")
+        exif = Image.Exif()
+        gps = exif.get_ifd(0x8825)
+        gps[1] = "S"
+        gps[2] = (23.0, 33.0, 1.0)
+        Image.new("RGB", (32, 32), (15, 118, 110)).save(foto, format="JPEG", exif=exif)
         pasta_album = pasta / "stamps"
         item = stamps_album.adicionar_figurinha(
             pasta_album,
             foto,
             {"nome_cientifico": "Turdus rufiventris", "nome_comum": "Sabiá-laranjeira"},
         )
-        bundle = stamps_album.gerar_arquivos_album(pasta_album)
-        if "/index.html" not in bundle or f"/fotos/h/{item['id']}.webp" not in bundle:
-            raise RuntimeError("bundle do iBirder Stamps incompleto")
-    return f"WebP e bundle OK ({len(bundle)} arquivos)"
+        capa = stamps_album.definir_foto_capa(pasta_album, foto, legenda="Capa teste")
+        if b"GPS" in (pasta_album / capa["foto_hd"]).read_bytes():
+            raise RuntimeError("foto de capa reteve dados GPS")
+        for estilo_info in stamps_album.CAPAS_ALBUM:
+            bundle = stamps_album.gerar_arquivos_album(pasta_album, capa_estilo=estilo_info["id"])
+            if (
+                "/index.html" not in bundle
+                or f"/fotos/h/{item['id']}.webp" not in bundle
+                or f'data-capa="{estilo_info["id"]}"'.encode("utf-8") not in bundle["/index.html"]
+                or "/assets/marca/ibirder_lockup_horizontal_sem_slogan_claro.svg" not in bundle
+                or "/assets/marca/ibirder_simbolo.svg" not in bundle
+                or "/assets/Figtree-VariableFont_wght.ttf" not in bundle
+            ):
+                raise RuntimeError(f"bundle do iBirder Stamps incompleto para capa '{estilo_info['id']}'")
+    return f"5 capas, logos, Figtree e WebP sem GPS OK ({len(bundle)} arquivos)"
 
 
 VERIFICACOES = [

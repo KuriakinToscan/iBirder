@@ -765,6 +765,8 @@ def test_stamps_workers_offline(tmp_path):
         "stamps_autor",
         "stamps_noindex",
         "stamps_ocultar_municipio_ameacadas",
+        "stamps_capa_estilo",
+        "stamps_capa_legenda",
     }
     assert salvo_cfg["stamps_ocultar_municipio_ameacadas"] is False
 
@@ -1114,3 +1116,292 @@ def test_dialogos_stamps_em_multiplos_temas(tema, modo):
         d.show()
         QApplication.processEvents()
         d.close()
+
+
+# ------------------------------------------- 5 capas e foto personalizada
+
+
+def test_normalizar_estilo_capa_e_aliases():
+    assert [c["id"] for c in stamps_album.CAPAS_ALBUM] == [
+        "mosaico",
+        "caderno",
+        "vitrine",
+        "colecionador",
+        "galeria",
+    ]
+    for c in stamps_album.CAPAS_ALBUM:
+        assert stamps_album.normalizar_estilo_capa(c["id"]) == c["id"]
+        assert stamps_album.normalizar_estilo_capa(c["alias"]) == c["id"]
+        assert stamps_album.normalizar_estilo_capa(f"  {c['alias'].upper()} ") == c["id"]
+    assert stamps_album.normalizar_estilo_capa("inexistente") == stamps_album.CAPA_PADRAO
+    assert stamps_album.normalizar_estilo_capa("") == stamps_album.CAPA_PADRAO
+    assert stamps_album.normalizar_estilo_capa(None) == stamps_album.CAPA_PADRAO
+
+
+def test_preparar_definir_limpar_foto_capa(tmp_path):
+    foto1 = _criar_jpeg_com_gps(tmp_path / "capa1.jpg", tamanho=(2400, 1600))
+    foto2 = _criar_jpeg_com_gps(tmp_path / "capa2.jpg", tamanho=(1600, 1000))
+    pasta = tmp_path / "stamps"
+
+    cid, thumb, hd = stamps_album.preparar_imagens_capa(foto1)
+    assert len(cid) == 12
+    for raw, max_lado in ((thumb, stamps_album.LADO_CAPA_THUMB), (hd, stamps_album.LADO_CAPA_HD)):
+        with Image.open(io.BytesIO(raw)) as im:
+            assert im.format == "WEBP"
+            assert max(im.size) <= max_lado
+            assert im.height > im.width  # EXIF orientação 6 aplicada
+            assert len(im.getexif()) == 0
+        assert b"GPS" not in raw
+        assert b"Exif" not in raw
+
+    invalido = tmp_path / "nao_eh_imagem.txt"
+    invalido.write_text("texto puro", encoding="utf-8")
+    with pytest.raises(ValueError, match="imagem escolhida"):
+        stamps_album.preparar_imagens_capa(invalido)
+
+    capa1 = stamps_album.definir_foto_capa(pasta, foto1, legenda="Amanhecer na serra", autor_foto="Kuriakin")
+    assert capa1["foto_origem"] == "personalizada"
+    assert (pasta / capa1["foto_thumb"]).is_file()
+    assert (pasta / capa1["foto_hd"]).is_file()
+
+    # Trocar foto deve limpar os arquivos WebP da foto anterior
+    capa2 = stamps_album.definir_foto_capa(pasta, foto2, legenda="Nova capa", autor_foto="Kuriakin")
+    assert capa2["foto_id"] != capa1["foto_id"]
+    restantes = {p.name for p in (pasta / "fotos" / "capa").glob("*.webp")}
+    assert restantes == {f"{capa2['foto_id']}_t.webp", f"{capa2['foto_id']}_h.webp"}
+
+    # Adicionar figurinha e usar como capa deve remover arquivos em fotos/capa
+    item = stamps_album.adicionar_figurinha(
+        pasta, foto1, {"nome_cientifico": "Amazona vinacea", "nome_comum": "Papagaio-de-peito-roxo"}
+    )
+    capa_fig = stamps_album.definir_foto_capa_da_figurinha(pasta, item["id"])
+    assert capa_fig["foto_origem"] == "figurinha"
+    assert capa_fig["figurinha_id"] == item["id"]
+    assert capa_fig["nome_comum"] == "Papagaio-de-peito-roxo"
+    assert list((pasta / "fotos" / "capa").glob("*.webp")) == []
+
+    # Se a figurinha for removida do album.json, volta para automática sem erro
+    album = stamps_album.carregar_album(pasta)
+    album["figurinhas"] = []
+    stamps_album.salvar_album(pasta, album)
+    assert stamps_album.obter_capa_album(pasta) == {"foto_origem": "automatica"}
+
+    with pytest.raises(ValueError, match="não encontrada"):
+        stamps_album.definir_foto_capa_da_figurinha(pasta, "id-inexistente")
+
+    assert stamps_album.limpar_foto_capa(pasta) == {"foto_origem": "automatica"}
+
+
+def test_gerar_bundle_todas_capas_assets_marca_e_privacidade(tmp_path):
+    foto_fig = _criar_jpeg_com_gps(tmp_path / "ave.jpg", tamanho=(800, 600))
+    foto_capa = _criar_jpeg_com_gps(tmp_path / "minha_capa_secreta.jpg", tamanho=(1200, 800))
+    pasta = tmp_path / "stamps"
+
+    stamps_album.adicionar_figurinha(
+        pasta,
+        foto_fig,
+        {"nome_cientifico": "Turdus rufiventris", "nome_comum": "Sabiá-laranjeira", "bioma": "Mata Atlântica"},
+    )
+    capa = stamps_album.definir_foto_capa(pasta, foto_capa, legenda="Minha foto própria", autor_foto="Ana")
+
+    for info in stamps_album.CAPAS_ALBUM:
+        bundle = stamps_album.gerar_arquivos_album(
+            pasta,
+            titulo="Aves da Serra",
+            autor="Ana",
+            capa_estilo=info["id"],
+            capa_legenda="Legenda atualizada",
+        )
+        html_txt = bundle["/index.html"].decode("utf-8")
+        json_txt = bundle["/dados/album.json"].decode("utf-8")
+        dados = json.loads(json_txt)
+
+        assert f'data-capa="{info["id"]}"' in html_txt
+        assert dados["capa"]["estilo"] == info["id"]
+        assert dados["capa"]["foto_origem"] == "personalizada"
+        assert dados["capa"]["legenda"] == "Legenda atualizada"
+        assert "minha_capa_secreta" not in json_txt
+        assert str(tmp_path) not in json_txt
+        assert "latitude" not in json_txt
+        assert f"/{capa['foto_hd']}" in bundle
+        assert f"/{capa['foto_thumb']}" in bundle
+        assert "/assets/Figtree-VariableFont_wght.ttf" in bundle
+        for nome_svg in (
+            "ibirder_lockup_horizontal_sem_slogan_claro.svg",
+            "ibirder_lockup_horizontal_sem_slogan_escuro.svg",
+            "ibirder_lockup_horizontal_1cor_branco.svg",
+            "ibirder_lockup_vertical_sem_slogan_claro.svg",
+            "ibirder_lockup_vertical_sem_slogan_escuro.svg",
+            "ibirder_simbolo.svg",
+            "ibirder_simbolo_escuro.svg",
+        ):
+            chave = f"/assets/marca/{nome_svg}"
+            assert chave in bundle
+            assert b"<metadata" not in bundle[chave].lower()
+
+
+def test_workers_capa_arquivo_e_usar_como_capa(tmp_path):
+    from modules.step8_stamps import stamps_worker as sw
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    pasta_stamps = tmp_path / "stamps_capa"
+    foto_capa = _criar_jpeg_com_gps(tmp_path / "capa_worker.jpg", tamanho=(600, 400))
+    foto_fig = _criar_jpeg_com_gps(tmp_path / "fig_worker.jpg", tamanho=(600, 400))
+
+    # ProvisionarStampsWorker aplica capa_acao="arquivo" e envia capa_estilo/capa_legenda
+    chamada_cf = {}
+    salvo_cfg = {}
+
+    def fake_configurar(**kwargs):
+        chamada_cf.update(kwargs)
+        return {
+            "account_id": "acc1",
+            "account_name": "Conta 1",
+            "subdominio": "aves-capa",
+            "nome_album": "meu-album",
+            "url": "https://meu-album.aves-capa.workers.dev/",
+        }
+
+    with (
+        patch.object(sw.stamps_album, "pasta_stamps", return_value=pasta_stamps),
+        patch.object(sw.cf, "configurar_espaco_servidor", side_effect=fake_configurar),
+        patch.object(sw, "atualizar_config", side_effect=lambda **kw: salvo_cfg.update(kw)),
+    ):
+        w = sw.ProvisionarStampsWorker({
+            "cloudflare_api_token": "tok12345",
+            "cloudflare_subdomain": "aves-capa",
+            "stamps_nome_album": "meu-album",
+            "stamps_titulo_album": "Álbum Capa",
+            "stamps_autor": "Kuriakin",
+            "stamps_capa_estilo": "m3",
+            "stamps_capa_legenda": "Gralha na serra",
+            "capa_acao": "arquivo",
+            "capa_caminho": str(foto_capa),
+        })
+        w.run()
+
+    assert chamada_cf["capa_estilo"] == "vitrine"
+    assert chamada_cf["capa_legenda"] == "Gralha na serra"
+    assert salvo_cfg["stamps_capa_estilo"] == "vitrine"
+    assert salvo_cfg["stamps_capa_legenda"] == "Gralha na serra"
+    assert stamps_album.obter_capa_album(pasta_stamps)["foto_origem"] == "personalizada"
+
+    # PublicarStampsWorker com usar_como_capa=True define a figurinha publicada como capa
+    arquivos_enviados = {}
+
+    def fake_publicar(_tok, _acc, _worker, arquivos, **_kw):
+        arquivos_enviados.update(arquivos)
+        return {"worker": "meu-album", "arquivos_total": len(arquivos), "arquivos_enviados": 2}
+
+    cfg = {
+        "cloudflare_api_token": "tok12345",
+        "cloudflare_account_id": "acc1",
+        "cloudflare_subdomain": "aves-capa",
+        "stamps_nome_album": "meu-album",
+        "stamps_titulo_album": "Álbum Capa",
+        "stamps_autor": "Kuriakin",
+        "stamps_capa_estilo": "colecionador",
+        "stamps_capa_legenda": "",
+    }
+    concluido = []
+    with (
+        patch.object(sw, "carregar_config", return_value=cfg),
+        patch.object(sw.stamps_album, "pasta_stamps", return_value=pasta_stamps),
+        patch.object(sw.cf, "publicar_ativos_estaticos", side_effect=fake_publicar),
+    ):
+        w2 = sw.PublicarStampsWorker(
+            str(foto_fig),
+            {"nome_cientifico": "Cyanocorax caeruleus", "nome_comum": "Gralha-azul"},
+            usar_como_capa=True,
+        )
+        w2.concluido.connect(concluido.append)
+        w2.run()
+
+    assert len(concluido) == 1
+    capa_final = stamps_album.obter_capa_album(pasta_stamps)
+    assert capa_final["foto_origem"] == "figurinha"
+    assert capa_final["figurinha_id"] == concluido[0]["foto_id"]
+    assert b'data-capa="colecionador"' in arquivos_enviados["/index.html"]
+
+
+def test_ui_controles_capa_painel_e_dialogos(tmp_path):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    from ui.dialogs.api_settings_dialog import APISettingsDialog
+    from ui.dialogs.publicar_stamps_dialog import DialogoPublicarStamps
+    from ui.widgets.painel_conta_stamps import PainelContaStamps
+
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    pasta_local = tmp_path / "stamps_ui"
+    foto = _criar_jpeg_com_gps(tmp_path / "capa_ui.jpg", tamanho=(500, 400))
+
+    with patch("modules.step8_stamps.stamps_album.pasta_stamps", return_value=pasta_local):
+        painel = PainelContaStamps()
+        try:
+            assert painel.combo_estilo_capa.count() == 5
+            assert painel.btn_criar_album.text() == "Criar álbum no servidor"
+
+            painel.carregar_de_config({
+                "cloudflare_api_token": "tok_ok",
+                "cloudflare_account_id": "acc1",
+                "cloudflare_subdomain": "aves-ui",
+                "stamps_nome_album": "album-ui",
+                "stamps_capa_estilo": "caderno",
+                "stamps_capa_legenda": "Capa UI",
+            })
+            assert painel.btn_criar_album.text() == "Atualizar álbum no servidor"
+            assert painel.coletar_config()["stamps_capa_estilo"] == "caderno"
+            assert painel.coletar_config()["stamps_capa_legenda"] == "Capa UI"
+
+            painel._capa_acao = "arquivo"
+            painel._capa_caminho = str(foto)
+            painel._atualizar_previa_capa(pasta=pasta_local)
+            assert painel.btn_remover_capa.isEnabled() is True
+
+            salvo = painel.aplicar_alteracoes_capa_locais(pasta=pasta_local)
+            assert salvo["foto_origem"] == "personalizada"
+            assert painel.btn_remover_capa.isEnabled() is True
+
+            painel._voltar_capa_automatica()
+            limpo = painel.aplicar_alteracoes_capa_locais(pasta=pasta_local)
+            assert limpo == {"foto_origem": "automatica"}
+            assert painel.btn_remover_capa.isEnabled() is False
+        finally:
+            painel.close()
+
+    salvo_cfg = {}
+    with (
+        patch("modules.step8_stamps.stamps_album.pasta_stamps", return_value=pasta_local),
+        patch("ui.dialogs.api_settings_dialog.carregar_config", return_value={"stamps_capa_estilo": "galeria"}),
+        patch("ui.dialogs.api_settings_dialog.salvar_config", side_effect=lambda c: salvo_cfg.update(c)),
+        patch.object(QMessageBox, "information"),
+    ):
+        dlg = APISettingsDialog(aba_inicial="stamps")
+        try:
+            assert dlg.painel_stamps.coletar_config()["stamps_capa_estilo"] == "galeria"
+            idx_vit = dlg.painel_stamps.combo_estilo_capa.findData("vitrine")
+            dlg.painel_stamps.combo_estilo_capa.setCurrentIndex(idx_vit)
+            dlg.painel_stamps.input_legenda_capa.setText("Serra Gaúcha")
+            dlg.painel_stamps._capa_acao = "arquivo"
+            dlg.painel_stamps._capa_caminho = str(foto)
+            dlg.save_settings()
+        finally:
+            dlg.close()
+
+    assert salvo_cfg["stamps_capa_estilo"] == "vitrine"
+    assert salvo_cfg["stamps_capa_legenda"] == "Serra Gaúcha"
+    assert stamps_album.obter_capa_album(pasta_local)["foto_origem"] == "personalizada"
+
+    dlg_pub = DialogoPublicarStamps({"nome_cientifico": "Turdus rufiventris", "arquivo": "a.jpg"})
+    try:
+        assert dlg_pub.usar_como_capa() is False
+        dlg_pub.chk_usar_como_capa.setChecked(True)
+        assert dlg_pub.usar_como_capa() is True
+    finally:
+        dlg_pub.close()
+

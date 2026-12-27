@@ -438,6 +438,11 @@ class APISettingsDialog(QDialog):
         
     def save_settings(self):
         from core.diagnostico_apis import normalizar_token_inat
+        try:
+            self.painel_stamps.aplicar_alteracoes_capa_locais()
+        except (ValueError, OSError) as e:
+            QMessageBox.warning(self, "Foto de capa inválida", str(e))
+            return
         self.config["inat_api_token"] = normalizar_token_inat(self.input_inat.text())
         self.config["google_vision_api_key"] = self.input_google.text().strip()
         # Relê antes de salvar: a verificação de versão pode ter gravado campos com o diálogo aberto

@@ -60,6 +60,31 @@ class ProvisionarStampsWorker(QThread):
     def run(self):
         try:
             p = self.parametros
+            pasta = stamps_album.pasta_stamps()
+            capa_acao = str(p.get("capa_acao") or "").strip().lower()
+            capa_estilo = stamps_album.normalizar_estilo_capa(p.get("stamps_capa_estilo"))
+            capa_legenda = str(p.get("stamps_capa_legenda") or "").strip()
+
+            if capa_acao in ("arquivo", "figurinha", "limpar"):
+                try:
+                    if capa_acao == "arquivo" and p.get("capa_caminho"):
+                        self.progresso.emit("Preparando foto de capa em WebP sem GPS...")
+                        stamps_album.definir_foto_capa(
+                            pasta,
+                            p["capa_caminho"],
+                            legenda=capa_legenda,
+                            autor_foto=p.get("stamps_autor", ""),
+                        )
+                    elif capa_acao == "figurinha" and p.get("capa_figurinha_id"):
+                        self.progresso.emit("Atualizando foto de capa do álbum...")
+                        stamps_album.definir_foto_capa_da_figurinha(pasta, p["capa_figurinha_id"])
+                    elif capa_acao == "limpar":
+                        self.progresso.emit("Restaurando capa automática...")
+                        stamps_album.limpar_foto_capa(pasta)
+                except (ValueError, OSError) as e:
+                    self.falhou.emit(str(e))
+                    return
+
             resultado = cf.configurar_espaco_servidor(
                 token=p["cloudflare_api_token"],
                 subdominio_desejado=p.get("cloudflare_subdomain", ""),
@@ -67,6 +92,8 @@ class ProvisionarStampsWorker(QThread):
                 titulo_album=p.get("stamps_titulo_album", "Meu álbum de aves"),
                 autor=p.get("stamps_autor", ""),
                 noindex=bool(p.get("stamps_noindex", True)),
+                capa_estilo=capa_estilo,
+                capa_legenda=capa_legenda,
                 progresso=self.progresso.emit,
             )
             atualizar_config(
@@ -79,6 +106,8 @@ class ProvisionarStampsWorker(QThread):
                 stamps_autor=p.get("stamps_autor", ""),
                 stamps_noindex=bool(p.get("stamps_noindex", True)),
                 stamps_ocultar_municipio_ameacadas=bool(p.get("stamps_ocultar_municipio_ameacadas", True)),
+                stamps_capa_estilo=capa_estilo,
+                stamps_capa_legenda=capa_legenda,
             )
             self.concluido.emit(resultado)
         except cf.ErroCloudflare as e:
@@ -96,13 +125,23 @@ class PublicarStampsWorker(QThread):
     concluido = Signal(dict)
     falhou = Signal(str)
 
-    def __init__(self, caminho_foto, dados, nota="", ocultar_municipio=False, data_foto=None, parent=None):
+    def __init__(
+        self,
+        caminho_foto,
+        dados,
+        nota="",
+        ocultar_municipio=False,
+        data_foto=None,
+        usar_como_capa=False,
+        parent=None,
+    ):
         super().__init__(parent)
         self.caminho_foto = caminho_foto
         self.dados = dict(dados or {})
         self.nota = nota
         self.ocultar_municipio = bool(ocultar_municipio)
         self.data_foto = data_foto
+        self.usar_como_capa = bool(usar_como_capa)
 
     def run(self):
         try:
@@ -125,12 +164,18 @@ class PublicarStampsWorker(QThread):
                 data_foto=self.data_foto,
             )
 
+            if self.usar_como_capa:
+                self.progresso.emit("Definindo foto como capa do álbum...")
+                stamps_album.definir_foto_capa_da_figurinha(pasta, figurinha)
+
             self.progresso.emit("Montando arquivos do álbum...")
             arquivos = stamps_album.gerar_arquivos_album(
                 pasta,
                 titulo=config.get("stamps_titulo_album") or "Meu álbum de aves",
                 autor=config.get("stamps_autor") or "",
                 noindex=bool(config.get("stamps_noindex", True)),
+                capa_estilo=config.get("stamps_capa_estilo") or stamps_album.CAPA_PADRAO,
+                capa_legenda=config.get("stamps_capa_legenda") or "",
             )
 
             res = cf.publicar_ativos_estaticos(

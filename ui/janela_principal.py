@@ -2312,6 +2312,7 @@ class JanelaPrincipal(QMainWindow):
             nota=dialogo.nota(),
             ocultar_municipio=dialogo.ocultar_municipio(),
             data_foto=resumo["data"],
+            usar_como_capa=getattr(dialogo, "usar_como_capa", lambda: False)(),
             parent=self,
         )
         self.worker_stamps.progresso.connect(lambda texto: self.status_bar.showMessage(texto))

@@ -18,13 +18,14 @@
 Gerador local do álbum estático iBirder Stamps (HTML5 + CSS3 + JS + WebP sem GPS).
 
 Mantém os arquivos em ``BASE_DIR/stamps/``:
-  - ``album.json``: metadados públicos das figurinhas coladas
+  - ``album.json``: metadados públicos das figurinhas coladas e da capa
   - ``fotos/t/<id>.webp``: miniaturas (lado maior <= 440 px)
   - ``fotos/h/<id>.webp``: fotos HD (lado maior <= 1920 px)
+  - ``fotos/capa/<id>_t.webp`` e ``fotos/capa/<id>_h.webp``: foto de capa personalizada
 
 As imagens exportadas nunca recebem dados EXIF nem coordenadas de GPS. O site gerado
-funciona em smartphones, tablets, PCs e Smart TVs (navegação por setas/D-Pad e modo
-apresentação/slideshow).
+reúne os 5 estilos de capa aprovados, permite trocar o estilo ao vivo e funciona em
+smartphones, tablets, PCs e Smart TVs.
 
 Sem Qt: funções puras testáveis offline.
 """
@@ -32,7 +33,6 @@ Sem Qt: funções puras testáveis offline.
 from __future__ import annotations
 
 import hashlib
-import html
 import io
 import json
 import os
@@ -41,17 +41,74 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, UnidentifiedImageError
 
-from core.paths import BASE_DIR
+from core.paths import APP_DIR, BASE_DIR
+from modules.step8_stamps import stamps_web
 
 LADO_THUMB = 440
 QUALIDADE_THUMB = 78
 LADO_HD = 1920
 QUALIDADE_HD = 84
 
+LADO_CAPA_THUMB = 960
+QUALIDADE_CAPA_THUMB = 82
+LADO_CAPA_HD = 1920
+QUALIDADE_CAPA_HD = 86
+
 VERSAO_SCHEMA = 1
 ARQUIVO_ALBUM = "album.json"
+
+CAPA_PADRAO = "mosaico"
+CAPAS_ALBUM = (
+    {
+        "id": "mosaico",
+        "alias": "m2",
+        "nome": "Mosaico de figurinhas",
+        "descricao": "Cabeçalho leve com barra de progresso e grade 2×2 de figurinhas em destaque.",
+    },
+    {
+        "id": "caderno",
+        "alias": "m1",
+        "nome": "Caderno de campo",
+        "descricao": "Visual editorial com lombada verde, título e foto emoldurada com legenda fora da imagem.",
+    },
+    {
+        "id": "vitrine",
+        "alias": "m3",
+        "nome": "Vitrine fotográfica",
+        "descricao": "Foto em tela cheia com adaptação real para modo claro e escuro e boa leitura à distância.",
+    },
+    {
+        "id": "colecionador",
+        "alias": "m4",
+        "nome": "Capa de colecionador",
+        "descricao": "Cartão estilo livro de mesa com logo vertical oficial e tríptico de destaques.",
+    },
+    {
+        "id": "galeria",
+        "alias": "m5",
+        "nome": "Galeria limpa",
+        "descricao": "Faixa compacta no topo com entrada direta nos capítulos e na grade de figurinhas.",
+    },
+)
+
+_MAPA_ESTILOS_CAPA = {}
+for _capa in CAPAS_ALBUM:
+    _MAPA_ESTILOS_CAPA[_capa["id"]] = _capa["id"]
+    _MAPA_ESTILOS_CAPA[_capa["alias"]] = _capa["id"]
+
+_SVGS_MARCA = (
+    "ibirder_lockup_horizontal_sem_slogan_claro.svg",
+    "ibirder_lockup_horizontal_sem_slogan_escuro.svg",
+    "ibirder_lockup_horizontal_1cor_branco.svg",
+    "ibirder_lockup_vertical_sem_slogan_claro.svg",
+    "ibirder_lockup_vertical_sem_slogan_escuro.svg",
+    "ibirder_simbolo.svg",
+    "ibirder_simbolo_escuro.svg",
+)
+_FONTE_FIGTREE = "Figtree-VariableFont_wght.ttf"
+_RE_METADATA_SVG = re.compile(r"<metadata\b[^>]*>.*?</metadata>", re.IGNORECASE | re.DOTALL)
 
 _CATEGORIAS_AMEACADAS = {"CR", "CR (PEX)", "EN", "VU"}
 _CATEGORIAS_EXTENSO = (
@@ -79,6 +136,12 @@ _VALORES_AUSENTES = {
     "não disponível",
     "nao disponivel",
 }
+
+
+def normalizar_estilo_capa(valor) -> str:
+    """Normaliza o estilo de capa (aceita nomes e aliases m1..m5); inválido volta ao padrão."""
+    chave = str(valor or "").strip().lower()
+    return _MAPA_ESTILOS_CAPA.get(chave, CAPA_PADRAO)
 
 
 def limpar_campo(valor) -> str:
@@ -113,6 +176,37 @@ def preparar_imagens_figurinha(caminho_foto) -> Tuple[str, bytes, bytes]:
         thumb = _converter_webp(corrigida, LADO_THUMB, QUALIDADE_THUMB)
         hd = _converter_webp(corrigida, LADO_HD, QUALIDADE_HD)
     return foto_id, thumb, hd
+
+
+def preparar_imagens_capa(caminho_foto) -> Tuple[str, bytes, bytes]:
+    """
+    Lê a foto de capa escolhida pelo usuário e devolve (foto_id, webp_960, webp_1920),
+    corrigindo orientação EXIF e removendo totalmente metadados EXIF/GPS.
+    """
+    bruto = Path(caminho_foto).read_bytes()
+    foto_id = hashlib.sha256(bruto).hexdigest()[:12]
+    try:
+        with Image.open(io.BytesIO(bruto)) as img:
+            corrigida = ImageOps.exif_transpose(img).convert("RGB")
+            thumb = _converter_webp(corrigida, LADO_CAPA_THUMB, QUALIDADE_CAPA_THUMB)
+            hd = _converter_webp(corrigida, LADO_CAPA_HD, QUALIDADE_CAPA_HD)
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
+        raise ValueError("Não foi possível ler a imagem escolhida para a capa.") from exc
+    return foto_id, thumb, hd
+
+
+def _limpar_arquivos_capa_antigos(pasta: Path, manter_id: str = "") -> None:
+    pasta_capa = Path(pasta) / "fotos" / "capa"
+    if not pasta_capa.is_dir():
+        return
+    prefixo_manter = f"{manter_id}_" if manter_id else ""
+    for arq in pasta_capa.glob("*.webp"):
+        if prefixo_manter and arq.name.startswith(prefixo_manter):
+            continue
+        try:
+            arq.unlink()
+        except OSError:
+            pass
 
 
 def local_publico(dados: dict, ocultar_municipio: bool = False) -> dict:
@@ -212,6 +306,104 @@ def _proximo_numero(figurinhas: list) -> int:
     return max(int(f.get("numero") or 0) for f in figurinhas) + 1
 
 
+def definir_foto_capa(pasta, caminho_foto, legenda: str = "", autor_foto: str = "") -> dict:
+    """
+    Salva uma fotografia de autoria do usuário como capa personalizada do álbum
+    (WebP sem EXIF/GPS em ``fotos/capa/``) e registra metadados seguros em ``album.json``.
+    """
+    pasta = Path(pasta)
+    foto_id, thumb, hd = preparar_imagens_capa(caminho_foto)
+    pasta_capa = pasta / "fotos" / "capa"
+    pasta_capa.mkdir(parents=True, exist_ok=True)
+    (pasta_capa / f"{foto_id}_t.webp").write_bytes(thumb)
+    (pasta_capa / f"{foto_id}_h.webp").write_bytes(hd)
+    _limpar_arquivos_capa_antigos(pasta, manter_id=foto_id)
+
+    album = carregar_album(pasta)
+    capa = {
+        "foto_origem": "personalizada",
+        "foto_id": foto_id,
+        "foto_thumb": f"fotos/capa/{foto_id}_t.webp",
+        "foto_hd": f"fotos/capa/{foto_id}_h.webp",
+        "legenda": str(legenda or "").strip(),
+        "autor_foto": str(autor_foto or "").strip(),
+    }
+    album["capa"] = capa
+    salvar_album(pasta, album)
+    return dict(capa)
+
+
+def definir_foto_capa_da_figurinha(pasta, figurinha_ou_id) -> dict:
+    """Define uma figurinha já publicada no álbum como fotografia de destaque da capa."""
+    pasta = Path(pasta)
+    foto_id = str(figurinha_ou_id.get("id") if isinstance(figurinha_ou_id, dict) else figurinha_ou_id or "").strip()
+    album = carregar_album(pasta)
+    alvo = next((f for f in album.get("figurinhas", []) if f.get("id") == foto_id), None)
+    if alvo is None:
+        raise ValueError("Figurinha selecionada não encontrada neste álbum.")
+
+    _limpar_arquivos_capa_antigos(pasta)
+    album["capa"] = {
+        "foto_origem": "figurinha",
+        "figurinha_id": foto_id,
+    }
+    salvar_album(pasta, album)
+    return obter_capa_album(pasta)
+
+
+def limpar_foto_capa(pasta) -> dict:
+    """Remove a foto de capa personalizada e volta à seleção automática."""
+    pasta = Path(pasta)
+    _limpar_arquivos_capa_antigos(pasta)
+    album = carregar_album(pasta)
+    capa = {"foto_origem": "automatica"}
+    album["capa"] = capa
+    salvar_album(pasta, album)
+    return dict(capa)
+
+
+def obter_capa_album(pasta) -> dict:
+    """Resolve e devolve os metadados públicos seguros da foto de capa atual."""
+    pasta = Path(pasta)
+    album = carregar_album(pasta)
+    bruta = album.get("capa") if isinstance(album.get("capa"), dict) else {}
+    origem = str(bruta.get("foto_origem") or "automatica").strip().lower()
+
+    if origem == "personalizada":
+        rel_t = str(bruta.get("foto_thumb") or "").lstrip("/")
+        rel_h = str(bruta.get("foto_hd") or "").lstrip("/")
+        if rel_t and rel_h and (pasta / rel_t).is_file() and (pasta / rel_h).is_file():
+            return {
+                "foto_origem": "personalizada",
+                "foto_id": str(bruta.get("foto_id") or "").strip(),
+                "foto_thumb": rel_t,
+                "foto_hd": rel_h,
+                "legenda": str(bruta.get("legenda") or "").strip(),
+                "autor_foto": str(bruta.get("autor_foto") or "").strip(),
+            }
+        return {"foto_origem": "automatica"}
+
+    if origem == "figurinha":
+        fig_id = str(bruta.get("figurinha_id") or "").strip()
+        alvo = next((f for f in album.get("figurinhas", []) if f.get("id") == fig_id), None)
+        if alvo is not None:
+            return {
+                "foto_origem": "figurinha",
+                "figurinha_id": fig_id,
+                "foto_thumb": str(alvo.get("thumb") or ""),
+                "foto_hd": str(alvo.get("hd") or ""),
+                "numero": int(alvo.get("numero") or 0),
+                "nome_comum": str(alvo.get("nome_comum") or ""),
+                "nome_cientifico": str(alvo.get("nome_cientifico") or ""),
+                "local": dict(alvo.get("local") or {}),
+                "especial": bool(alvo.get("especial")),
+                "motivo_especial": str(alvo.get("motivo_especial") or ""),
+            }
+        return {"foto_origem": "automatica"}
+
+    return {"foto_origem": "automatica"}
+
+
 def adicionar_figurinha(
     pasta,
     caminho_foto,
@@ -268,484 +460,21 @@ def adicionar_figurinha(
     return item
 
 
-def _montar_html(titulo: str, autor: str, noindex: bool) -> str:
-    titulo_esc = html.escape(titulo or "Meu álbum de aves")
-    autor_esc = html.escape(autor) if autor else ""
-    meta_robots = '\n  <meta name="robots" content="noindex, nofollow">' if noindex else ""
-    subtitulo = f"Coleção de {autor_esc}" if autor_esc else "Álbum online de figurinhas de aves"
-    return f"""<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{titulo_esc} — iBirder Stamps</title>{meta_robots}
-  <meta name="theme-color" content="#0F766E">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F766E'/%3E%3Ctext x='32' y='42' font-family='sans-serif' font-size='28' font-weight='700' text-anchor='middle' fill='%23ffffff'%3EiB%3C/text%3E%3C/svg%3E">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <header class="topo">
-    <div class="marca">
-      <div class="selo-marca" aria-hidden="true">iB</div>
-      <div>
-        <h1 id="titulo-album">{titulo_esc}</h1>
-        <p id="subtitulo-album">{subtitulo}</p>
-      </div>
-    </div>
-    <div class="acoes-topo">
-      <span id="contador" class="contador" aria-live="polite">0 figurinhas</span>
-      <button id="btn-slideshow" type="button" class="btn-acao" hidden>Apresentação</button>
-      <button id="btn-tema" type="button" class="btn-acao" aria-label="Alternar tema claro e escuro">Tema</button>
-    </div>
-  </header>
-
-  <main class="conteudo">
-    <section id="estado-vazio" class="vazio" hidden>
-      <h2>Seu álbum está pronto!</h2>
-      <p>O espaço do <strong>iBirder Stamps</strong> foi criado com sucesso no servidor.</p>
-      <p>Abra uma foto no iBirder e clique em <strong>Publicar no iBirder Stamps</strong> para colar sua primeira figurinha aqui.</p>
-    </section>
-
-    <section id="grade" class="grade" aria-label="Figurinhas do álbum"></section>
-  </main>
-
-  <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-nome" hidden>
-    <div class="modal-fundo" data-fechar="1"></div>
-    <div class="modal-cartao">
-      <button id="btn-fechar" type="button" class="btn-fechar" aria-label="Fechar">✕</button>
-      <div class="modal-imagem-wrap">
-        <img id="modal-img" alt="">
-      </div>
-      <div class="modal-info">
-        <span id="modal-numero" class="numero"></span>
-        <span id="modal-selo" class="badge-especial" hidden></span>
-        <h2 id="modal-nome"></h2>
-        <p id="modal-cientifico" class="cientifico"></p>
-        <p id="modal-detalhes" class="detalhes"></p>
-        <p id="modal-nota" class="nota" hidden></p>
-        <div class="modal-nav">
-          <button id="btn-ant" type="button" class="btn-acao">← Anterior</button>
-          <button id="btn-prox" type="button" class="btn-acao">Próxima →</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <footer class="rodape">
-    Feito com iBirder Stamps
-  </footer>
-  <script src="app.js" defer></script>
-</body>
-</html>
-"""
-
-
-_CSS_ALBUM = """:root {
-  --fundo: #f4f7f6;
-  --superficie: #ffffff;
-  --borda: #cbd5d3;
-  --texto: #111827;
-  --texto-sec: #4b5563;
-  --teal: #0f766e;
-  --teal-claro: #e3f2ef;
-  --foco: #0f766e;
-  --selo-fundo: #fef3c7;
-  --selo-texto: #92400e;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="claro"]) {
-    --fundo: #0f1716;
-    --superficie: #182321;
-    --borda: #2e423f;
-    --texto: #e5edeb;
-    --texto-sec: #9db0ac;
-    --teal: #3bb8a8;
-    --teal-claro: #1f3532;
-    --foco: #3bb8a8;
-    --selo-fundo: #3d2e0b;
-    --selo-texto: #fcd34d;
-  }
-}
-
-:root[data-tema="escuro"] {
-  --fundo: #0f1716;
-  --superficie: #182321;
-  --borda: #2e423f;
-  --texto: #e5edeb;
-  --texto-sec: #9db0ac;
-  --teal: #3bb8a8;
-  --teal-claro: #1f3532;
-  --foco: #3bb8a8;
-  --selo-fundo: #3d2e0b;
-  --selo-texto: #fcd34d;
-}
-
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  font-family: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif;
-  background: var(--fundo);
-  color: var(--texto);
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.topo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px max(20px, 4vw);
-  background: var(--superficie);
-  border-bottom: 1px solid var(--borda);
-}
-
-.marca { display: flex; align-items: center; gap: 12px; }
-.selo-marca {
-  width: 44px; height: 44px; border-radius: 12px;
-  background: var(--teal); color: #ffffff;
-  font-weight: 700; font-size: 18px;
-  display: grid; place-items: center;
-}
-.marca h1 { margin: 0; font-size: 20px; line-height: 1.2; }
-.marca p { margin: 2px 0 0; font-size: 13px; color: var(--texto-sec); }
-
-.acoes-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.contador {
-  font-size: 13px; font-weight: 600;
-  background: var(--teal-claro); color: var(--teal);
-  padding: 6px 12px; border-radius: 999px;
-}
-
-.btn-acao, .btn-fechar {
-  border: 1px solid var(--borda);
-  background: var(--superficie);
-  color: var(--texto);
-  padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 14px;
-  cursor: pointer;
-}
-.btn-acao:focus-visible, .btn-fechar:focus-visible, .figurinha:focus-visible {
-  outline: 3px solid var(--foco);
-  outline-offset: 2px;
-}
-
-.conteudo {
-  flex: 1;
-  width: 100%;
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 24px max(20px, 4vw);
-}
-
-.vazio {
-  max-width: 560px;
-  margin: 48px auto;
-  padding: 32px;
-  background: var(--superficie);
-  border: 1px solid var(--borda);
-  border-radius: 16px;
-  text-align: center;
-}
-.vazio h2 { margin-top: 0; color: var(--teal); }
-.vazio p { color: var(--texto-sec); line-height: 1.5; }
-
-.grade {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 18px;
-}
-
-.figurinha {
-  background: var(--superficie);
-  border: 2px solid var(--borda);
-  border-radius: 14px;
-  overflow: hidden;
-  padding: 0;
-  text-align: left;
-  cursor: pointer;
-  color: inherit;
-  display: flex;
-  flex-direction: column;
-  transition: transform 0.15s ease, border-color 0.15s ease;
-}
-.figurinha:hover { transform: translateY(-2px); border-color: var(--teal); }
-.figurinha.especial { border-color: #d97706; }
-
-.foto-wrap {
-  aspect-ratio: 1 / 1;
-  background: var(--teal-claro);
-  position: relative;
-  overflow: hidden;
-}
-.foto-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.numero-badge {
-  position: absolute; top: 8px; left: 8px;
-  background: rgba(17, 24, 39, 0.78); color: #ffffff;
-  font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
-}
-.estrela-badge {
-  position: absolute; top: 8px; right: 8px;
-  background: var(--selo-fundo); color: var(--selo-texto);
-  font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
-}
-.legenda { padding: 12px; }
-.legenda .comum { font-weight: 700; font-size: 15px; margin: 0 0 2px; }
-.legenda .cientifico { font-style: italic; font-size: 13px; color: var(--texto-sec); margin: 0; }
-.legenda .meta { font-size: 12px; color: var(--texto-sec); margin: 6px 0 0; }
-
-.modal {
-  position: fixed; inset: 0; z-index: 50;
-  display: grid; place-items: center; padding: max(16px, 3vw);
-}
-.modal[hidden] { display: none; }
-.modal-fundo { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.76); }
-.modal-cartao {
-  position: relative; z-index: 1;
-  background: var(--superficie);
-  border: 1px solid var(--borda);
-  border-radius: 16px;
-  max-width: 1100px; width: 100%; max-height: 92vh;
-  overflow: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
-}
-.modal-imagem-wrap {
-  background: #0b1211; display: grid; place-items: center; min-height: 280px;
-}
-.modal-imagem-wrap img { max-width: 100%; max-height: 82vh; object-fit: contain; display: block; }
-.modal-info { padding: 24px; display: flex; flex-direction: column; gap: 10px; }
-.modal-info h2 { margin: 0; font-size: 22px; }
-.cientifico { font-style: italic; color: var(--texto-sec); margin: 0; }
-.detalhes, .nota { margin: 0; font-size: 14px; line-height: 1.5; color: var(--texto-sec); }
-.numero { font-size: 13px; font-weight: 700; color: var(--teal); }
-.badge-especial {
-  align-self: flex-start;
-  background: var(--selo-fundo); color: var(--selo-texto);
-  font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
-}
-.modal-nav { margin-top: auto; display: flex; gap: 8px; padding-top: 12px; }
-.btn-fechar { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 6px 10px; }
-
-.rodape {
-  text-align: center; padding: 14px; font-size: 12px; color: var(--texto-sec);
-  border-top: 1px solid var(--borda);
-}
-
-@media (max-width: 780px) {
-  .modal-cartao { grid-template-columns: 1fr; }
-}
-
-@media (min-width: 1600px) {
-  .conteudo { padding: 48px 5vw; }
-  .grade { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; }
-  .marca h1 { font-size: 26px; }
-}
-"""
-
-
-_JS_ALBUM = """(function () {
-  var figurinhas = [];
-  var indiceAtual = -1;
-  var timerSlide = null;
-  var ultimoFoco = null;
-
-  var grade = document.getElementById("grade");
-  var vazio = document.getElementById("estado-vazio");
-  var contador = document.getElementById("contador");
-  var modal = document.getElementById("modal");
-  var modalImg = document.getElementById("modal-img");
-  var modalNumero = document.getElementById("modal-numero");
-  var modalSelo = document.getElementById("modal-selo");
-  var modalNome = document.getElementById("modal-nome");
-  var modalCientifico = document.getElementById("modal-cientifico");
-  var modalDetalhes = document.getElementById("modal-detalhes");
-  var modalNota = document.getElementById("modal-nota");
-  var btnSlideshow = document.getElementById("btn-slideshow");
-  var btnTema = document.getElementById("btn-tema");
-
-  function fmtNumero(n) {
-    return "#" + String(n || 0).padStart(3, "0");
-  }
-
-  function fmtData(s) {
-    var m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(String(s || ""));
-    return m ? (m[3] + "/" + m[2] + "/" + m[1]) : String(s || "").slice(0, 10);
-  }
-
-  function fmtLocal(local) {
-    if (!local) return "";
-    var partes = [];
-    if (local.municipio) partes.push(local.municipio);
-    if (local.estado) partes.push(local.estado);
-    if (local.bioma) partes.push(local.bioma);
-    return partes.join(" · ");
-  }
-
-  function abrirModal(idx) {
-    if (!figurinhas.length) return;
-    if (modal.hidden) ultimoFoco = document.activeElement;
-    indiceAtual = (idx + figurinhas.length) % figurinhas.length;
-    var f = figurinhas[indiceAtual];
-    modalImg.src = f.hd || f.thumb;
-    modalImg.alt = f.nome_comum || f.nome_cientifico || "Ave";
-    modalNumero.textContent = "Figurinha " + fmtNumero(f.numero);
-    if (f.especial && f.motivo_especial) {
-      modalSelo.textContent = f.motivo_especial;
-      modalSelo.hidden = false;
-    } else {
-      modalSelo.hidden = true;
-    }
-    modalNome.textContent = f.nome_comum || f.nome_cientifico || "Espécie";
-    modalCientifico.textContent = f.nome_cientifico || "";
-    var detalhes = [];
-    if (f.familia) detalhes.push("Família: " + f.familia);
-    var local = fmtLocal(f.local);
-    if (local) detalhes.push(local);
-    if (f.data_foto) detalhes.push("Data: " + fmtData(f.data_foto));
-    modalDetalhes.textContent = detalhes.join(" · ");
-    if (f.nota) {
-      modalNota.textContent = f.nota;
-      modalNota.hidden = false;
-    } else {
-      modalNota.hidden = true;
-    }
-    modal.hidden = false;
-  }
-
-  function fecharModal() {
-    modal.hidden = true;
-    pararSlideshow();
-    if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
-  }
-
-  function pararSlideshow() {
-    if (timerSlide) {
-      clearInterval(timerSlide);
-      timerSlide = null;
-      btnSlideshow.textContent = "Apresentação";
-    }
-  }
-
-  function alternarSlideshow() {
-    if (timerSlide) {
-      pararSlideshow();
-      return;
-    }
-    if (!figurinhas.length) return;
-    abrirModal(indiceAtual >= 0 ? indiceAtual : 0);
-    btnSlideshow.textContent = "Parar";
-    timerSlide = setInterval(function () {
-      abrirModal(indiceAtual + 1);
-    }, 5000);
-  }
-
-  function renderizar() {
-    grade.innerHTML = "";
-    contador.textContent = figurinhas.length + (figurinhas.length === 1 ? " figurinha" : " figurinhas");
-    vazio.hidden = figurinhas.length > 0;
-    btnSlideshow.hidden = figurinhas.length === 0;
-    figurinhas.forEach(function (f, idx) {
-      var card = document.createElement("button");
-      card.type = "button";
-      card.className = "figurinha" + (f.especial ? " especial" : "");
-      card.addEventListener("click", function () { abrirModal(idx); });
-
-      var wrap = document.createElement("div");
-      wrap.className = "foto-wrap";
-      var img = document.createElement("img");
-      img.src = f.thumb;
-      img.loading = "lazy";
-      img.alt = f.nome_comum || f.nome_cientifico || "Ave";
-      wrap.appendChild(img);
-
-      var badge = document.createElement("span");
-      badge.className = "numero-badge";
-      badge.textContent = fmtNumero(f.numero);
-      wrap.appendChild(badge);
-
-      if (f.especial) {
-        var estrela = document.createElement("span");
-        estrela.className = "estrela-badge";
-        estrela.textContent = "Especial";
-        wrap.appendChild(estrela);
-      }
-
-      var leg = document.createElement("div");
-      leg.className = "legenda";
-      var comum = document.createElement("p");
-      comum.className = "comum";
-      comum.textContent = f.nome_comum || f.nome_cientifico || "Espécie";
-      leg.appendChild(comum);
-      if (f.nome_cientifico) {
-        var sci = document.createElement("p");
-        sci.className = "cientifico";
-        sci.textContent = f.nome_cientifico;
-        leg.appendChild(sci);
-      }
-      var loc = fmtLocal(f.local);
-      if (loc) {
-        var meta = document.createElement("p");
-        meta.className = "meta";
-        meta.textContent = loc;
-        leg.appendChild(meta);
-      }
-
-      card.appendChild(wrap);
-      card.appendChild(leg);
-      grade.appendChild(card);
-    });
-  }
-
-  document.getElementById("btn-fechar").addEventListener("click", fecharModal);
-  document.querySelector(".modal-fundo").addEventListener("click", fecharModal);
-  document.getElementById("btn-ant").addEventListener("click", function () { abrirModal(indiceAtual - 1); });
-  document.getElementById("btn-prox").addEventListener("click", function () { abrirModal(indiceAtual + 1); });
-  btnSlideshow.addEventListener("click", alternarSlideshow);
-  btnTema.addEventListener("click", function () {
-    var atual = document.documentElement.getAttribute("data-tema");
-    document.documentElement.setAttribute("data-tema", atual === "escuro" ? "claro" : "escuro");
-  });
-
-  document.addEventListener("keydown", function (ev) {
-    if (modal.hidden) return;
-    if (ev.key === "Escape") fecharModal();
-    if (ev.key === "ArrowLeft") abrirModal(indiceAtual - 1);
-    if (ev.key === "ArrowRight") abrirModal(indiceAtual + 1);
-  });
-
-  fetch("dados/album.json")
-    .then(function (r) { return r.json(); })
-    .then(function (dados) {
-      figurinhas = Array.isArray(dados.figurinhas) ? dados.figurinhas : [];
-      renderizar();
-    })
-    .catch(function () {
-      vazio.hidden = false;
-    });
-})();
-"""
-
-
-def _montar_manifest(titulo: str) -> str:
-    return json.dumps(
-        {
-            "name": titulo or "iBirder Stamps",
-            "short_name": "Stamps",
-            "start_url": ".",
-            "display": "standalone",
-            "background_color": "#f4f7f6",
-            "theme_color": "#0F766E",
-        },
-        ensure_ascii=False,
-        indent=2,
-    )
+def _carregar_assets_marca(assets_dir=None) -> Dict[str, bytes]:
+    """Lê os logos vetoriais oficiais (sem bloco <metadata>) e a fonte Figtree do app."""
+    raiz = Path(assets_dir) if assets_dir is not None else (APP_DIR / "assets")
+    arquivos: Dict[str, bytes] = {}
+    pasta_marca = raiz / "marca"
+    for nome in _SVGS_MARCA:
+        caminho = pasta_marca / nome
+        if caminho.is_file():
+            svg = caminho.read_text(encoding="utf-8")
+            svg_limpo = _RE_METADATA_SVG.sub("", svg)
+            arquivos[f"/assets/marca/{nome}"] = svg_limpo.encode("utf-8")
+    caminho_fonte = raiz / _FONTE_FIGTREE
+    if caminho_fonte.is_file():
+        arquivos[f"/assets/{_FONTE_FIGTREE}"] = caminho_fonte.read_bytes()
+    return arquivos
 
 
 def gerar_arquivos_album(
@@ -753,6 +482,9 @@ def gerar_arquivos_album(
     titulo: str = "Meu álbum de aves",
     autor: str = "",
     noindex: bool = True,
+    capa_estilo: Optional[str] = None,
+    capa_legenda: Optional[str] = None,
+    assets_dir=None,
 ) -> Dict[str, bytes]:
     """
     Monta o bundle estático completo do iBirder Stamps em memória (chaves iniciando com '/'),
@@ -760,21 +492,52 @@ def gerar_arquivos_album(
     """
     pasta = Path(pasta)
     album = carregar_album(pasta)
+    capa_bruta = album.get("capa") if isinstance(album.get("capa"), dict) else {}
+    estilo = normalizar_estilo_capa(capa_estilo if capa_estilo is not None else capa_bruta.get("estilo"))
+
+    capa_info = obter_capa_album(pasta)
+    capa_info["estilo"] = estilo
+    if capa_info.get("foto_origem") == "personalizada":
+        if capa_legenda is not None:
+            capa_info["legenda"] = str(capa_legenda).strip()
+        if not capa_info.get("autor_foto") and autor:
+            capa_info["autor_foto"] = str(autor).strip()
+
     payload_album = {
         "schema": VERSAO_SCHEMA,
         "titulo": titulo or "Meu álbum de aves",
         "autor": autor or "",
         "atualizado_em": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "capa": capa_info,
         "figurinhas": album.get("figurinhas", []),
     }
 
+    assets_marca = _carregar_assets_marca(assets_dir=assets_dir)
+    usar_icone_svg = "/assets/marca/ibirder_simbolo.svg" in assets_marca
+
     arquivos: Dict[str, bytes] = {
-        "/index.html": _montar_html(titulo, autor, noindex).encode("utf-8"),
-        "/styles.css": _CSS_ALBUM.encode("utf-8"),
-        "/app.js": _JS_ALBUM.encode("utf-8"),
-        "/manifest.webmanifest": _montar_manifest(titulo).encode("utf-8"),
+        "/index.html": stamps_web.montar_html(
+            titulo,
+            autor,
+            noindex,
+            capa_estilo=estilo,
+            usar_icone_svg=usar_icone_svg,
+        ).encode("utf-8"),
+        "/styles.css": stamps_web.CSS_ALBUM.encode("utf-8"),
+        "/app.js": stamps_web.JS_ALBUM.encode("utf-8"),
+        "/manifest.webmanifest": stamps_web.montar_manifest(titulo).encode("utf-8"),
         "/dados/album.json": json.dumps(payload_album, ensure_ascii=False, indent=2).encode("utf-8"),
     }
+    arquivos.update(assets_marca)
+
+    if capa_info.get("foto_origem") == "personalizada":
+        for chave in ("foto_thumb", "foto_hd"):
+            rel = str(capa_info.get(chave) or "").lstrip("/")
+            if not rel:
+                continue
+            caminho_img = pasta / rel
+            if caminho_img.is_file():
+                arquivos[f"/{rel}"] = caminho_img.read_bytes()
 
     for fig in payload_album["figurinhas"]:
         for chave in ("thumb", "hd"):

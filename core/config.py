@@ -56,6 +56,8 @@ def carregar_config():
         "stamps_autor": "",
         "stamps_noindex": True,
         "stamps_ocultar_municipio_ameacadas": True,
+        "stamps_capa_estilo": "mosaico",
+        "stamps_capa_legenda": "",
         # Aviso de novas versões (core/verificacao_versao.py)
         "verificar_atualizacoes": True,
         "ultima_verificacao_versao": "",

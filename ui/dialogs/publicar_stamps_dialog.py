@@ -156,6 +156,13 @@ class DialogoPublicarStamps(BaseDialog):
             StyleManager.estilizar(sugestao, "color: var(--texto_secundario); font-size: 12px;")
             form.addRow("", sugestao)
 
+        self.chk_usar_como_capa = QCheckBox("Usar esta foto como capa do álbum")
+        self.chk_usar_como_capa.setChecked(False)
+        self.chk_usar_como_capa.setToolTip(
+            "Define esta foto como imagem de destaque na capa do álbum após publicar."
+        )
+        form.addRow("", self.chk_usar_como_capa)
+
         self.txt_nota = QPlainTextEdit()
         self.txt_nota.setPlaceholderText("Nota opcional sobre o registro")
         self.txt_nota.setFixedHeight(70)
@@ -227,6 +234,9 @@ class DialogoPublicarStamps(BaseDialog):
 
     def ocultar_municipio(self) -> bool:
         return self.chk_ocultar_municipio.isChecked()
+
+    def usar_como_capa(self) -> bool:
+        return self.chk_usar_como_capa.isChecked()
 
     def nota(self) -> str:
         return self.txt_nota.toPlainText().strip()

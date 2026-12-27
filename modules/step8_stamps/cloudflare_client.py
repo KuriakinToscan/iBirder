@@ -71,6 +71,8 @@ _MIMES_EXPLICITOS = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".ico": "image/x-icon",
+    ".ttf": "font/ttf",
+    ".woff2": "font/woff2",
     ".txt": "text/plain; charset=utf-8",
 }
 
@@ -397,6 +399,8 @@ def configurar_espaco_servidor(
     autor: str = "",
     noindex: bool = True,
     pasta_local=None,
+    capa_estilo: str = "mosaico",
+    capa_legenda: Optional[str] = None,
     progresso: Optional[Callable[[str], None]] = None,
     session=None,
 ) -> dict:
@@ -427,6 +431,8 @@ def configurar_espaco_servidor(
         titulo=titulo_album or "Meu álbum de aves",
         autor=autor or "",
         noindex=noindex,
+        capa_estilo=capa_estilo,
+        capa_legenda=capa_legenda,
     )
 
     resultado = publicar_ativos_estaticos(
