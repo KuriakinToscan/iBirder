@@ -1785,4 +1785,48 @@ def test_dialogo_favorita_aviso_nota_e_publicacao_sem_sessao(tmp_path):
     assert capturado["kw"]["ocultar_municipio"] is True
 
 
+def test_catalogo_familias_integridade_icones_e_bundle(tmp_path):
+    from core.paths import APP_DIR
+    from modules.step8_stamps import familias_catalogo
 
+    pasta_assets = APP_DIR / "assets" / "stamps_familias"
+    assert pasta_assets.is_dir()
+
+    licenca_txt = (pasta_assets / "LICENCA.md").read_text(encoding="utf-8")
+    assert "huashu-bird-sticker" in licenca_txt
+    assert "CC BY 4.0" in licenca_txt
+
+    cat = familias_catalogo.carregar_catalogo_familias()
+    ordens = cat["ordens"]
+    familias = cat["familias"]
+    assert len(ordens) == 45
+    assert sum(1 for o in ordens if o["brasil"]) == 32
+    assert len(familias) == 251
+    assert sum(1 for f in familias if f["brasil"]) == 100
+
+    ordens_ids = {o["id"] for o in ordens}
+    for fam in familias:
+        assert fam["ordem"] in ordens_ids
+        assert fam["nome_pt"].strip()
+        assert fam["icone"].startswith("assets/familias/")
+        arq = pasta_assets / Path(fam["icone"]).name
+        assert arq.is_file(), f"Ícone ausente: {arq}"
+        if arq.suffix == ".webp":
+            raw = arq.read_bytes()
+            assert b"EXIF" not in raw and b"GPS" not in raw and b"XMP " not in raw
+            with Image.open(arq) as im:
+                assert max(im.size) <= 200
+                assert len(im.getexif()) == 0
+
+    # Degradação limpa quando assets_dir customizado não tem stamps_familias/
+    assert familias_catalogo.carregar_assets_familias(assets_dir=tmp_path) == {}
+    assert familias_catalogo.carregar_catalogo_familias(assets_dir=tmp_path) == {}
+
+    # Bundle real contém catalogo JSON, os 251 ícones e as seções #taxonomia / #familia
+    bundle = stamps_album.gerar_arquivos_album(tmp_path / "stamps_tax")
+    html_txt = bundle["/index.html"].decode("utf-8")
+    assert 'id="taxonomia"' in html_txt
+    assert 'id="familia"' in html_txt
+    assert "/assets/familias_catalogo.json" in bundle
+    for fam in familias:
+        assert f"/{fam['icone']}" in bundle

@@ -30,6 +30,7 @@ from modules.step8_stamps.cloudflare_client import (
     url_criar_token,
     verificar_token_e_conta,
 )
+from modules.step8_stamps.familias_catalogo import carregar_catalogo_familias
 from modules.step8_stamps.stamps_album import (
     CAPAS_ALBUM,
     CAPA_PADRAO,
@@ -78,6 +79,7 @@ __all__ = [
     "verificar_token_e_conta",
     "adicionar_figurinha",
     "carregar_album",
+    "carregar_catalogo_familias",
     "classificar_tipo_area",
     "dados_do_registro_exif",
     "definir_foto_capa",

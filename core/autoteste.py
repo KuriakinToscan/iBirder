@@ -227,7 +227,12 @@ def _stamps():
                 or f"/fotos/h/{item_prot['id']}.webp" not in bundle
                 or f'data-capa="{estilo_info["id"]}"'.encode("utf-8") not in bundle["/index.html"]
                 or b'id="explorar"' not in bundle["/index.html"]
+                or b'id="taxonomia"' not in bundle["/index.html"]
+                or b'id="familia"' not in bundle["/index.html"]
                 or "/assets/mapa_brasil.json" not in bundle
+                or "/assets/familias_catalogo.json" not in bundle
+                or "/assets/familias/Turdidae.webp" not in bundle
+                or "/assets/familias/Psittacidae.webp" not in bundle
                 or "/assets/marca/ibirder_lockup_horizontal_sem_slogan_claro.svg" not in bundle
                 or "/assets/marca/ibirder_simbolo.svg" not in bundle
                 or "/assets/Figtree-VariableFont_wght.ttf" not in bundle
@@ -235,10 +240,14 @@ def _stamps():
                 or "/assets/capas/gralha.webp" not in bundle
             ):
                 raise RuntimeError(f"bundle do iBirder Stamps incompleto para capa '{estilo_info['id']}'")
+        for icone_chave in ("/assets/familias/Turdidae.webp", "/assets/familias/Psittacidae.webp"):
+            bruto_ic = bundle[icone_chave]
+            if b"GPS" in bruto_ic or b"Exif" in bruto_ic:
+                raise RuntimeError(f"ícone de família reteve EXIF/GPS: {icone_chave}")
         album_json = json.loads(bundle["/dados/album.json"].decode("utf-8"))
         if album_json.get("schema") != stamps_album.VERSAO_SCHEMA:
             raise RuntimeError("versão de schema inesperada no album.json")
-    return f"5 capas, Página 2, mapa, logos, Figtree e GPS Opção 1 OK ({len(bundle)} arquivos)"
+    return f"5 capas, Página 2, Taxonomia (251 famílias), mapa, logos, Figtree e GPS Opção 1 OK ({len(bundle)} arquivos)"
 
 
 VERIFICACOES = [

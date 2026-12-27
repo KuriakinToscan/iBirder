@@ -76,6 +76,8 @@ def montar_html(
   <div id="capa" class="capa-raiz" data-titulo="{titulo_esc}" data-autor="{autor_esc}" data-subtitulo="{subtitulo}" aria-label="Capa do álbum"></div>
 
   <section id="explorar" class="explorar" aria-label="Explorar álbum"></section>
+  <section id="taxonomia" class="taxonomia-raiz" aria-label="Taxonomia — Famílias de aves"></section>
+  <section id="familia" class="familia-raiz" aria-label="Página da família"></section>
 
   <main id="catalogo" class="catalogo" aria-label="Figurinhas do álbum">
     <header id="album-barra-topo" class="album-barra-topo">
@@ -335,21 +337,41 @@ input:focus-visible,
 .cientifico { font-style: italic; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 
-/* Controle de visibilidade Capa x Explorar x Grade */
+/* Controle de visibilidade Capa x Explorar x Taxonomia x Família x Grade */
 :root[data-visao="capa"]:not([data-capa="galeria"]) #explorar,
+:root[data-visao="capa"]:not([data-capa="galeria"]) #taxonomia,
+:root[data-visao="capa"]:not([data-capa="galeria"]) #familia,
 :root[data-visao="capa"]:not([data-capa="galeria"]) #catalogo,
 :root[data-visao="capa"]:not([data-capa="galeria"]) #rodape-global {
   display: none;
 }
 :root[data-visao="explorar"] #capa,
+:root[data-visao="explorar"] #taxonomia,
+:root[data-visao="explorar"] #familia,
 :root[data-visao="explorar"] #catalogo {
   display: none;
 }
-:root[data-visao="grade"]:not([data-capa="galeria"]) #capa,
-:root[data-visao="grade"] #explorar {
+:root[data-visao="taxonomia"] #capa,
+:root[data-visao="taxonomia"] #explorar,
+:root[data-visao="taxonomia"] #familia,
+:root[data-visao="taxonomia"] #catalogo {
   display: none;
 }
-:root[data-capa="galeria"][data-visao="capa"] #explorar {
+:root[data-visao="familia"] #capa,
+:root[data-visao="familia"] #explorar,
+:root[data-visao="familia"] #taxonomia,
+:root[data-visao="familia"] #catalogo {
+  display: none;
+}
+:root[data-visao="grade"]:not([data-capa="galeria"]) #capa,
+:root[data-visao="grade"] #explorar,
+:root[data-visao="grade"] #taxonomia,
+:root[data-visao="grade"] #familia {
+  display: none;
+}
+:root[data-capa="galeria"][data-visao="capa"] #explorar,
+:root[data-capa="galeria"][data-visao="capa"] #taxonomia,
+:root[data-capa="galeria"][data-visao="capa"] #familia {
   display: none;
 }
 :root[data-capa="galeria"][data-visao="capa"] #album-barra-topo,
@@ -1416,6 +1438,565 @@ button.figurinha { cursor: pointer; }
 }
 
 /* ==================================================================
+   PÁGINA TAXONOMIA (Ordens → Famílias com ícones e carimbo) & FAMÍLIA
+   ================================================================== */
+.taxonomia-raiz,
+.familia-raiz {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px clamp(16px, 3vw, 28px) 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tax-cabeca {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.tax-cabeca h1 {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+.tax-sub {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--text-sec);
+}
+.tax-sub strong { color: var(--text); }
+
+.tax-progresso-wrap {
+  min-width: 240px;
+  max-width: 340px;
+  flex: 1 1 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tax-progresso-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-sec);
+}
+.tax-progresso-topo strong {
+  color: var(--teal-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.tax-controles {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tax-barra-filtros {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tax-filtros-esq {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tax-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 14px 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-ctrl);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.tax-switch:hover { border-color: var(--teal); }
+.tax-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.tax-switch-trilho {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--border-ctrl);
+  transition: background-color 160ms ease;
+  flex-shrink: 0;
+}
+.tax-switch-trilho::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform 160ms ease;
+}
+.tax-switch input:checked + .tax-switch-trilho {
+  background: var(--teal);
+}
+.tax-switch input:checked + .tax-switch-trilho::after {
+  transform: translateX(16px);
+}
+.tax-switch input:focus-visible + .tax-switch-trilho {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tax-status-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tax-contador-linha {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tax-aviso-fora {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--teal-soft);
+  border: 1px solid var(--teal);
+  font-size: 13px;
+  color: var(--text);
+}
+.tax-aviso-fora[hidden] { display: none; }
+
+.ordens-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin-top: 4px;
+}
+.ordem-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ordem-cabeca {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ordem-titulo-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ordem-titulo-wrap h2 {
+  margin: 0;
+  font-size: clamp(18px, 1.8vw, 21px);
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+.ordem-pt {
+  font-size: 13px;
+  color: var(--text-sec);
+  font-weight: 500;
+}
+.ordem-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ordem-meta strong { color: var(--teal-text); }
+.ordem-chip-extra {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-ctrl);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal-text);
+  cursor: pointer;
+}
+.ordem-chip-extra:hover { border-color: var(--teal); background: var(--teal-soft); }
+
+.familias-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 14px;
+}
+.familia-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 10px 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.familia-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--teal);
+  box-shadow: var(--shadow-hover);
+}
+.familia-card.colecionada {
+  box-shadow: inset 0 3px 0 0 var(--teal), var(--shadow-card);
+}
+.familia-card.colecionada.premiada {
+  box-shadow: inset 0 3px 0 0 var(--special-border), var(--shadow-card);
+}
+.familia-card.colecionada.premiada:hover {
+  border-color: var(--special-border);
+}
+
+.familia-icone-palco {
+  position: relative;
+  height: 118px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  overflow: hidden;
+}
+.familia-icone-img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  transition: transform 180ms ease, opacity 180ms ease, filter 180ms ease;
+}
+.familia-card:not(.colecionada) .familia-icone-img {
+  filter: brightness(0);
+  opacity: 0.20;
+}
+.familia-card:not(.colecionada):hover .familia-icone-img,
+.familia-card:not(.colecionada):focus-visible .familia-icone-img {
+  opacity: 0.36;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .familia-card:not(.colecionada) .familia-icone-img {
+    filter: brightness(0) invert(1);
+    opacity: 0.24;
+  }
+  :root:not([data-tema="claro"]) .familia-card:not(.colecionada):hover .familia-icone-img,
+  :root:not([data-tema="claro"]) .familia-card:not(.colecionada):focus-visible .familia-icone-img {
+    opacity: 0.40;
+  }
+}
+:root[data-tema="escuro"] .familia-card:not(.colecionada) .familia-icone-img {
+  filter: brightness(0) invert(1);
+  opacity: 0.24;
+}
+:root[data-tema="escuro"] .familia-card:not(.colecionada):hover .familia-icone-img,
+:root[data-tema="escuro"] .familia-card:not(.colecionada):focus-visible .familia-icone-img {
+  opacity: 0.40;
+}
+.familia-card.colecionada .familia-icone-img {
+  filter: none;
+  opacity: 1;
+}
+.familia-card.colecionada:hover .familia-icone-img {
+  transform: scale(1.04);
+}
+
+/* Carimbo de borracha inclinado sobre o ícone da família */
+.familia-carimbo {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  min-width: 52px;
+  min-height: 52px;
+  padding: 5px 6px;
+  border-radius: 999px;
+  border: 2px solid var(--teal);
+  outline: 1.5px dashed var(--teal);
+  outline-offset: -4px;
+  background: var(--surface);
+  color: var(--teal-text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transform: rotate(-9deg);
+  box-shadow: 0 2px 6px rgba(17, 24, 39, 0.14);
+  pointer-events: none;
+}
+.familia-card.premiada .familia-carimbo,
+.familia-hero-palco.premiada .familia-carimbo {
+  border-color: var(--special-border);
+  outline-color: var(--special-border);
+  background: var(--special-bg);
+  color: var(--special-text);
+}
+.carimbo-num {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.carimbo-rot {
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.familia-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 2px 0;
+  flex: 1 1 auto;
+}
+.familia-nome {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.2;
+}
+.familia-pt {
+  font-size: 12px;
+  color: var(--text-sec);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.familia-meta {
+  margin-top: auto;
+  padding-top: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.familia-card.colecionada .familia-meta {
+  color: var(--teal-text);
+}
+.familia-card.colecionada.premiada .familia-meta {
+  color: var(--special-text);
+}
+.familia-barra {
+  margin-top: 5px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+.familia-barra > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--teal);
+}
+.familia-card.premiada .familia-barra > span {
+  background: var(--special-border);
+}
+
+.tax-credito {
+  margin: 8px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.tax-credito a {
+  color: var(--teal-text);
+  text-decoration: none;
+}
+.tax-credito a:hover { text-decoration: underline; }
+
+.tax-vazio {
+  padding: 28px 20px;
+  border-radius: 16px;
+  border: 1px dashed var(--border-ctrl);
+  background: var(--surface);
+  text-align: center;
+  color: var(--text-sec);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Página dedicada da família */
+.familia-hero {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 22px;
+  border-radius: 18px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.familia-hero.colecionada {
+  box-shadow: inset 0 3px 0 0 var(--teal), var(--shadow-card);
+}
+.familia-hero.premiada {
+  box-shadow: inset 0 3px 0 0 var(--special-border), var(--shadow-card);
+}
+.familia-hero-palco {
+  position: relative;
+  width: 156px;
+  height: 144px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: var(--surface-alt);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.familia-hero-palco img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.familia-hero-palco.sem-registro img {
+  filter: brightness(0);
+  opacity: 0.22;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .familia-hero-palco.sem-registro img {
+    filter: brightness(0) invert(1);
+    opacity: 0.28;
+  }
+}
+:root[data-tema="escuro"] .familia-hero-palco.sem-registro img {
+  filter: brightness(0) invert(1);
+  opacity: 0.28;
+}
+.familia-hero-texto {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.familia-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--teal-text);
+}
+.familia-hero-texto h1 {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 36px);
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+.familia-hero-pt {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-sec);
+  font-weight: 500;
+}
+.familia-hero-metricas {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--text-sec);
+  font-variant-numeric: tabular-nums;
+}
+.familia-hero-metricas strong { color: var(--text); }
+.familia-hero-acoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.familia-filtros {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.familia-vazia {
+  padding: 28px 24px;
+  border-radius: 16px;
+  border: 1px dashed var(--border-ctrl);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.familia-vazia h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.familia-vazia p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-sec);
+  line-height: 1.5;
+  max-width: 720px;
+}
+.familia-exemplos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.familia-exemplo-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ==================================================================
    RESPONSIVIDADE — Smart TV (>= 1700px) — overscan 5% (54px/96px)
    ================================================================== */
 @media (min-width: 1700px) {
@@ -1449,9 +2030,18 @@ button.figurinha { cursor: pointer; }
   .painel-ave figcaption { font-size: 14px; }
   .capa-galeria { max-width: 1920px; padding: 54px 96px 0; }
   .catalogo { max-width: 1920px; padding: 36px 96px 54px; }
-  .explorar { max-width: 1920px; padding: 54px 96px 54px; gap: 20px; }
-  .exp-hero h1 { font-size: 46px; }
-  .exp-sub { font-size: 19px; }
+  .explorar, .taxonomia-raiz, .familia-raiz { max-width: 1920px; padding: 54px 96px 54px; gap: 20px; }
+  .exp-hero h1, .tax-cabeca h1 { font-size: 46px; }
+  .exp-sub, .tax-sub, .ordem-pt, .ordem-meta, .tax-contador-linha, .tax-credito { font-size: 18px; }
+  .tax-switch { min-height: 48px; font-size: 18px; }
+  .ordem-titulo-wrap h2 { font-size: 26px; }
+  .familias-grade { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+  .familia-icone-palco { height: 148px; }
+  .familia-nome { font-size: 19px; }
+  .familia-pt, .familia-meta { font-size: 15px; }
+  .familia-carimbo { min-width: 60px; min-height: 60px; }
+  .carimbo-num { font-size: 18px; }
+  .carimbo-rot { font-size: 10px; }
   .busca-input { min-height: 64px; font-size: 20px; padding-left: 60px; }
   .busca-lupa { left: 20px; width: 24px; height: 24px; }
   .busca-atalho { display: none !important; }
@@ -1522,8 +2112,16 @@ button.figurinha { cursor: pointer; }
   .galeria-miolo { align-items: stretch; gap: 14px; }
   .galeria-mini-capa { display: none; }
   .catalogo { padding: 16px 14px 32px; }
-  .explorar { padding: 12px 12px 28px; gap: 14px; }
+  .explorar, .taxonomia-raiz, .familia-raiz { padding: 12px 12px 28px; gap: 14px; }
   .cards-grade, .drill-grade { grid-template-columns: 1fr; gap: 10px; }
+  .familias-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .familia-icone-palco { height: 100px; padding: 8px; }
+  .familia-carimbo { min-width: 44px; min-height: 44px; padding: 4px; top: 5px; right: 5px; }
+  .carimbo-num { font-size: 13px; }
+  .carimbo-rot { font-size: 8px; }
+  .familia-hero { padding: 16px; gap: 16px; }
+  .familia-hero-palco { width: 112px; height: 104px; padding: 8px; }
+  .tax-progresso-wrap { min-width: 0; width: 100%; max-width: none; }
   .cat-card { min-height: auto; padding: 15px 16px; }
   .busca-input { font-size: 16px; padding: 0 50px 0 44px; }
   .busca-atalho { display: none !important; }
@@ -1609,6 +2207,8 @@ JS_ALBUM = """(function () {
 
   var capaEl = document.getElementById("capa");
   var explorarEl = document.getElementById("explorar");
+  var taxonomiaEl = document.getElementById("taxonomia");
+  var familiaEl = document.getElementById("familia");
   var grade = document.getElementById("grade");
   var vazio = document.getElementById("estado-vazio");
   var semRes = document.getElementById("sem-resultados");
@@ -1659,6 +2259,8 @@ JS_ALBUM = """(function () {
   };
   var mapaBrasil = null;
   var mapaPromise = null;
+  var catalogoFamilias = null;
+  var catalogoFamiliasPromise = null;
   var figurinhas = [];
   var indiceBusca = [];
   var filtradas = [];
@@ -1668,7 +2270,13 @@ JS_ALBUM = """(function () {
   var termoGrade = "";
   var estiloAtual = "mosaico";
   var estiloPadraoAlbum = "mosaico";
-  var visaoAtual = "capa"; // "capa" | "explorar" | "grade"
+  var visaoAtual = "capa"; // "capa" | "explorar" | "taxonomia" | "familia" | "grade"
+  var familiaAtual = "";
+  var somenteBrasilTax = true;
+  var statusFiltroTax = "todas"; // "todas" | "colecionadas" | "faltam"
+  var termoTax = "";
+  var generoFiltroFam = "todos";
+  var termoFam = "";
   var subVisaoExp = "hub"; // "hub" | "drill"
   var cardDrill = null;
   var abaDrill = null;
@@ -2026,11 +2634,34 @@ JS_ALBUM = """(function () {
     return itemPadrao(padraoChave);
   }
 
-  function atualizarHash() {
+  function atualizarHash(push) {
     try {
-      var alvo = visaoAtual === "explorar" ? "#explorar" : (visaoAtual === "grade" ? "#album" : "#capa");
-      if (window.location.hash !== alvo) window.history.replaceState(null, "", alvo);
+      var alvo = "#capa";
+      if (visaoAtual === "explorar") alvo = "#explorar";
+      else if (visaoAtual === "taxonomia") alvo = "#taxonomia";
+      else if (visaoAtual === "familia" && familiaAtual) alvo = "#taxonomia/" + encodeURIComponent(familiaAtual);
+      else if (visaoAtual === "grade") alvo = "#album";
+      if (window.location.hash !== alvo) {
+        if (push && window.history && window.history.pushState) window.history.pushState(null, "", alvo);
+        else if (window.history && window.history.replaceState) window.history.replaceState(null, "", alvo);
+        else window.location.hash = alvo;
+      }
     } catch (_e) {}
+  }
+
+  function parsearHash(h) {
+    var s = String(h || "").trim();
+    if (s === "#explorar") return { visao: "explorar", familia: "" };
+    if (s === "#taxonomia" || s === "#taxonomia/") return { visao: "taxonomia", familia: "" };
+    if (s.indexOf("#taxonomia/") === 0) {
+      var famRaw = s.slice("#taxonomia/".length).split("?")[0];
+      try { famRaw = decodeURIComponent(famRaw); } catch (_e) {}
+      famRaw = famRaw.replace(/[^A-Za-z-]/g, "");
+      if (famRaw) return { visao: "familia", familia: famRaw };
+      return { visao: "taxonomia", familia: "" };
+    }
+    if (s === "#album" && estiloAtual !== "galeria") return { visao: "grade", familia: "" };
+    return { visao: "capa", familia: "" };
   }
 
   function definirVisao(visao, opcoes) {
@@ -2038,9 +2669,13 @@ JS_ALBUM = """(function () {
     if (visao === "explorar" && figurinhas.length === 0 && !opcoes.forcar) {
       visao = "grade";
     }
-    visaoAtual = visao === "explorar" ? "explorar" : (visao === "grade" ? "grade" : "capa");
+    var permitidas = { capa: true, explorar: true, taxonomia: true, familia: true, grade: true };
+    visaoAtual = permitidas[visao] ? visao : "capa";
+    if (visaoAtual === "familia" && opcoes.familia) {
+      familiaAtual = String(opcoes.familia);
+    }
     document.documentElement.setAttribute("data-visao", visaoAtual);
-    atualizarHash();
+    if (!opcoes.semHash) atualizarHash(!opcoes.viaHash);
     if (visaoAtual === "explorar") {
       if (opcoes.subVisao) subVisaoExp = opcoes.subVisao;
       if (opcoes.card !== undefined) cardDrill = opcoes.card;
@@ -2049,6 +2684,16 @@ JS_ALBUM = """(function () {
       window.scrollTo(0, 0);
       var h = explorarEl.querySelector("h1");
       if (h && h.focus && !opcoes.semFoco) h.focus();
+    } else if (visaoAtual === "taxonomia") {
+      renderTaxonomia();
+      window.scrollTo(0, 0);
+      var ht = taxonomiaEl.querySelector("h1");
+      if (ht && ht.focus && !opcoes.semFoco) ht.focus();
+    } else if (visaoAtual === "familia") {
+      renderFamilia();
+      window.scrollTo(0, 0);
+      var hf = familiaEl.querySelector("h1");
+      if (hf && hf.focus && !opcoes.semFoco) hf.focus();
     } else if (visaoAtual === "grade") {
       limiteGrade = LOTE_GRADE;
       renderFiltros();
@@ -2058,6 +2703,13 @@ JS_ALBUM = """(function () {
     } else {
       window.scrollTo(0, 0);
     }
+  }
+
+  function abrirPaginaFamilia(famId) {
+    if (!famId) { definirVisao("taxonomia"); return; }
+    generoFiltroFam = "todos";
+    termoFam = "";
+    definirVisao("familia", { familia: famId });
   }
 
   function criarMarca(variante) {
@@ -2091,7 +2743,7 @@ JS_ALBUM = """(function () {
     return a;
   }
 
-  function criarControlesTopo(classeExtra, incluirIds) {
+  function criarControlesTopo(classeExtra, incluirIds, rotuloCapa) {
     var wrap = el("div", "topo-controles");
     var btnCapa = el("button", "btn btn-fantasma btn-capa-topo" + (classeExtra ? " " + classeExtra : ""));
     btnCapa.type = "button";
@@ -2100,7 +2752,7 @@ JS_ALBUM = """(function () {
     btnCapa.setAttribute("aria-expanded", "false");
     btnCapa.setAttribute("aria-controls", "menu-capa");
     btnCapa.setAttribute("aria-label", "Trocar estilo da capa");
-    btnCapa.innerHTML = '<span class="btn-icone">' + IC.capa + "</span><span>Capa</span>";
+    btnCapa.innerHTML = '<span class="btn-icone">' + IC.capa + "</span><span>" + escHtml(rotuloCapa || "Capa") + "</span>";
     btnCapa.addEventListener("click", function (ev) { ev.stopPropagation(); alternarMenuCapa(btnCapa); });
 
     var btnTema = el("button", "btn btn-fantasma btn-tema-topo" + (classeExtra ? " " + classeExtra : ""));
@@ -2823,9 +3475,17 @@ JS_ALBUM = """(function () {
     bApres.addEventListener("click", function () { abrirApresentacao(0, figurinhas); });
     dir.appendChild(bApres);
 
-    dir.appendChild(criarControlesTopo("", false));
+    dir.appendChild(criarControlesTopo("", false, "Estilo"));
     topo.appendChild(dir);
     return topo;
+  }
+
+  function executarFiltroAc(flt) {
+    if (flt && flt.tipo === "familia" && flt.valor) {
+      abrirPaginaFamilia(flt.valor);
+      return;
+    }
+    abrirGradeComFiltro(flt);
   }
 
   function abrirGradeComFiltro(flt) {
@@ -2958,7 +3618,7 @@ JS_ALBUM = """(function () {
             esq.appendChild(tx);
             opt.appendChild(esq);
             opt.appendChild(el("span", "ac-count", plural(it.count, "fig.", "figs.")));
-            opt.addEventListener("click", function () { fecharAc(); abrirGradeComFiltro(it.flt); });
+            opt.addEventListener("click", function () { fecharAc(); executarFiltroAc(it.flt); });
             gd.appendChild(opt);
           });
           painel.appendChild(gd);
@@ -3003,7 +3663,7 @@ JS_ALBUM = """(function () {
           ev.preventDefault();
           var esc = acItens[acAtivo];
           fecharAc();
-          abrirGradeComFiltro(esc.flt);
+          executarFiltroAc(esc.flt);
         } else if (inp.value.trim()) {
           ev.preventDefault();
           fecharAc();
@@ -3145,6 +3805,10 @@ JS_ALBUM = """(function () {
       btn.appendChild(rod);
 
       btn.addEventListener("click", function () {
+        if (c.id === "taxonomia") {
+          definirVisao("taxonomia");
+          return;
+        }
         subVisaoExp = "drill";
         cardDrill = c.id;
         abaDrill = null;
@@ -3419,13 +4083,710 @@ JS_ALBUM = """(function () {
   }
 
   /* ==================================================================
+     PÁGINA TAXONOMIA (Ordens → Famílias com ícones e carimbo) & FAMÍLIA
+     ================================================================== */
+  function carregarCatalogoFamilias() {
+    if (catalogoFamilias) return Promise.resolve(catalogoFamilias);
+    if (catalogoFamiliasPromise) return catalogoFamiliasPromise;
+    var versao = document.documentElement.getAttribute("data-versao") || "";
+    var url = "assets/familias_catalogo.json" + (versao ? ("?v=" + encodeURIComponent(versao)) : "");
+    catalogoFamiliasPromise = fetch(url)
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (d) { catalogoFamilias = d; return d; })
+      .catch(function () { catalogoFamiliasPromise = null; return null; });
+    return catalogoFamiliasPromise;
+  }
+
+  function criarHeaderTax(onVoltar, rotuloVoltar, listaSlides) {
+    var topo = el("header", "exp-topo");
+    topo.appendChild(criarMarca());
+    var dir = el("div", "topo-controles");
+    var bVolt = el("button", "btn btn-fantasma btn-voltar-capa-exp", rotuloVoltar || "← Explorar");
+    bVolt.type = "button";
+    bVolt.addEventListener("click", onVoltar);
+    dir.appendChild(bVolt);
+
+    if (listaSlides && listaSlides.length) {
+      var bApres = el("button", "btn btn-fantasma btn-apres-exp", "Apresentação");
+      bApres.type = "button";
+      bApres.addEventListener("click", function () { abrirApresentacao(0, listaSlides); });
+      dir.appendChild(bApres);
+    }
+
+    dir.appendChild(criarControlesTopo("", false, "Estilo"));
+    topo.appendChild(dir);
+    return topo;
+  }
+
+  function criarCarimbo(qtd) {
+    var car = el("span", "familia-carimbo");
+    car.setAttribute("aria-label", plural(qtd, "registro", "registros"));
+    car.appendChild(el("span", "carimbo-num", String(qtd)));
+    car.appendChild(el("span", "carimbo-rot", "reg."));
+    return car;
+  }
+
+  function criarCartaoFigurinha(f, listaContexto, idx) {
+    var card = el("button", "figurinha" + (ehPremiada(f) ? " especial" : ""));
+    card.type = "button";
+    card.addEventListener("click", function () { abrirModalLista(listaContexto, idx); });
+    var wrap = el("div", "foto-wrap");
+    var img = el("img");
+    img.src = f.thumb || f.hd;
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.alt = f.nome_comum || f.nome_cientifico || "Ave";
+    wrap.appendChild(img);
+    var badges = el("div", "badges-card");
+    badges.appendChild(el("span", "selo-num", fmtNumero(f.numero)));
+    var dirB = el("span", "badges-dir");
+    var rot = rotuloSeloCurto(f);
+    if (rot) {
+      var extra = (f.selos || []).length > 1 ? " +" + ((f.selos || []).length - 1) : "";
+      dirB.appendChild(el("span", "selo-especial", rot + extra));
+    }
+    if (f.local && f.local.precisao_gps === "exata") dirB.appendChild(el("span", "selo-gps", "GPS"));
+    badges.appendChild(dirB);
+    wrap.appendChild(badges);
+    var leg = el("div", "legenda");
+    leg.appendChild(el("p", "comum", f.nome_comum || rotuloCientifico(f) || "Espécie"));
+    if (f.nome_cientifico) leg.appendChild(el("p", "cientifico", rotuloCientifico(f)));
+    var loc = fmtLocal(f.local);
+    if (loc) leg.appendChild(el("p", "meta", loc));
+    card.appendChild(wrap);
+    card.appendChild(leg);
+    return card;
+  }
+
+  function indexarRegistrosTaxonomia() {
+    var porFamilia = {};
+    var soOrdem = {};
+    figurinhas.forEach(function (f) {
+      var fam = f.familia ? String(f.familia).trim() : "";
+      var ord = f.ordem ? String(f.ordem).trim() : "";
+      if (fam) {
+        if (!porFamilia[fam]) porFamilia[fam] = [];
+        porFamilia[fam].push(f);
+      } else if (ord) {
+        if (!soOrdem[ord]) soOrdem[ord] = [];
+        soOrdem[ord].push(f);
+      }
+    });
+    return { porFamilia: porFamilia, soOrdem: soOrdem };
+  }
+
+  function statsDaFamilia(regs) {
+    var espSet = {};
+    var genSet = {};
+    var temPrem = false;
+    (regs || []).forEach(function (f) {
+      if (f.rank === "especie" && f.nome_cientifico) espSet[f.nome_cientifico.toLowerCase()] = true;
+      if (f.genero) genSet[f.genero] = true;
+      if (ehPremiada(f)) temPrem = true;
+    });
+    return {
+      registros: (regs || []).length,
+      especies: Object.keys(espSet).length,
+      generos: Object.keys(genSet).sort(),
+      premiada: temPrem
+    };
+  }
+
+  function famCombinaBusca(fam, ordObj, regs, qNorm) {
+    if (!qNorm) return true;
+    var campos = [
+      fam.id,
+      fam.nome_pt,
+      ordObj ? ordObj.id : fam.ordem,
+      fam.especie_icone,
+      fam.especie_icone_pt
+    ].concat(fam.exemplos_br || []);
+    (regs || []).forEach(function (f) {
+      campos.push(f.nome_cientifico || "", f.nome_comum || "", f.nome_ingles || "", f.genero || "");
+    });
+    var alvo = norm(campos.join(" "));
+    return alvo.indexOf(qNorm) >= 0;
+  }
+
+  function renderTaxonomia() {
+    taxonomiaEl.innerHTML = "";
+    taxonomiaEl.appendChild(criarHeaderTax(function () {
+      subVisaoExp = "hub";
+      cardDrill = null;
+      definirVisao("explorar", { forcar: true });
+    }, "← Explorar", figurinhas));
+
+    var bc = el("nav", "breadcrumb");
+    bc.setAttribute("aria-label", "Caminho de navegação");
+    var bcCapa = el("button", "", "Capa"); bcCapa.type = "button"; bcCapa.addEventListener("click", function () { definirVisao("capa"); }); bc.appendChild(bcCapa);
+    bc.appendChild(el("span", "bc-sep", "›"));
+    var bcExp = el("button", "", "Explorar"); bcExp.type = "button"; bcExp.addEventListener("click", function () { subVisaoExp = "hub"; cardDrill = null; definirVisao("explorar", { forcar: true }); }); bc.appendChild(bcExp);
+    bc.appendChild(el("span", "bc-sep", "›"));
+    var bcAt = el("span", "bc-atual", "Taxonomia"); bcAt.setAttribute("aria-current", "page"); bc.appendChild(bcAt);
+    taxonomiaEl.appendChild(bc);
+
+    var cab = el("div", "tax-cabeca");
+    var cabEsq = el("div");
+    var h1 = el("h1", "", "Taxonomia das aves");
+    h1.tabIndex = -1;
+    cabEsq.appendChild(h1);
+    var subEl = el("p", "tax-sub", "Carregando ordens e famílias...");
+    cabEsq.appendChild(subEl);
+    cab.appendChild(cabEsq);
+
+    var progWrap = el("div", "tax-progresso-wrap");
+    var progTopo = el("div", "tax-progresso-topo");
+    var progTexto = el("span", "", "");
+    var progPct = el("strong", "", "");
+    progTopo.appendChild(progTexto);
+    progTopo.appendChild(progPct);
+    var progLinha = el("div", "progresso-linha");
+    var progFill = el("div", "progresso-barra");
+    progFill.style.width = "0%";
+    progLinha.appendChild(progFill);
+    progWrap.appendChild(progTopo);
+    progWrap.appendChild(progLinha);
+    cab.appendChild(progWrap);
+    taxonomiaEl.appendChild(cab);
+
+    var controles = el("div", "tax-controles");
+    var box = el("div", "busca-campo-box");
+    var lupa = el("span", "busca-lupa"); lupa.innerHTML = IC.lupa; box.appendChild(lupa);
+    var inp = el("input", "busca-input");
+    inp.id = "tax-busca";
+    inp.type = "search";
+    inp.autocomplete = "off";
+    inp.value = termoTax;
+    inp.setAttribute("aria-label", "Buscar família, ordem, nome popular ou espécie registrada");
+    inp.placeholder = window.innerWidth <= 520 ? "Buscar família, ordem ou ave..." : "Buscar família, nome popular, ordem ou espécie fotografada...";
+    box.appendChild(inp);
+
+    var atalho = el("span", "busca-atalho", "/");
+    atalho.setAttribute("aria-hidden", "true");
+    atalho.hidden = Boolean(termoTax.trim());
+    box.appendChild(atalho);
+
+    var btnLimpar = el("button", "busca-limpar", "✕");
+    btnLimpar.type = "button";
+    btnLimpar.setAttribute("aria-label", "Limpar busca de taxonomia");
+    btnLimpar.hidden = !termoTax.trim();
+    box.appendChild(btnLimpar);
+    controles.appendChild(box);
+
+    var barraFiltros = el("div", "tax-barra-filtros");
+    var esqFiltros = el("div", "tax-filtros-esq");
+
+    var lblSwitch = el("label", "tax-switch");
+    var chkBr = document.createElement("input");
+    chkBr.type = "checkbox";
+    chkBr.id = "chk-somente-brasil";
+    chkBr.checked = somenteBrasilTax;
+    var trilho = el("span", "tax-switch-trilho");
+    trilho.setAttribute("aria-hidden", "true");
+    lblSwitch.appendChild(chkBr);
+    lblSwitch.appendChild(trilho);
+    lblSwitch.appendChild(document.createTextNode("Somente Brasil"));
+    esqFiltros.appendChild(lblSwitch);
+
+    var statusWrap = el("div", "tax-status-chips");
+    statusWrap.setAttribute("role", "group");
+    statusWrap.setAttribute("aria-label", "Filtrar famílias por status");
+    var btnsStatus = {};
+    [["todas", "Todas"], ["colecionadas", "Colecionadas"], ["faltam", "Faltam"]].forEach(function (op) {
+      var b = el("button", "chip" + (statusFiltroTax === op[0] ? " ativo" : ""), op[1]);
+      b.type = "button";
+      b.setAttribute("data-tax-status", op[0]);
+      b.setAttribute("aria-pressed", statusFiltroTax === op[0] ? "true" : "false");
+      b.addEventListener("click", function () {
+        statusFiltroTax = op[0];
+        Object.keys(btnsStatus).forEach(function (k) {
+          var at = k === statusFiltroTax;
+          btnsStatus[k].classList.toggle("ativo", at);
+          btnsStatus[k].setAttribute("aria-pressed", at ? "true" : "false");
+        });
+        atualizarListaOrdens();
+      });
+      btnsStatus[op[0]] = b;
+      statusWrap.appendChild(b);
+    });
+    esqFiltros.appendChild(statusWrap);
+    barraFiltros.appendChild(esqFiltros);
+
+    var contLinha = el("span", "tax-contador-linha", "");
+    contLinha.setAttribute("aria-live", "polite");
+    barraFiltros.appendChild(contLinha);
+    controles.appendChild(barraFiltros);
+    taxonomiaEl.appendChild(controles);
+
+    var avisoFora = el("div", "tax-aviso-fora");
+    avisoFora.hidden = true;
+    taxonomiaEl.appendChild(avisoFora);
+
+    var ordensContainer = el("div", "ordens-lista");
+    taxonomiaEl.appendChild(ordensContainer);
+
+    var creditoEl = el("p", "tax-credito");
+    creditoEl.hidden = true;
+    taxonomiaEl.appendChild(creditoEl);
+
+    var catLocal = null;
+
+    function atualizarListaOrdens() {
+      if (!catLocal) return;
+      var idxRegs = indexarRegistrosTaxonomia();
+      var famMap = {};
+      (catLocal.familias || []).forEach(function (f) { famMap[f.id] = f; });
+      var ordMap = {};
+      (catLocal.ordens || []).forEach(function (o) { ordMap[o.id] = o; });
+
+      var qNorm = norm(termoTax);
+      var escopoFams = (catLocal.familias || []).filter(function (f) { return !somenteBrasilTax || f.brasil; });
+      var colNoEscopo = escopoFams.filter(function (f) { return (idxRegs.porFamilia[f.id] || []).length > 0; }).length;
+      var faltamNoEscopo = escopoFams.length - colNoEscopo;
+      var pct = escopoFams.length ? Math.round((colNoEscopo / escopoFams.length) * 100) : 0;
+
+      var ordensEscopoCount = (catLocal.ordens || []).filter(function (o) { return !somenteBrasilTax || o.brasil; }).length;
+      subEl.innerHTML = (somenteBrasilTax ? "Brasil" : "Mundo") + " · <strong>" + ordensEscopoCount + "</strong> ordens · <strong>" + escopoFams.length + "</strong> famílias agrupadas por ordem taxonômica";
+      progTexto.textContent = colNoEscopo + " de " + escopoFams.length + " famílias com registros";
+      progPct.textContent = pct + "%";
+      progFill.style.width = pct + "%";
+
+      btnsStatus.todas.textContent = "Todas (" + escopoFams.length + ")";
+      btnsStatus.colecionadas.textContent = "Colecionadas (" + colNoEscopo + ")";
+      btnsStatus.faltam.textContent = "Faltam (" + faltamNoEscopo + ")";
+
+      // Aviso se houver registros de família fora do Brasil enquanto "Somente Brasil" estiver ligado
+      var extrasFora = (catLocal.familias || []).filter(function (f) {
+        return !f.brasil && (idxRegs.porFamilia[f.id] || []).length > 0;
+      });
+      if (somenteBrasilTax && extrasFora.length > 0) {
+        avisoFora.hidden = false;
+        avisoFora.innerHTML = "";
+        avisoFora.appendChild(el("span", "", "Você tem registros em " + plural(extrasFora.length, "família fora do Brasil", "famílias fora do Brasil") + " (" + extrasFora.map(function (x) { return x.id; }).join(", ") + ")."));
+        var bVerMundo = el("button", "btn btn-secundario btn-compacto", "Mostrar famílias do mundo");
+        bVerMundo.type = "button";
+        bVerMundo.addEventListener("click", function () {
+          somenteBrasilTax = false;
+          chkBr.checked = false;
+          storageSet("ibirder_stamps_somente_brasil", "0");
+          atualizarListaOrdens();
+        });
+        avisoFora.appendChild(bVerMundo);
+      } else {
+        avisoFora.hidden = true;
+      }
+
+      ordensContainer.innerHTML = "";
+      var ordensVisiveis = 0;
+      var familiasVisiveis = 0;
+
+      (catLocal.ordens || []).forEach(function (ordObj) {
+        if (somenteBrasilTax && !ordObj.brasil) return;
+        var famsDaOrdem = (ordObj.familias || []).map(function (fid) { return famMap[fid]; }).filter(Boolean);
+        if (somenteBrasilTax) famsDaOrdem = famsDaOrdem.filter(function (f) { return f.brasil; });
+
+        var famsFiltradas = famsDaOrdem.filter(function (fam) {
+          var regs = idxRegs.porFamilia[fam.id] || [];
+          if (statusFiltroTax === "colecionadas" && regs.length === 0) return false;
+          if (statusFiltroTax === "faltam" && regs.length > 0) return false;
+          return famCombinaBusca(fam, ordObj, regs, qNorm);
+        });
+        if (!famsFiltradas.length) return;
+
+        ordensVisiveis += 1;
+        familiasVisiveis += famsFiltradas.length;
+
+        var totalColOrdem = famsDaOrdem.filter(function (f) { return (idxRegs.porFamilia[f.id] || []).length > 0; }).length;
+        var totalRegOrdem = 0;
+        famsDaOrdem.forEach(function (f) { totalRegOrdem += (idxRegs.porFamilia[f.id] || []).length; });
+        var extraOrd = idxRegs.soOrdem[ordObj.id] || [];
+
+        var sec = el("section", "ordem-bloco");
+        sec.setAttribute("data-ordem-id", ordObj.id);
+        var oCab = el("div", "ordem-cabeca");
+        var oTit = el("div", "ordem-titulo-wrap");
+        oTit.appendChild(el("h2", "", ordObj.id));
+        if (ordObj.nome_pt) oTit.appendChild(el("span", "ordem-pt", ordObj.nome_pt));
+        oCab.appendChild(oTit);
+
+        var oMeta = el("div", "ordem-meta");
+        var resumoTxt = totalColOrdem + " de " + famsDaOrdem.length + (famsDaOrdem.length === 1 ? " família" : " famílias");
+        if (totalRegOrdem > 0) resumoTxt += " · " + plural(totalRegOrdem, "reg.", "regs.");
+        oMeta.appendChild(el("span", totalColOrdem > 0 ? "" : "", resumoTxt));
+        if (extraOrd.length > 0) {
+          var bOrd = el("button", "ordem-chip-extra", "+" + extraOrd.length + " em nível de ordem");
+          bOrd.type = "button";
+          bOrd.addEventListener("click", function () {
+            abrirGradeComFiltro({ tipo: "ordem", valor: ordObj.id, rotulo: "Ordem: " + ordObj.id });
+          });
+          oMeta.appendChild(bOrd);
+        }
+        oCab.appendChild(oMeta);
+        sec.appendChild(oCab);
+
+        var gradeFam = el("div", "familias-grade");
+        famsFiltradas.forEach(function (fam) {
+          var regs = idxRegs.porFamilia[fam.id] || [];
+          var st = statsDaFamilia(regs);
+          var temReg = st.registros > 0;
+          var card = el("button", "familia-card" + (temReg ? " colecionada" : "") + (st.premiada ? " premiada" : ""));
+          card.type = "button";
+          card.setAttribute("data-familia-id", fam.id);
+          card.setAttribute(
+            "aria-label",
+            fam.id + (fam.nome_pt ? " (" + fam.nome_pt + ")" : "") + " — " +
+            (temReg ? plural(st.registros, "registro", "registros") : "sem registros ainda")
+          );
+          card.addEventListener("click", function () { abrirPaginaFamilia(fam.id); });
+
+          var palco = el("div", "familia-icone-palco");
+          var im = el("img", "familia-icone-img");
+          im.src = fam.icone;
+          im.alt = "";
+          im.loading = "lazy";
+          im.decoding = "async";
+          palco.appendChild(im);
+          if (temReg) palco.appendChild(criarCarimbo(st.registros));
+          card.appendChild(palco);
+
+          var corpo = el("div", "familia-corpo");
+          corpo.appendChild(el("span", "familia-nome", fam.id));
+          if (fam.nome_pt) corpo.appendChild(el("span", "familia-pt", fam.nome_pt));
+          var refEsp = (somenteBrasilTax && fam.especies_br > 0) ? fam.especies_br : fam.especies_mundo;
+          if (temReg) {
+            var metaTxt = st.especies > 0
+              ? (plural(st.especies, "esp.", "esp.") + " · " + plural(st.registros, "reg.", "regs."))
+              : plural(st.registros, "registro", "registros");
+            corpo.appendChild(el("span", "familia-meta", metaTxt));
+            if (refEsp > 0 && st.especies > 0) {
+              var bar = el("span", "familia-barra");
+              var fill = el("span");
+              fill.style.width = Math.min(100, Math.max(6, Math.round((st.especies / refEsp) * 100))) + "%";
+              bar.appendChild(fill);
+              corpo.appendChild(bar);
+            }
+          } else {
+            corpo.appendChild(el("span", "familia-meta", refEsp + (somenteBrasilTax && fam.especies_br > 0 ? " esp. no Brasil" : " esp. no mundo")));
+          }
+          card.appendChild(corpo);
+          gradeFam.appendChild(card);
+        });
+        sec.appendChild(gradeFam);
+        ordensContainer.appendChild(sec);
+      });
+
+      if (!familiasVisiveis) {
+        var vz = el("div", "tax-vazio");
+        vz.appendChild(el("p", "", "Nenhuma família encontrada para os filtros atuais."));
+        var vac = el("div", "acoes");
+        if (termoTax.trim() || statusFiltroTax !== "todas") {
+          var bl = el("button", "btn btn-secundario btn-compacto", "Limpar filtros");
+          bl.type = "button";
+          bl.addEventListener("click", function () {
+            termoTax = "";
+            inp.value = "";
+            btnLimpar.hidden = true;
+            atalho.hidden = false;
+            statusFiltroTax = "todas";
+            Object.keys(btnsStatus).forEach(function (k) {
+              var at = k === "todas";
+              btnsStatus[k].classList.toggle("ativo", at);
+              btnsStatus[k].setAttribute("aria-pressed", at ? "true" : "false");
+            });
+            atualizarListaOrdens();
+            inp.focus();
+          });
+          vac.appendChild(bl);
+        }
+        if (somenteBrasilTax) {
+          var bm = el("button", "btn btn-primario btn-compacto", "Incluir famílias do mundo");
+          bm.type = "button";
+          bm.addEventListener("click", function () {
+            somenteBrasilTax = false;
+            chkBr.checked = false;
+            storageSet("ibirder_stamps_somente_brasil", "0");
+            atualizarListaOrdens();
+          });
+          vac.appendChild(bm);
+        }
+        vz.appendChild(vac);
+        ordensContainer.appendChild(vz);
+      }
+
+      contLinha.textContent = plural(familiasVisiveis, "família", "famílias") + " em " + plural(ordensVisiveis, "ordem", "ordens");
+    }
+
+    inp.addEventListener("input", function () {
+      termoTax = inp.value || "";
+      btnLimpar.hidden = !termoTax.trim();
+      atalho.hidden = Boolean(termoTax.trim());
+      atualizarListaOrdens();
+    });
+    inp.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && inp.value) {
+        ev.preventDefault();
+        inp.value = "";
+        termoTax = "";
+        btnLimpar.hidden = true;
+        atalho.hidden = false;
+        atualizarListaOrdens();
+      }
+    });
+    btnLimpar.addEventListener("click", function () {
+      inp.value = "";
+      termoTax = "";
+      btnLimpar.hidden = true;
+      atalho.hidden = false;
+      atualizarListaOrdens();
+      inp.focus();
+    });
+    chkBr.addEventListener("change", function () {
+      somenteBrasilTax = chkBr.checked;
+      storageSet("ibirder_stamps_somente_brasil", somenteBrasilTax ? "1" : "0");
+      atualizarListaOrdens();
+    });
+
+    carregarCatalogoFamilias().then(function (cat) {
+      if (visaoAtual !== "taxonomia") return;
+      if (!cat) {
+        subEl.textContent = "Catálogo de famílias indisponível.";
+        ordensContainer.innerHTML = "";
+        ordensContainer.appendChild(el("div", "tax-vazio", "Não foi possível carregar o catálogo de famílias neste ambiente."));
+        return;
+      }
+      catLocal = cat;
+      atualizarListaOrdens();
+      if (cat.credito && cat.credito.texto) {
+        creditoEl.hidden = false;
+        creditoEl.innerHTML = "";
+        creditoEl.appendChild(document.createTextNode(cat.credito.texto + " "));
+        if (cat.credito.url) {
+          var aCred = el("a", "", "Ver fonte ↗");
+          aCred.href = cat.credito.url;
+          aCred.target = "_blank";
+          aCred.rel = "noopener noreferrer";
+          creditoEl.appendChild(aCred);
+        }
+      }
+    });
+
+    atualizarBotoesTema();
+  }
+
+  function renderFamilia() {
+    var famId = familiaAtual;
+    var regsFam = figurinhas.filter(function (f) {
+      return f.familia && String(f.familia).toLowerCase() === String(famId).toLowerCase();
+    });
+
+    familiaEl.innerHTML = "";
+    familiaEl.appendChild(criarHeaderTax(function () {
+      definirVisao("taxonomia");
+    }, "← Famílias", regsFam));
+
+    var bc = el("nav", "breadcrumb");
+    bc.setAttribute("aria-label", "Caminho de navegação");
+    var bcCapa = el("button", "", "Capa"); bcCapa.type = "button"; bcCapa.addEventListener("click", function () { definirVisao("capa"); }); bc.appendChild(bcCapa);
+    bc.appendChild(el("span", "bc-sep", "›"));
+    var bcExp = el("button", "", "Explorar"); bcExp.type = "button"; bcExp.addEventListener("click", function () { subVisaoExp = "hub"; cardDrill = null; definirVisao("explorar", { forcar: true }); }); bc.appendChild(bcExp);
+    bc.appendChild(el("span", "bc-sep", "›"));
+    var bcTax = el("button", "", "Taxonomia"); bcTax.type = "button"; bcTax.addEventListener("click", function () { definirVisao("taxonomia"); }); bc.appendChild(bcTax);
+    bc.appendChild(el("span", "bc-sep", "›"));
+    var bcAt = el("span", "bc-atual", famId || "Família"); bcAt.setAttribute("aria-current", "page"); bc.appendChild(bcAt);
+    familiaEl.appendChild(bc);
+
+    var conteudoWrap = el("div");
+    conteudoWrap.style.display = "flex";
+    conteudoWrap.style.flexDirection = "column";
+    conteudoWrap.style.gap = "18px";
+    familiaEl.appendChild(conteudoWrap);
+
+    function desenhar(cat) {
+      conteudoWrap.innerHTML = "";
+      var info = null;
+      var ordInfo = null;
+      if (cat && Array.isArray(cat.familias)) {
+        info = cat.familias.find(function (x) { return x.id.toLowerCase() === String(famId).toLowerCase(); }) || null;
+        if (info) {
+          famId = info.id;
+          familiaAtual = info.id;
+          bcAt.textContent = info.id;
+          ordInfo = (cat.ordens || []).find(function (o) { return o.id === info.ordem; }) || null;
+        }
+      }
+      var st = statsDaFamilia(regsFam);
+      var temReg = st.registros > 0;
+      var ordemNome = info ? info.ordem : (regsFam[0] && regsFam[0].ordem) || "";
+      var ordemPt = ordInfo ? ordInfo.nome_pt : "";
+
+      var hero = el("section", "familia-hero" + (temReg ? " colecionada" : "") + (st.premiada ? " premiada" : ""));
+      var palco = el("div", "familia-hero-palco" + (temReg ? "" : " sem-registro") + (st.premiada ? " premiada" : ""));
+      var imgSrc = info ? info.icone : (regsFam[0] ? (regsFam[0].thumb || regsFam[0].hd) : "");
+      if (imgSrc) {
+        var im = el("img");
+        im.src = imgSrc;
+        im.alt = info ? (info.id + (info.nome_pt ? " — " + info.nome_pt : "")) : famId;
+        palco.appendChild(im);
+      }
+      if (temReg) palco.appendChild(criarCarimbo(st.registros));
+      hero.appendChild(palco);
+
+      var tx = el("div", "familia-hero-texto");
+      if (ordemNome) tx.appendChild(el("span", "familia-kicker", "Ordem " + ordemNome + (ordemPt ? " · " + ordemPt : "")));
+      var h1 = el("h1", "", info ? info.id : famId);
+      h1.tabIndex = -1;
+      tx.appendChild(h1);
+      if (info && info.nome_pt) tx.appendChild(el("p", "familia-hero-pt", info.nome_pt));
+
+      var partesM = [];
+      partesM.push("<strong>" + st.registros + "</strong> " + (st.registros === 1 ? "registro" : "registros"));
+      if (info && info.especies_br > 0) {
+        partesM.push("<strong>" + st.especies + "</strong> de " + info.especies_br + " espécies no Brasil");
+      } else if (info && info.especies_mundo > 0) {
+        partesM.push("<strong>" + st.especies + "</strong> de " + info.especies_mundo + " espécies no mundo");
+      } else {
+        partesM.push("<strong>" + st.especies + "</strong> " + (st.especies === 1 ? "espécie" : "espécies"));
+      }
+      if (st.generos.length > 0) partesM.push("<strong>" + st.generos.length + "</strong> " + (st.generos.length === 1 ? "gênero" : "gêneros"));
+      var metP = el("p", "familia-hero-metricas");
+      metP.innerHTML = partesM.join(" · ");
+      tx.appendChild(metP);
+
+      var refEsp = (info && info.especies_br > 0) ? info.especies_br : (info ? info.especies_mundo : 0);
+      if (temReg && refEsp > 0 && st.especies > 0) {
+        var pl = el("div", "progresso-linha");
+        pl.style.maxWidth = "340px";
+        var pf = el("div", "progresso-barra");
+        pf.style.width = Math.min(100, Math.max(4, Math.round((st.especies / refEsp) * 100))) + "%";
+        if (st.premiada) pf.style.background = "var(--special-border)";
+        pl.appendChild(pf);
+        tx.appendChild(pl);
+      }
+
+      var acoes = el("div", "familia-hero-acoes");
+      var bTodas = el("button", "btn btn-secundario btn-compacto", "← Todas as famílias");
+      bTodas.type = "button";
+      bTodas.addEventListener("click", function () { definirVisao("taxonomia"); });
+      acoes.appendChild(bTodas);
+      if (temReg) {
+        var bApres = el("button", "btn btn-primario btn-compacto", "Apresentação da família");
+        bApres.type = "button";
+        bApres.addEventListener("click", function () { abrirApresentacao(0, regsFam); });
+        acoes.appendChild(bApres);
+      }
+      tx.appendChild(acoes);
+      hero.appendChild(tx);
+      conteudoWrap.appendChild(hero);
+
+      if (!temReg) {
+        var vz = el("section", "familia-vazia");
+        vz.appendChild(el("h2", "", "Nenhuma figurinha desta família ainda"));
+        var desc = "Quando você fotografar e publicar uma ave de " + (info ? info.id : famId) + " pelo iBirder, o ícone acima ganhará cor e receberá o carimbo com a contagem de registros.";
+        if (info && info.especies_br > 0) {
+          desc += " Há " + info.especies_br + " espécies registradas no Brasil nesta família (" + info.especies_mundo + " no mundo).";
+        } else if (info && info.especies_mundo > 0) {
+          desc += " Esta família não tem registro no Brasil e reúne " + info.especies_mundo + " espécies no mundo.";
+        }
+        vz.appendChild(el("p", "", desc));
+        if (info && info.exemplos_br && info.exemplos_br.length) {
+          var exWrap = el("div", "familia-exemplos");
+          exWrap.appendChild(el("span", "atalhos-label", "Exemplos no Brasil:"));
+          info.exemplos_br.forEach(function (nm) {
+            exWrap.appendChild(el("span", "familia-exemplo-pill", nm));
+          });
+          vz.appendChild(exWrap);
+        }
+        conteudoWrap.appendChild(vz);
+        return;
+      }
+
+      // Filtros internos da família (chips de gênero + busca quando > 6 registros)
+      var filtBar = el("div", "familia-filtros");
+      var chipsGen = el("div", "tax-status-chips");
+      var btnsGen = {};
+      if (st.generos.length >= 2) {
+        [["todos", "Todos os gêneros (" + regsFam.length + ")"]].concat(st.generos.map(function (g) {
+          var cnt = regsFam.filter(function (f) { return f.genero === g; }).length;
+          return [g, g + " (" + cnt + ")"];
+        })).forEach(function (op) {
+          var b = el("button", "chip" + (generoFiltroFam === op[0] ? " ativo" : ""), op[1]);
+          b.type = "button";
+          b.setAttribute("aria-pressed", generoFiltroFam === op[0] ? "true" : "false");
+          if (op[0] !== "todos") b.classList.add("italico");
+          b.addEventListener("click", function () {
+            generoFiltroFam = op[0];
+            Object.keys(btnsGen).forEach(function (k) {
+              var at = k === generoFiltroFam;
+              btnsGen[k].classList.toggle("ativo", at);
+              btnsGen[k].setAttribute("aria-pressed", at ? "true" : "false");
+            });
+            atualizarGradeFam();
+          });
+          btnsGen[op[0]] = b;
+          chipsGen.appendChild(b);
+        });
+        filtBar.appendChild(chipsGen);
+      }
+
+      var buscaFamWrap = null;
+      if (regsFam.length > 6) {
+        buscaFamWrap = el("div", "busca-wrap");
+        var inpF = el("input");
+        inpF.id = "fam-busca";
+        inpF.type = "search";
+        inpF.value = termoFam;
+        inpF.placeholder = "Filtrar nesta família...";
+        inpF.setAttribute("aria-label", "Filtrar figurinhas nesta família");
+        inpF.addEventListener("input", function () {
+          termoFam = inpF.value || "";
+          atualizarGradeFam();
+        });
+        buscaFamWrap.appendChild(inpF);
+        filtBar.appendChild(buscaFamWrap);
+      }
+      if (filtBar.childNodes.length) conteudoWrap.appendChild(filtBar);
+
+      var gradeFam = el("section", "grade");
+      gradeFam.setAttribute("aria-label", "Figurinhas da família " + (info ? info.id : famId));
+      conteudoWrap.appendChild(gradeFam);
+
+      var semResFam = el("p", "sem-resultados", "Nenhuma figurinha encontrada para este filtro na família.");
+      semResFam.hidden = true;
+      conteudoWrap.appendChild(semResFam);
+
+      function atualizarGradeFam() {
+        var qn = norm(termoFam);
+        var vis = regsFam.filter(function (f) {
+          if (generoFiltroFam !== "todos" && f.genero !== generoFiltroFam) return false;
+          if (!qn) return true;
+          var txt = norm([f.nome_comum, f.nome_cientifico, f.nome_ingles, f.genero, fmtLocal(f.local), f.nota].join(" "));
+          return txt.indexOf(qn) >= 0;
+        });
+        gradeFam.innerHTML = "";
+        vis.forEach(function (f, i) { gradeFam.appendChild(criarCartaoFigurinha(f, vis, i)); });
+        semResFam.hidden = vis.length > 0;
+      }
+      atualizarGradeFam();
+    }
+
+    desenhar(catalogoFamilias);
+    if (!catalogoFamilias) {
+      carregarCatalogoFamilias().then(function (cat) {
+        if (visaoAtual !== "familia" || !cat) return;
+        desenhar(cat);
+      });
+    }
+    atualizarBotoesTema();
+  }
+
+  /* ==================================================================
      MENU DE CAPAS + FILTROS + GRADE + MODAL HD + APRESENTAÇÃO
      ================================================================== */
   function renderBarraAlbum() {
     albumMarcaSlot.innerHTML = "";
     albumMarcaSlot.appendChild(criarMarca());
     albumControlesSlot.innerHTML = "";
-    albumControlesSlot.appendChild(criarControlesTopo("", false));
+    albumControlesSlot.appendChild(criarControlesTopo("", false, "Estilo"));
   }
 
   function renderCapa() {
@@ -3789,6 +5150,15 @@ JS_ALBUM = """(function () {
       var tag = ae ? ae.tagName : "";
       if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && !(ae && ae.isContentEditable)) {
         ev.preventDefault();
+        if (visaoAtual === "taxonomia") {
+          var bt = document.getElementById("tax-busca");
+          if (bt && bt.focus) bt.focus();
+          return;
+        }
+        if (visaoAtual === "familia") {
+          var bf = document.getElementById("fam-busca");
+          if (bf && bf.focus) { bf.focus(); return; }
+        }
         if (visaoAtual !== "explorar") { subVisaoExp = "hub"; definirVisao("explorar", { forcar: true, semFoco: true }); }
         var bi = document.getElementById("exp-busca");
         if (bi && bi.focus) bi.focus();
@@ -3796,16 +5166,30 @@ JS_ALBUM = """(function () {
     }
   });
 
+  window.addEventListener("hashchange", function () {
+    var rota = parsearHash(window.location.hash);
+    if (rota.visao === visaoAtual && (rota.visao !== "familia" || rota.familia === familiaAtual)) return;
+    if (rota.visao === "familia") {
+      generoFiltroFam = "todos";
+      termoFam = "";
+    }
+    definirVisao(rota.visao, { familia: rota.familia, viaHash: true, forcar: true, semHash: true });
+  });
+
   initTema();
   var modoSalvo = storageGet("ibirder_stamps_cards");
   if (modoSalvo === "p1" || modoSalvo === "p2") modoCards = modoSalvo;
+  var brSalvo = storageGet("ibirder_stamps_somente_brasil");
+  if (brSalvo === "0") somenteBrasilTax = false;
   estiloAtual = resolverCapaInicial(document.documentElement.getAttribute("data-capa") || "mosaico");
-  var hash = window.location.hash;
-  if (hash === "#explorar") visaoAtual = "explorar";
-  else if (hash === "#album" && estiloAtual !== "galeria") visaoAtual = "grade";
+  var rotaIni = parsearHash(window.location.hash);
+  visaoAtual = rotaIni.visao;
+  if (rotaIni.visao === "familia") familiaAtual = rotaIni.familia;
   document.documentElement.setAttribute("data-visao", visaoAtual);
   renderCapa();
   if (visaoAtual === "explorar") renderExplorar();
+  else if (visaoAtual === "taxonomia") renderTaxonomia();
+  else if (visaoAtual === "familia") renderFamilia();
   renderFiltros();
   renderGrade();
 
@@ -3821,6 +5205,8 @@ JS_ALBUM = """(function () {
       estiloAtual = resolverCapaInicial((dados.capa && dados.capa.estilo) ? dados.capa.estilo : "mosaico");
       renderCapa();
       if (visaoAtual === "explorar") renderExplorar();
+      else if (visaoAtual === "taxonomia") renderTaxonomia();
+      else if (visaoAtual === "familia") renderFamilia();
       renderFiltros();
       renderGrade();
     })

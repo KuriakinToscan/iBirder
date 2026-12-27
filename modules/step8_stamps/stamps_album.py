@@ -53,7 +53,7 @@ from modules.step1_identity import hierarquia
 from modules.step3_geography import listas_conservacao
 from modules.step6_persistence import registro_ibirder
 from modules.step7_publicacao import inat_publicador
-from modules.step8_stamps import mapa_biomas, stamps_web
+from modules.step8_stamps import familias_catalogo, mapa_biomas, stamps_web
 
 LADO_THUMB = 440
 QUALIDADE_THUMB = 78
@@ -1072,6 +1072,7 @@ def gerar_arquivos_album(
         "/assets/mapa_brasil.json": mapa_bytes,
     }
     arquivos.update(assets_marca)
+    arquivos.update(familias_catalogo.carregar_assets_familias(assets_dir=assets_dir))
 
     if capa_info.get("foto_origem") == "personalizada":
         lista_fotos = capa_info.get("fotos") or [capa_info]
