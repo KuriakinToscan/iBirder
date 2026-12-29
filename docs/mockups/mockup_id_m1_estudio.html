@@ -1,0 +1,3403 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Protótipo visual do Módulo de Identificação de Aves do iBirder — Proposta M1: Estúdio Fotográfico.">
+  <title>iBirder — Identificação (M1 · Estúdio Fotográfico)</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/marca/ibirder_simbolo.svg">
+  <style>
+    /* =====================================================================
+       Fonte local oficial Figtree (pesos 300 a 900, 100% offline)
+       ===================================================================== */
+    @font-face {
+      font-family: "Figtree";
+      src: url("../../assets/Figtree-VariableFont_wght.ttf") format("truetype");
+      font-weight: 300 900;
+      font-display: swap;
+    }
+
+    /* =====================================================================
+       Tokens visuais — Modo Escuro suavizado (ardósia-mata, WCAG 2.2 AA)
+       ===================================================================== */
+    :root,
+    [data-tema="escuro"] {
+      color-scheme: dark;
+      --bg: #161F1E;
+      --surface: #1E2A28;
+      --surface-alt: #263633;
+      --surface-hover: #2E403C;
+      --border: #344945;
+      --border-ctrl: #6E8883;
+      --text: #E6EEEC;
+      --text-sec: #B8CBC7;
+      --text-muted: #9DB5B0;
+      --teal: #3BB8A8;
+      --teal-hover: #49C8B8;
+      --teal-hi: #6EE7D8;
+      --teal-soft: #1F3D39;
+      --on-teal: #071412;
+      --warn-bg: #3A2C10;
+      --warn-text: #FCD34D;
+      --warn-border: #D99A2B;
+      --ok-bg: #1A3A30;
+      --ok-text: #6EE7B7;
+      --ok-border: #369C77;
+      --img-outline: rgba(255, 255, 255, 0.12);
+      --toolbar-bg: rgba(30, 42, 40, 0.90);
+      --shadow-float: 0 18px 40px -16px rgba(0, 0, 0, 0.56), 0 2px 6px rgba(0, 0, 0, 0.28);
+      --shadow-photo: 0 22px 48px -20px rgba(0, 0, 0, 0.62);
+      --backdrop: rgba(12, 18, 17, 0.72);
+      --scrim-card: rgba(22, 31, 30, 0.86);
+    }
+
+    /* =====================================================================
+       Tokens visuais — Modo Claro suavizado (off-white mineral, WCAG 2.2 AA)
+       ===================================================================== */
+    [data-tema="claro"] {
+      color-scheme: light;
+      --bg: #E6EAE8;
+      --surface: #F2F5F3;
+      --surface-alt: #E1E7E4;
+      --surface-hover: #D6DFDB;
+      --border: #B8C5BE;
+      --border-ctrl: #687A72;
+      --text: #1C2624;
+      --text-sec: #42524E;
+      --text-muted: #4D5E59;
+      --teal: #0F766E;
+      --teal-hover: #0D655E;
+      --teal-hi: #0B5E58;
+      --teal-soft: #D3EAE6;
+      --on-teal: #FFFFFF;
+      --warn-bg: #F5E6C4;
+      --warn-text: #713F12;
+      --warn-border: #B45309;
+      --ok-bg: #D4EEDF;
+      --ok-text: #14532D;
+      --ok-border: #1E7E4E;
+      --img-outline: rgba(28, 38, 36, 0.12);
+      --toolbar-bg: rgba(242, 245, 243, 0.94);
+      --shadow-float: 0 14px 30px -14px rgba(28, 38, 36, 0.20), 0 1px 4px rgba(28, 38, 36, 0.10);
+      --shadow-photo: 0 18px 40px -20px rgba(28, 38, 36, 0.26);
+      --backdrop: rgba(28, 38, 36, 0.48);
+      --scrim-card: rgba(242, 245, 243, 0.92);
+    }
+
+    :root {
+      --font: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-pill: 999px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --topo-h: 56px;
+      --rodape-h: 64px;
+    }
+
+    /* =====================================================================
+       Reset e base tipográfica
+       ===================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: var(--font);
+      background-color: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      overflow: hidden;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    button, input, a {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    /* Foco visível de alto contraste (WCAG 2.2 AA — SC 2.4.11) */
+    :is(button, a, input, [tabindex]):focus-visible {
+      outline: 3px solid var(--teal-hi);
+      outline-offset: 2px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cientifico {
+      font-style: italic;
+    }
+
+    /* =====================================================================
+       Estrutura principal — travada em 1280×720 sem scroll
+       ===================================================================== */
+    .app-shell {
+      display: grid;
+      grid-template-rows: var(--topo-h) minmax(0, 1fr) var(--rodape-h);
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+    }
+
+    /* =====================================================================
+       Barra superior compacta (56px)
+       ===================================================================== */
+    .topo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 18px;
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+
+    .topo-esq,
+    .topo-dir {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .btn-voltar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-ctrl);
+      background-color: transparent;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      transition-property: background-color, border-color, color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .btn-voltar:hover {
+      background-color: var(--surface-alt);
+      border-color: var(--teal);
+      color: var(--teal-hi);
+    }
+
+    .btn-voltar:active {
+      transform: scale(0.97);
+    }
+
+    /* Lockup oficial respeitando largura mínima de 160px (docs/marca.md) */
+    .marca-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 2px;
+      flex-shrink: 0;
+      text-decoration: none;
+      border-radius: var(--radius-sm);
+    }
+
+    .marca-logo {
+      width: 160px;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    .topo-divisor {
+      width: 1px;
+      height: 22px;
+      background-color: var(--border);
+      flex-shrink: 0;
+    }
+
+    .arquivo-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .arquivo-nome {
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: 0.005em;
+    }
+
+    .arquivo-sep {
+      color: var(--text-muted);
+    }
+
+    .arquivo-pos {
+      color: var(--text-sec);
+      font-weight: 500;
+    }
+
+    .btn-topo {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-ctrl);
+      background-color: transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      transition-property: background-color, border-color, color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .btn-topo:hover {
+      background-color: var(--surface-alt);
+      border-color: var(--teal);
+    }
+
+    .btn-topo:active {
+      transform: scale(0.97);
+    }
+
+    .btn-busca-topo {
+      background-color: var(--surface-alt);
+      border-color: var(--border-ctrl);
+      color: var(--text-sec);
+      padding-right: 9px;
+      min-width: 214px;
+      justify-content: space-between;
+    }
+
+    .btn-busca-topo:hover {
+      color: var(--text);
+      background-color: var(--surface-hover);
+      border-color: var(--teal);
+    }
+
+    .btn-busca-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .kbd-atalho {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sec);
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .icone {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .icone-sm {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    /* =====================================================================
+       Área central dividida assimetricamente (Palco ~66% | Painel 432px)
+       ===================================================================== */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 432px;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    /* =====================================================================
+       Palco fotográfico à esquerda (foco absoluto na fotografia)
+       ===================================================================== */
+    .palco {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+      padding: 16px 20px 14px;
+      background-color: var(--bg);
+      overflow: hidden;
+    }
+
+    .palco-canvas {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Modo foto única */
+    .foto-unica-wrap {
+      position: relative;
+      height: 100%;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: var(--radius-md);
+    }
+
+    .foto-principal {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: 100%;
+      object-fit: contain;
+      border-radius: var(--radius-md);
+      outline: 1px solid var(--img-outline);
+      outline-offset: -1px;
+      box-shadow: var(--shadow-photo);
+      transform-origin: center center;
+      transition-property: transform;
+      transition-duration: 220ms;
+      transition-timing-function: var(--ease-out);
+      user-select: none;
+    }
+
+    /* Modo comparação lado a lado */
+    .comparacao-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 14px;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      align-items: stretch;
+    }
+
+    .comparacao-grid[hidden] {
+      display: none;
+    }
+
+    .foto-unica-wrap[hidden] {
+      display: none;
+    }
+
+    .comp-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .comp-media {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      background-color: var(--bg);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .comp-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 62% 30%;
+      outline: 1px solid var(--img-outline);
+      outline-offset: -1px;
+    }
+
+    .comp-media-ref img {
+      object-position: 58% 22%;
+      transform: scale(1.22);
+      filter: contrast(1.03) saturate(1.04);
+    }
+
+    .comp-tag {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background-color: var(--scrim-card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .comp-tag-ref {
+      border-color: var(--teal);
+      color: var(--teal-hi);
+    }
+
+    .comp-rodape {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      background-color: var(--surface);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-sec);
+    }
+
+    .comp-link-fonte {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--teal-hi);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 4px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+
+    .comp-link-fonte:hover {
+      background-color: var(--teal-soft);
+    }
+
+    /* Barra discreta na base do palco (sem cobrir a ave) */
+    .palco-controles-wrap {
+      display: flex;
+      justify-content: center;
+      padding-top: 12px;
+      flex-shrink: 0;
+    }
+
+    .palco-toolbar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px;
+      border-radius: var(--radius-pill);
+      background-color: var(--toolbar-bg);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-float);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .seg-grupo {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: var(--radius-pill);
+      background-color: var(--surface-alt);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 0;
+      background-color: transparent;
+      color: var(--text-sec);
+      min-height: 30px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition-property: background-color, color, box-shadow;
+      transition-duration: 150ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+
+    .tb-sep {
+      width: 1px;
+      height: 18px;
+      background-color: var(--border);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .tb-btn {
+      appearance: none;
+      border: 0;
+      background-color: transparent;
+      color: var(--text-sec);
+      min-height: 30px;
+      min-width: 30px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition-property: background-color, color, transform;
+      transition-duration: 140ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .tb-btn:hover:not(:disabled) {
+      background-color: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .tb-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .tb-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .tb-btn-icone {
+      padding: 0;
+      width: 30px;
+    }
+
+    .zoom-valor {
+      min-width: 44px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    /* =====================================================================
+       Painel lateral editorial à direita (432px)
+       ===================================================================== */
+    .painel-lateral {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+      background-color: var(--surface);
+      border-left: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    /* Abas limpas no topo do painel */
+    .tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      background-color: var(--surface);
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      position: relative;
+      appearance: none;
+      border: 0;
+      background-color: transparent;
+      color: var(--text-sec);
+      min-height: 48px;
+      padding: 0 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.005em;
+      white-space: nowrap;
+      transition-property: color, background-color;
+      transition-duration: 150ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .tab-btn::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 0;
+      height: 2.5px;
+      border-radius: 2px 2px 0 0;
+      background-color: var(--teal);
+      transform: scaleX(0);
+      transition-property: transform;
+      transition-duration: 180ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      color: var(--teal-hi);
+    }
+
+    .tab-btn[aria-selected="true"]::after {
+      transform: scaleX(1);
+    }
+
+    /* Conteúdo das abas */
+    .tab-panel {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 18px 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .tab-panel[hidden] {
+      display: none;
+    }
+
+    /* Scrollbar discreta se necessário em telas menores */
+    .tab-panel::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .tab-panel::-webkit-scrollbar-thumb {
+      background-color: var(--border-ctrl);
+      border-radius: 999px;
+    }
+
+    /* Cabeçalho da espécie na aba Identificação */
+    .especie-topo {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .certeza-linha {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pill-certeza {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background-color: var(--teal-soft);
+      border: 1px solid var(--teal);
+      color: var(--teal-hi);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .pill-certeza.gravada {
+      background-color: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    .pill-certeza.pendente {
+      background-color: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .especie-nome {
+      margin: 0;
+      font-size: 27px;
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      color: var(--text);
+      text-wrap: balance;
+    }
+
+    .especie-cientifico {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 500;
+      font-style: italic;
+      color: var(--text-sec);
+      line-height: 1.3;
+    }
+
+    .especie-meta {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .painel-divisor {
+      height: 1px;
+      background-color: var(--border);
+      flex-shrink: 0;
+    }
+
+    .secao-cab {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: -4px;
+    }
+
+    .secao-titulo {
+      margin: 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+    }
+
+    .secao-cont {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Lista top-3 candidatas */
+    .candidatas-lista {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .candidata-card {
+      position: relative;
+      display: grid;
+      grid-template-columns: 40px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--surface-alt);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition-property: background-color, border-color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .candidata-card:hover {
+      background-color: var(--surface-hover);
+      border-color: var(--border-ctrl);
+    }
+
+    .candidata-card.selecionada {
+      background-color: var(--teal-soft);
+      border-color: var(--teal);
+    }
+
+    .cand-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-sec);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .candidata-card.selecionada .cand-thumb {
+      border-color: var(--teal);
+      color: var(--teal-hi);
+      background-color: var(--bg);
+    }
+
+    .cand-thumb svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .cand-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 60% 28%;
+    }
+
+    .cand-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .cand-nome-linha {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cand-comum {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cand-pct {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .candidata-card.selecionada .cand-pct {
+      color: var(--teal-hi);
+    }
+
+    .cand-cient {
+      font-size: 12px;
+      font-style: italic;
+      color: var(--text-sec);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cand-barra-wrap {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .cand-trilha {
+      width: 100%;
+      height: 4px;
+      border-radius: var(--radius-pill);
+      background-color: var(--border);
+      overflow: hidden;
+    }
+
+    .cand-preench {
+      height: 100%;
+      border-radius: var(--radius-pill);
+      background-color: var(--border-ctrl);
+      transition-property: width, background-color;
+      transition-duration: 240ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .candidata-card.selecionada .cand-preench {
+      background-color: var(--teal);
+    }
+
+    .cand-origem {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .btn-e-esta {
+      appearance: none;
+      min-height: 30px;
+      padding: 0 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-ctrl);
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition-property: background-color, border-color, color, transform;
+      transition-duration: 140ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .btn-e-esta:hover {
+      border-color: var(--teal);
+      color: var(--teal-hi);
+      background-color: var(--teal-soft);
+    }
+
+    .btn-e-esta:active {
+      transform: scale(0.96);
+    }
+
+    .btn-e-esta.confirmada {
+      background-color: var(--teal);
+      border-color: var(--teal);
+      color: var(--on-teal);
+    }
+
+    .btn-e-esta.confirmada:hover {
+      background-color: var(--teal-hover);
+      color: var(--on-teal);
+    }
+
+    .nota-prototipo {
+      margin: -6px 0 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.35;
+      text-wrap: pretty;
+    }
+
+    /* =====================================================================
+       Aba 2 — Ficha (descrição, etimologia, taxonomia, conservação, links)
+       ===================================================================== */
+    .ficha-cab {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .ficha-cab-nome {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .ficha-cab-cient {
+      font-size: 13px;
+      font-style: italic;
+      color: var(--text-sec);
+    }
+
+    .ficha-desc {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.52;
+      color: var(--text-sec);
+      text-wrap: pretty;
+    }
+
+    .box-suave {
+      padding: 11px 13px;
+      border-radius: var(--radius-md);
+      background-color: var(--surface-alt);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .box-rotulo {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+    }
+
+    .box-texto {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: var(--text);
+      text-wrap: pretty;
+    }
+
+    .taxonomia-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .taxon-item {
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      background-color: var(--surface-alt);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .taxon-chave {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .taxon-valor {
+      font-size: 13px;
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .conservacao-lista {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .cons-badge {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: var(--surface-alt);
+    }
+
+    .cons-badge.alerta {
+      background-color: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .cons-orgao {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .cons-badge.alerta .cons-orgao {
+      color: var(--warn-text);
+      opacity: 0.9;
+    }
+
+    .cons-sigla {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .cons-badge.alerta .cons-sigla {
+      color: var(--warn-text);
+    }
+
+    .cons-desc {
+      font-size: 11px;
+      color: var(--text-sec);
+      line-height: 1.25;
+    }
+
+    .cons-badge.alerta .cons-desc {
+      color: var(--warn-text);
+      opacity: 0.92;
+    }
+
+    .links-rapidos {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: auto;
+    }
+
+    .btn-link-ext {
+      appearance: none;
+      flex: 1 1 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-ctrl);
+      background-color: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition-property: background-color, border-color, color;
+      transition-duration: 150ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .btn-link-ext:hover {
+      background-color: var(--teal-soft);
+      border-color: var(--teal);
+      color: var(--teal-hi);
+    }
+
+    /* =====================================================================
+       Aba 3 — Local e Sons (mapa offline SEM inversão + player simulado)
+       ===================================================================== */
+    .mapa-card {
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background-color: var(--surface-alt);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    /* Mapa mantém paleta cartográfica natural mesmo no Modo Escuro */
+    .mapa-svg-wrap {
+      position: relative;
+      height: 152px;
+      width: 100%;
+      overflow: hidden;
+      background-color: #DCE8DC;
+    }
+
+    .mapa-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .mapa-bioma-pill {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background-color: rgba(15, 29, 24, 0.88);
+      color: #EEF3F2;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .mapa-bioma-ponto {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: #3BB8A8;
+    }
+
+    .mapa-escala {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background-color: rgba(255, 255, 255, 0.88);
+      color: #1F2937;
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid rgba(17, 24, 39, 0.16);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mapa-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 13px;
+      background-color: var(--surface-alt);
+      border-top: 1px solid var(--border);
+    }
+
+    .mapa-local {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .mapa-cidade {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .mapa-coord {
+      font-size: 11.5px;
+      color: var(--text-sec);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mapa-nota {
+      margin: -6px 0 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    /* Player de vocalizações */
+    #panel-local {
+      gap: 11px;
+      padding-top: 14px;
+      padding-bottom: 12px;
+    }
+
+    .audio-card {
+      padding: 11px 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--surface-alt);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .audio-cab {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-play {
+      appearance: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 0;
+      background-color: var(--teal);
+      color: var(--on-teal);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition-property: background-color, transform;
+      transition-duration: 140ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .btn-play:hover {
+      background-color: var(--teal-hover);
+    }
+
+    .btn-play:active {
+      transform: scale(0.94);
+    }
+
+    /* Centralização óptica do triângulo de play */
+    .icone-play {
+      width: 16px;
+      height: 16px;
+      transform: translateX(1px);
+    }
+
+    .icone-pause {
+      width: 16px;
+      height: 16px;
+    }
+
+    .audio-info {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .audio-faixa-titulo {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .audio-faixa-meta {
+      font-size: 11.5px;
+      color: var(--text-sec);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .audio-tempo {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .onda-container {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 36px;
+      padding: 0 2px;
+      cursor: pointer;
+    }
+
+    .onda-barra {
+      flex: 1 1 0;
+      border-radius: 999px;
+      background-color: var(--border-ctrl);
+      opacity: 0.45;
+      transition-property: background-color, opacity;
+      transition-duration: 120ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .onda-barra.ativa {
+      background-color: var(--teal);
+      opacity: 1;
+    }
+
+    .faixas-lista {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .faixa-btn {
+      appearance: none;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 38px;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text);
+      text-align: left;
+      transition-property: background-color, border-color;
+      transition-duration: 140ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .faixa-btn:hover {
+      background-color: var(--surface-hover);
+      border-color: var(--border-ctrl);
+    }
+
+    .faixa-btn[aria-pressed="true"] {
+      background-color: var(--teal-soft);
+      border-color: var(--teal);
+    }
+
+    .faixa-btn-nome {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .faixa-btn-sub {
+      font-size: 11px;
+      color: var(--text-sec);
+    }
+
+    .faixa-btn-dur {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sec);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* =====================================================================
+       Barra inferior fixa (64px) — tira de fotos + ações de conclusão
+       ===================================================================== */
+    .rodape {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 0 18px;
+      background-color: var(--surface);
+      border-top: 1px solid var(--border);
+      z-index: 20;
+    }
+
+    .fila-strip-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .fila-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .thumb-btn {
+      position: relative;
+      appearance: none;
+      width: 58px;
+      height: 44px;
+      padding: 2px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      background-color: var(--surface-alt);
+      overflow: visible;
+      transition-property: border-color, transform, background-color;
+      transition-duration: 150ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .thumb-btn:hover {
+      border-color: var(--border-ctrl);
+      transform: translateY(-1px);
+    }
+
+    .thumb-btn[aria-current="true"] {
+      border-color: var(--teal);
+      background-color: var(--teal-soft);
+    }
+
+    .thumb-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 55% 28%;
+      border-radius: 5px;
+      outline: 1px solid var(--img-outline);
+      outline-offset: -1px;
+    }
+
+    .thumb-status-ok {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background-color: var(--ok-border);
+      color: #FFFFFF;
+      border: 2px solid var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .thumb-status-ok svg {
+      width: 10px;
+      height: 10px;
+    }
+
+    .fila-resumo {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      white-space: nowrap;
+    }
+
+    .fila-resumo-num {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fila-resumo-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Ações da barra inferior */
+    .acoes-rodape {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .acoes-sep {
+      width: 1px;
+      height: 24px;
+      background-color: var(--border);
+      margin: 0 6px;
+    }
+
+    .btn-acao-sec {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-ctrl);
+      background-color: transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition-property: background-color, border-color, color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .btn-acao-sec:hover {
+      background-color: var(--surface-alt);
+      border-color: var(--teal);
+    }
+
+    .btn-acao-sec:active {
+      transform: scale(0.97);
+    }
+
+    .btn-acao-pular {
+      border-color: var(--border-ctrl);
+      color: var(--text);
+    }
+
+    .btn-acao-pular:hover {
+      border-color: var(--teal);
+      background-color: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .btn-acao-prim {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 18px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--teal);
+      background-color: var(--teal);
+      color: var(--on-teal);
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.005em;
+      white-space: nowrap;
+      transition-property: background-color, border-color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .btn-acao-prim:hover {
+      background-color: var(--teal-hover);
+      border-color: var(--teal-hover);
+    }
+
+    .btn-acao-prim:active {
+      transform: scale(0.97);
+    }
+
+    /* =====================================================================
+       Modais acessíveis (Busca de espécie e Tela cheia)
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-color: var(--backdrop);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .modal-busca {
+      width: 100%;
+      max-width: 500px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-float);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-busca-cab {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-busca-input {
+      flex: 1 1 auto;
+      min-height: 36px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 14.5px;
+      font-weight: 500;
+    }
+
+    .modal-busca-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .modal-busca-input:focus-visible {
+      outline: none;
+    }
+
+    .btn-fechar-modal {
+      appearance: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background-color: var(--surface-alt);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .btn-fechar-modal:hover {
+      border-color: var(--teal);
+    }
+
+    .modal-lista {
+      list-style: none;
+      margin: 0;
+      padding: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .modal-item-btn {
+      appearance: none;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background-color: transparent;
+      color: var(--text);
+      text-align: left;
+      transition-property: background-color, border-color;
+      transition-duration: 120ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .modal-item-btn:hover {
+      background-color: var(--teal-soft);
+      border-color: var(--teal);
+    }
+
+    .modal-item-esq {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .modal-item-nome {
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .modal-item-cient {
+      font-size: 12px;
+      font-style: italic;
+      color: var(--text-sec);
+    }
+
+    .modal-item-fam {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* Lightbox tela cheia */
+    .lightbox-box {
+      position: relative;
+      max-width: min(1120px, 94vw);
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lightbox-img {
+      max-width: 100%;
+      max-height: calc(90vh - 54px);
+      width: auto;
+      height: auto;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-photo);
+      outline: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .lightbox-barra {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    /* =====================================================================
+       Toast discreto (role="status" apenas em .toast-corpo)
+       ===================================================================== */
+    .toast {
+      position: fixed;
+      left: 50%;
+      top: 68px;
+      z-index: 70;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      background-color: var(--surface);
+      border: 1px solid var(--teal);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-float);
+      transform: translate(-50%, -8px);
+      opacity: 0;
+      pointer-events: none;
+      transition-property: opacity, transform;
+      transition-duration: 180ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .toast.visivel {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .toast-ponto {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--teal);
+      flex-shrink: 0;
+    }
+
+    /* =====================================================================
+       Responsividade básica e respeito a movimento reduzido
+       ===================================================================== */
+    @media (max-width: 1080px) {
+      html, body {
+        overflow-y: auto;
+      }
+
+      .app-shell {
+        height: auto;
+        min-height: 100vh;
+        grid-template-rows: auto auto auto;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .palco {
+        min-height: 440px;
+      }
+
+      .painel-lateral {
+        border-left: 0;
+        border-top: 1px solid var(--border);
+      }
+
+      .rodape {
+        flex-wrap: wrap;
+        padding: 12px 18px;
+      }
+
+      .btn-busca-topo {
+        min-width: auto;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- =================================================================
+         Cabeçalho compacto (56px)
+         ================================================================= -->
+    <header class="topo">
+      <div class="topo-esq">
+        <a class="btn-voltar" href="./mockup_a2_lateral.html" aria-label="Voltar para a tela inicial">
+          <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+          <span>Início</span>
+        </a>
+
+        <a class="marca-link" href="./mockup_a2_lateral.html" aria-label="iBirder — Início">
+          <img id="marca-logo" class="marca-logo" src="../../assets/marca/ibirder_lockup_horizontal_1cor_branco.svg" alt="iBirder" width="160" height="43">
+        </a>
+
+        <span class="topo-divisor" aria-hidden="true"></span>
+
+        <div class="arquivo-meta" aria-label="Arquivo atual e posição na pasta">
+          <span id="arquivo-nome" class="arquivo-nome tabular">IMG_4821.JPG</span>
+          <span class="arquivo-sep" aria-hidden="true">·</span>
+          <span id="arquivo-pos" class="arquivo-pos tabular">2 de 5</span>
+        </div>
+      </div>
+
+      <div class="topo-dir">
+        <button id="btn-busca-topo" class="btn-topo btn-busca-topo" type="button" aria-haspopup="dialog" aria-controls="modal-busca">
+          <span class="btn-busca-label">
+            <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <span>Buscar espécie</span>
+          </span>
+          <kbd class="kbd-atalho">Ctrl+K</kbd>
+        </button>
+
+        <button id="btn-tema" class="btn-topo" type="button" aria-pressed="false" aria-label="Alternar para modo claro">
+          <svg id="icone-tema-claro" class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg id="icone-tema-escuro" class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+          <span id="texto-tema">Claro</span>
+        </button>
+
+        <button id="btn-config" class="btn-topo" type="button" aria-label="Abrir configurações">
+          <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+          </svg>
+          <span>Configurações</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- =================================================================
+         Workspace principal — Palco fotográfico + Painel editorial em abas
+         ================================================================= -->
+    <main class="workspace">
+      <!-- Palco fotográfico -->
+      <section class="palco" aria-label="Palco de visualização da fotografia">
+        <div class="palco-canvas">
+          <!-- Modo Foto única (padrão) -->
+          <div id="modo-unica" class="foto-unica-wrap">
+            <img id="foto-principal" class="foto-principal" src="../../assets/stamps_capas/gralha.webp" alt="Fotografia de Gralha-azul (Cyanocorax caeruleus) pousada em galho">
+          </div>
+
+          <!-- Modo Comparação lado a lado -->
+          <div id="modo-comparar" class="comparacao-grid" hidden>
+            <article class="comp-card">
+              <div class="comp-media">
+                <img id="foto-comp-usuario" src="../../assets/stamps_capas/gralha.webp" alt="Sua foto da ave em conferência">
+                <span class="comp-tag">Sua foto</span>
+              </div>
+              <div class="comp-rodape">
+                <span id="comp-arquivo" class="tabular">IMG_4821.JPG</span>
+                <span>Original da pasta</span>
+              </div>
+            </article>
+
+            <article class="comp-card">
+              <div class="comp-media comp-media-ref">
+                <img id="foto-comp-ref" src="../../assets/stamps_capas/gralha.webp" alt="Enquadramento ilustrativo de referência da espécie selecionada">
+                <span class="comp-tag comp-tag-ref">Referência · iNaturalist</span>
+              </div>
+              <div class="comp-rodape">
+                <span id="comp-ref-especie" class="cientifico">Cyanocorax caeruleus</span>
+                <button id="btn-abrir-fonte" class="comp-link-fonte" type="button">
+                  <span>Abrir fonte</span>
+                  <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M15 3h6v6"></path>
+                    <path d="M10 14 21 3"></path>
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  </svg>
+                </button>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Barra de controles do palco (flutuante limpa na base do palco) -->
+        <div class="palco-controles-wrap">
+          <div class="palco-toolbar" role="toolbar" aria-label="Controles de visualização da foto">
+            <div class="seg-grupo" role="group" aria-label="Modo de exibição">
+              <button id="btn-modo-unica" class="seg-btn" type="button" aria-pressed="true">Foto única</button>
+              <button id="btn-modo-comparar" class="seg-btn" type="button" aria-pressed="false">Comparar com referência</button>
+            </div>
+
+            <span class="tb-sep" aria-hidden="true"></span>
+
+            <button id="btn-lens" class="tb-btn" type="button" aria-label="Pesquisar imagem no Google Lens">
+              <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+                <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+                <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+                <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <span>Google Lens</span>
+            </button>
+
+            <span class="tb-sep" aria-hidden="true"></span>
+
+            <button id="btn-zoom-menos" class="tb-btn tb-btn-icone" type="button" aria-label="Diminuir zoom">
+              <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M5 12h14"></path>
+              </svg>
+            </button>
+            <span id="zoom-valor" class="zoom-valor" aria-live="off">100%</span>
+            <button id="btn-zoom-mais" class="tb-btn tb-btn-icone" type="button" aria-label="Aumentar zoom">
+              <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14"></path>
+                <path d="M5 12h14"></path>
+              </svg>
+            </button>
+
+            <button id="btn-expandir" class="tb-btn tb-btn-icone" type="button" aria-label="Expandir foto em tela cheia">
+              <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h6v6"></path>
+                <path d="M9 21H3v-6"></path>
+                <path d="m21 3-7 7"></path>
+                <path d="m3 21 7-7"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Painel editorial à direita (3 abas enxutas) -->
+      <aside class="painel-lateral" aria-label="Detalhes e confirmação da espécie">
+        <div class="tabs-bar" role="tablist" aria-label="Seções de identificação">
+          <button id="tab-identificacao" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-identificacao">Identificação</button>
+          <button id="tab-ficha" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-ficha" tabindex="-1">Ficha</button>
+          <button id="tab-local" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-local" tabindex="-1">Local e Sons</button>
+        </div>
+
+        <!-- ABA 1: Identificação (padrão) -->
+        <div id="panel-identificacao" class="tab-panel" role="tabpanel" aria-labelledby="tab-identificacao">
+          <div class="especie-topo">
+            <div class="certeza-linha">
+              <span id="pill-certeza" class="pill-certeza tabular">
+                <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5"></path>
+                </svg>
+                <span id="texto-certeza">94% · Confirmada pela nuvem</span>
+              </span>
+            </div>
+
+            <h1 id="especie-nome" class="especie-nome">Gralha-azul</h1>
+            <p id="especie-cientifico" class="especie-cientifico">Cyanocorax caeruleus</p>
+            <p id="especie-meta" class="especie-meta">Azure Jay · Corvidae · Passeriformes</p>
+          </div>
+
+          <div class="painel-divisor" aria-hidden="true"></div>
+
+          <div class="secao-cab">
+            <h2 class="secao-titulo">Sugestões da análise</h2>
+            <span id="cand-cont" class="secao-cont">3 candidatas</span>
+          </div>
+
+          <ul id="candidatas-lista" class="candidatas-lista" aria-label="Principais espécies sugeridas">
+            <li class="candidata-card selecionada" data-indice="0">
+              <div class="cand-thumb">
+                <img src="../../assets/stamps_capas/gralha.webp" alt="">
+              </div>
+              <div class="cand-info">
+                <div class="cand-nome-linha">
+                  <span class="cand-comum">Gralha-azul</span>
+                  <span class="cand-pct">94%</span>
+                </div>
+                <span class="cand-cient">Cyanocorax caeruleus</span>
+                <div class="cand-barra-wrap">
+                  <div class="cand-trilha"><div class="cand-preench" style="width: 94%"></div></div>
+                  <span class="cand-origem">Confirmada pela nuvem</span>
+                </div>
+              </div>
+              <button class="btn-e-esta confirmada" type="button" aria-pressed="true">Confirmada</button>
+            </li>
+
+            <li class="candidata-card" data-indice="1">
+              <div class="cand-thumb" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 7h.01"></path>
+                  <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+                  <path d="m20 7 2 .5-2 .5"></path>
+                </svg>
+              </div>
+              <div class="cand-info">
+                <div class="cand-nome-linha">
+                  <span class="cand-comum">Gralha-picaça</span>
+                  <span class="cand-pct">4%</span>
+                </div>
+                <span class="cand-cient">Cyanocorax chrysops</span>
+                <div class="cand-barra-wrap">
+                  <div class="cand-trilha"><div class="cand-preench" style="width: 4%"></div></div>
+                  <span class="cand-origem">Sugestão local</span>
+                </div>
+              </div>
+              <button class="btn-e-esta" type="button" aria-pressed="false">É esta</button>
+            </li>
+
+            <li class="candidata-card" data-indice="2">
+              <div class="cand-thumb" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 7h.01"></path>
+                  <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+                  <path d="m20 7 2 .5-2 .5"></path>
+                </svg>
+              </div>
+              <div class="cand-info">
+                <div class="cand-nome-linha">
+                  <span class="cand-comum">Gralha-do-pantanal</span>
+                  <span class="cand-pct">2%</span>
+                </div>
+                <span class="cand-cient">Cyanocorax cyanomelas</span>
+                <div class="cand-barra-wrap">
+                  <div class="cand-trilha"><div class="cand-preench" style="width: 2%"></div></div>
+                  <span class="cand-origem">Sugestão local</span>
+                </div>
+              </div>
+              <button class="btn-e-esta" type="button" aria-pressed="false">É esta</button>
+            </li>
+          </ul>
+        </div>
+
+        <!-- ABA 2: Ficha -->
+        <div id="panel-ficha" class="tab-panel" role="tabpanel" aria-labelledby="tab-ficha" hidden>
+          <div class="ficha-cab">
+            <h2 id="ficha-nome" class="ficha-cab-nome">Gralha-azul</h2>
+            <span id="ficha-cient" class="ficha-cab-cient">Cyanocorax caeruleus</span>
+          </div>
+
+          <p id="ficha-desc" class="ficha-desc">
+            Ave corvídea de porte robusto e plumagem azul intensa com cabeça, pescoço e peito negros. Vive em bandos sociais em florestas com araucárias, onde cumpre papel essencial na dispersão do pinhão.
+          </p>
+
+          <div class="box-suave">
+            <span class="box-rotulo">Etimologia</span>
+            <p id="ficha-etimologia" class="box-texto">
+              <span class="cientifico">Cyanocorax</span>: do grego <span class="cientifico">kyanos</span> (azul) e <span class="cientifico">korax</span> (corvo). <span class="cientifico">caeruleus</span>: do latim, azul-celeste.
+            </p>
+          </div>
+
+          <div>
+            <div class="secao-cab" style="margin-bottom: 8px;">
+              <h3 class="secao-titulo">Taxonomia</h3>
+            </div>
+            <div class="taxonomia-grid">
+              <div class="taxon-item">
+                <span class="taxon-chave">Ordem</span>
+                <span id="taxon-ordem" class="taxon-valor">Passeriformes</span>
+              </div>
+              <div class="taxon-item">
+                <span class="taxon-chave">Família</span>
+                <span id="taxon-familia" class="taxon-valor">Corvidae</span>
+              </div>
+              <div class="taxon-item">
+                <span class="taxon-chave">Gênero</span>
+                <span id="taxon-genero" class="taxon-valor cientifico">Cyanocorax</span>
+              </div>
+              <div class="taxon-item">
+                <span class="taxon-chave">Espécie</span>
+                <span id="taxon-especie" class="taxon-valor cientifico">C. caeruleus</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="secao-cab" style="margin-bottom: 8px;">
+              <h3 class="secao-titulo">Estado de conservação</h3>
+            </div>
+            <div id="conservacao-lista" class="conservacao-lista">
+              <div class="cons-badge alerta">
+                <span class="cons-orgao">MMA</span>
+                <span class="cons-sigla">NT</span>
+                <span class="cons-desc">Quase ameaçada</span>
+              </div>
+              <div class="cons-badge alerta">
+                <span class="cons-orgao">IUCN</span>
+                <span class="cons-sigla">NT</span>
+                <span class="cons-desc">Quase ameaçada</span>
+              </div>
+              <div class="cons-badge">
+                <span class="cons-orgao">CITES</span>
+                <span class="cons-sigla">Não listada</span>
+                <span class="cons-desc">Sem restrição</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="links-rapidos" aria-label="Links externos de referência">
+            <button class="btn-link-ext" type="button" data-link-ext="WikiAves">
+              <span>WikiAves</span>
+              <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h6v6"></path>
+                <path d="M10 14 21 3"></path>
+              </svg>
+            </button>
+            <button class="btn-link-ext" type="button" data-link-ext="eBird">
+              <span>eBird</span>
+              <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h6v6"></path>
+                <path d="M10 14 21 3"></path>
+              </svg>
+            </button>
+            <button class="btn-link-ext" type="button" data-link-ext="Google">
+              <span>Google</span>
+              <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h6v6"></path>
+                <path d="M10 14 21 3"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- ABA 3: Local e Sons -->
+        <div id="panel-local" class="tab-panel" role="tabpanel" aria-labelledby="tab-local" hidden>
+          <div class="mapa-card">
+            <div class="mapa-svg-wrap" role="img" aria-label="Mapa ilustrativo indicando registro em Canela, RS, no bioma Mata Atlântica">
+              <!-- Mapa estilizado offline (paleta cartográfica natural, nunca invertida) -->
+              <svg class="mapa-svg" viewBox="0 0 400 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect width="400" height="190" fill="#E3ECE3"></rect>
+                <!-- Manchas de floresta/vegetação -->
+                <path d="M-10,20 Q70,-5 140,35 T290,22 T420,48 L420,0 L-10,0 Z" fill="#C9DCC6"></path>
+                <path d="M-10,130 Q80,100 165,128 T340,115 T420,145 L420,195 L-10,195 Z" fill="#CBE0C8"></path>
+                <path d="M245,55 Q300,32 360,64 T410,95 L410,130 Q340,122 290,98 T245,55 Z" fill="#BCD4B8"></path>
+                <path d="M15,52 Q52,40 94,65 T120,102 Q76,112 34,92 T15,52 Z" fill="#C0D8BC"></path>
+                <!-- Curvas de nível suaves -->
+                <path d="M0,78 Q95,55 190,82 T400,66" fill="none" stroke="#B1C9AE" stroke-width="1"></path>
+                <path d="M0,112 Q115,90 215,118 T400,102" fill="none" stroke="#B1C9AE" stroke-width="1"></path>
+                <!-- Rio sinuoso -->
+                <path d="M-10,164 C55,146 95,122 152,134 C205,146 250,118 312,132 C355,142 385,128 415,118" fill="none" stroke="#9BC4DE" stroke-width="5" stroke-linecap="round"></path>
+                <path d="M-10,164 C55,146 95,122 152,134 C205,146 250,118 312,132 C355,142 385,128 415,118" fill="none" stroke="#B6D7EC" stroke-width="1.5" stroke-linecap="round"></path>
+                <!-- Estradas principais -->
+                <path d="M-5,42 L110,80 L196,94 L298,74 L408,52" fill="none" stroke="#FFFFFF" stroke-width="4"></path>
+                <path d="M-5,42 L110,80 L196,94 L298,74 L408,52" fill="none" stroke="#D1C7B2" stroke-width="1.2"></path>
+                <path d="M196,94 L214,195" fill="none" stroke="#FFFFFF" stroke-width="3"></path>
+                <path d="M196,94 L214,195" fill="none" stroke="#D1C7B2" stroke-width="1"></path>
+                <!-- Rótulos cartográficos discretos -->
+                <text x="114" y="68" fill="#465950" font-family="Figtree, sans-serif" font-size="10" font-weight="600">Gramado</text>
+                <text x="275" y="156" fill="#465950" font-family="Figtree, sans-serif" font-size="10" font-weight="600">Caracol</text>
+                <text x="218" y="84" fill="#111827" font-family="Figtree, sans-serif" font-size="11.5" font-weight="700">Canela, RS</text>
+                <!-- Halo e pino do registro -->
+                <circle cx="196" cy="94" r="22" fill="#0F766E" fill-opacity="0.16"></circle>
+                <circle cx="196" cy="94" r="10" fill="#0F766E" fill-opacity="0.28"></circle>
+                <circle cx="196" cy="94" r="5.5" fill="#0F766E" stroke="#FFFFFF" stroke-width="2.2"></circle>
+              </svg>
+              <span class="mapa-bioma-pill">
+                <span class="mapa-bioma-ponto" aria-hidden="true"></span>
+                <span id="mapa-bioma">Mata Atlântica</span>
+              </span>
+              <span class="mapa-escala">5 km</span>
+            </div>
+
+            <div class="mapa-meta">
+              <div class="mapa-local">
+                <span id="mapa-cidade" class="mapa-cidade">Canela, RS</span>
+                <span id="mapa-coord" class="mapa-coord">29,36° S · 50,81° O</span>
+              </div>
+              <button id="btn-abrir-mapa" class="btn-link-ext" type="button" style="flex: 0 0 auto; min-height: 32px; padding: 0 11px;">
+                <span>Ver mapa</span>
+                <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 3h6v6"></path>
+                  <path d="M10 14 21 3"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <p class="mapa-nota">Mapa ilustrativo offline. No aplicativo, o mapa interativo preserva as cores naturais no modo escuro.</p>
+
+          <div class="secao-cab" style="margin-top: 2px;">
+            <h3 class="secao-titulo">Vocalizações</h3>
+            <span class="secao-cont">2 gravações</span>
+          </div>
+
+          <div class="audio-card">
+            <div class="audio-cab">
+              <button id="btn-play" class="btn-play" type="button" aria-pressed="false" aria-label="Reproduzir vocalização">
+                <svg id="icone-play" class="icone-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M6 4.5v15a1 1 0 0 0 1.5.86l13-7.5a1 1 0 0 0 0-1.72l-13-7.5A1 1 0 0 0 6 4.5Z"></path>
+                </svg>
+                <svg id="icone-pause" class="icone-pause" viewBox="0 0 24 24" fill="currentColor" hidden aria-hidden="true">
+                  <rect x="6" y="4" width="4.5" height="16" rx="1"></rect>
+                  <rect x="13.5" y="4" width="4.5" height="16" rx="1"></rect>
+                </svg>
+              </button>
+
+              <div class="audio-info">
+                <span id="audio-titulo" class="audio-faixa-titulo">Chamado de bando</span>
+                <span id="audio-meta" class="audio-faixa-meta">Canela, RS · Reprodução simulada</span>
+              </div>
+
+              <span id="audio-tempo" class="audio-tempo">0:00 / 0:18</span>
+            </div>
+
+            <div id="onda-container" class="onda-container" role="slider" tabindex="0" aria-label="Progresso da gravação" aria-valuemin="0" aria-valuemax="18" aria-valuenow="0">
+              <!-- Barras estáticas geradas declarativamente -->
+              <span class="onda-barra" style="height: 28%"></span>
+              <span class="onda-barra" style="height: 52%"></span>
+              <span class="onda-barra" style="height: 82%"></span>
+              <span class="onda-barra" style="height: 64%"></span>
+              <span class="onda-barra" style="height: 36%"></span>
+              <span class="onda-barra" style="height: 44%"></span>
+              <span class="onda-barra" style="height: 92%"></span>
+              <span class="onda-barra" style="height: 76%"></span>
+              <span class="onda-barra" style="height: 54%"></span>
+              <span class="onda-barra" style="height: 30%"></span>
+              <span class="onda-barra" style="height: 62%"></span>
+              <span class="onda-barra" style="height: 96%"></span>
+              <span class="onda-barra" style="height: 78%"></span>
+              <span class="onda-barra" style="height: 46%"></span>
+              <span class="onda-barra" style="height: 32%"></span>
+              <span class="onda-barra" style="height: 58%"></span>
+              <span class="onda-barra" style="height: 84%"></span>
+              <span class="onda-barra" style="height: 68%"></span>
+              <span class="onda-barra" style="height: 40%"></span>
+              <span class="onda-barra" style="height: 24%"></span>
+              <span class="onda-barra" style="height: 52%"></span>
+              <span class="onda-barra" style="height: 74%"></span>
+              <span class="onda-barra" style="height: 60%"></span>
+              <span class="onda-barra" style="height: 38%"></span>
+              <span class="onda-barra" style="height: 68%"></span>
+              <span class="onda-barra" style="height: 86%"></span>
+              <span class="onda-barra" style="height: 50%"></span>
+              <span class="onda-barra" style="height: 28%"></span>
+            </div>
+
+            <div class="faixas-lista" role="group" aria-label="Selecionar gravação">
+              <button class="faixa-btn" type="button" data-faixa="0" aria-pressed="true">
+                <div>
+                  <div class="faixa-btn-nome">1. Chamado de bando</div>
+                  <div class="faixa-btn-sub">Canela, RS · Araucárias</div>
+                </div>
+                <span class="faixa-btn-dur">0:18</span>
+              </button>
+              <button class="faixa-btn" type="button" data-faixa="1" aria-pressed="false">
+                <div>
+                  <div class="faixa-btn-nome">2. Vocalização de alerta</div>
+                  <div class="faixa-btn-sub">São Francisco de Paula, RS</div>
+                </div>
+                <span class="faixa-btn-dur">0:12</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- =================================================================
+         Barra inferior fixa (64px) — tira da pasta + ações de conclusão
+         ================================================================= -->
+    <footer class="rodape">
+      <div class="fila-strip-wrap">
+        <nav class="fila-strip" aria-label="Fotos da pasta">
+          <button class="thumb-btn" type="button" data-foto-id="tucano" aria-label="Foto 1 de 5: Tucano-toco, gravada">
+            <img src="../../assets/stamps_capas/tucano.webp" alt="">
+            <span class="thumb-status-ok" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+            </span>
+          </button>
+
+          <button class="thumb-btn" type="button" data-foto-id="gralha" aria-current="true" aria-label="Foto 2 de 5: Gralha-azul, ativa">
+            <img src="../../assets/stamps_capas/gralha.webp" alt="">
+          </button>
+
+          <button class="thumb-btn" type="button" data-foto-id="papagaio" aria-label="Foto 3 de 5: Papagaio-verdadeiro, pendente">
+            <img src="../../assets/stamps_capas/papagaio.webp" alt="">
+          </button>
+
+          <button class="thumb-btn" type="button" data-foto-id="sabia" aria-label="Foto 4 de 5: Sabiá-laranjeira, pendente">
+            <img src="../../assets/stamps_capas/sabia.webp" alt="">
+          </button>
+
+          <button class="thumb-btn" type="button" data-foto-id="saira" aria-label="Foto 5 de 5: Saíra-sete-cores, pendente">
+            <img src="../../assets/stamps_capas/saira.webp" alt="">
+          </button>
+        </nav>
+
+        <div class="fila-resumo">
+          <span id="fila-gravadas" class="fila-resumo-num">1 de 5 gravadas</span>
+          <span class="fila-resumo-sub">Pasta de exemplo</span>
+        </div>
+      </div>
+
+      <div class="acoes-rodape">
+        <button id="btn-pular" class="btn-acao-sec btn-acao-pular" type="button">
+          <span>Pular</span>
+        </button>
+
+        <span class="acoes-sep" aria-hidden="true"></span>
+
+        <button id="btn-stamps" class="btn-acao-sec" type="button">
+          <span>Publicar iBirder Stamps</span>
+        </button>
+
+        <button id="btn-gravar" class="btn-acao-prim" type="button">
+          <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 6 9 17l-5-5"></path>
+          </svg>
+          <span id="texto-btn-gravar">Gravar na foto</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================================================================
+       Modal de busca rápida de espécie (Ctrl+K)
+       =================================================================== -->
+  <div id="modal-busca" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-busca" hidden>
+    <div class="modal-busca">
+      <div class="modal-busca-cab">
+        <svg class="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--text-sec);">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <label id="titulo-modal-busca" class="sr-only" for="input-busca-especie">Buscar espécie por nome comum ou científico</label>
+        <input id="input-busca-especie" class="modal-busca-input" type="search" placeholder="Digite o nome comum ou científico da ave..." autocomplete="off">
+        <button id="btn-fechar-busca" class="btn-fechar-modal" type="button" aria-label="Fechar busca">
+          <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <ul id="modal-lista-especies" class="modal-lista" aria-label="Resultados de espécies"></ul>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       Lightbox de tela cheia da foto
+       =================================================================== -->
+  <div id="modal-lightbox" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Visualização ampliada da foto" hidden>
+    <div class="lightbox-box">
+      <img id="lightbox-img" class="lightbox-img" src="../../assets/stamps_capas/gralha.webp" alt="">
+      <div class="lightbox-barra">
+        <span id="lightbox-legenda">IMG_4821.JPG · Gralha-azul (Cyanocorax caeruleus)</span>
+        <button id="btn-fechar-lightbox" class="btn-fechar-modal" type="button" aria-label="Fechar tela cheia">
+          <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       Toast discreto (role="status" exclusivamente em .toast-corpo)
+       =================================================================== -->
+  <div id="toast" class="toast" aria-hidden="true">
+    <span class="toast-ponto" aria-hidden="true"></span>
+    <span id="toast-corpo" class="toast-corpo" role="status" aria-live="polite"></span>
+  </div>
+
+  <!-- Template seguro para ícone de ave em candidatas sem foto local própria -->
+  <template id="tpl-icone-ave">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M16 7h.01"></path>
+      <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+      <path d="m20 7 2 .5-2 .5"></path>
+    </svg>
+  </template>
+
+  <!-- Template seguro para selo ✓ gravada na miniatura -->
+  <template id="tpl-check-thumb">
+    <span class="thumb-status-ok" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 6 9 17l-5-5"></path>
+      </svg>
+    </span>
+  </template>
+
+  <!-- Template seguro para ícone de certeza no pill -->
+  <template id="tpl-check-pill">
+    <svg class="icone-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M20 6 9 17l-5-5"></path>
+    </svg>
+  </template>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =================================================================
+         Dados simulados 100% offline (fiéis ao SPEC_MODULO_IDENTIFICACAO)
+         ================================================================= */
+      const REGISTROS = [
+        {
+          id: "tucano",
+          pos: 1,
+          arquivo: "IMG_4819.JPG",
+          imagem: "../../assets/stamps_capas/tucano.webp",
+          comum: "Tucano-toco",
+          cientifico: "Ramphastos toco",
+          ingles: "Toco Toucan",
+          ordem: "Piciformes",
+          familia: "Ramphastidae",
+          genero: "Ramphastos",
+          especieCurta: "R. toco",
+          confianca: 98,
+          origem: "Confirmada pela nuvem",
+          status: "gravada",
+          cidade: "Bonito, MS",
+          bioma: "Cerrado",
+          coord: "21,12° S · 56,48° O",
+          desc: "Maior representante da família dos tucanos, facilmente reconhecido pelo bico alaranjado vibrante com mancha preta na ponta e anel ocular azul.",
+          etimologia: "Ramphastos: derivado do grego para \"bico grande\". toco: do tupi tukã, nome popular indígena da ave.",
+          conservacao: [
+            { orgao: "MMA", sigla: "LC", desc: "Pouco preocupante", alerta: false },
+            { orgao: "IUCN", sigla: "LC", desc: "Pouco preocupante", alerta: false },
+            { orgao: "CITES", sigla: "Apêndice II", desc: "Comércio controlado", alerta: false }
+          ],
+          candidatas: [
+            { comum: "Tucano-toco", cientifico: "Ramphastos toco", pct: 98, origem: "Confirmada pela nuvem", temFoto: true },
+            { comum: "Tucano-de-bico-preto", cientifico: "Ramphastos vitellinus", pct: 1, origem: "Sugestão local", temFoto: false },
+            { comum: "Tucano-de-bico-verde", cientifico: "Ramphastos dicolorus", pct: 1, origem: "Sugestão local", temFoto: false }
+          ],
+          faixas: [
+            { titulo: "Chamado territorial", local: "Bonito, MS · Borda de mata", duracao: 16, durTexto: "0:16" },
+            { titulo: "Estalos de bico", local: "Miranda, MS · Cerrado", duracao: 11, durTexto: "0:11" }
+          ]
+        },
+        {
+          id: "gralha",
+          pos: 2,
+          arquivo: "IMG_4821.JPG",
+          imagem: "../../assets/stamps_capas/gralha.webp",
+          comum: "Gralha-azul",
+          cientifico: "Cyanocorax caeruleus",
+          ingles: "Azure Jay",
+          ordem: "Passeriformes",
+          familia: "Corvidae",
+          genero: "Cyanocorax",
+          especieCurta: "C. caeruleus",
+          confianca: 94,
+          origem: "Confirmada pela nuvem",
+          status: "conferir",
+          cidade: "Canela, RS",
+          bioma: "Mata Atlântica",
+          coord: "29,36° S · 50,81° O",
+          desc: "Ave corvídea de porte robusto e plumagem azul intensa com cabeça, pescoço e peito negros. Vive em bandos sociais em florestas com araucárias, onde cumpre papel essencial na dispersão do pinhão.",
+          etimologia: "Cyanocorax: do grego kyanos (azul) e korax (corvo). caeruleus: do latim, azul-celeste.",
+          conservacao: [
+            { orgao: "MMA", sigla: "NT", desc: "Quase ameaçada", alerta: true },
+            { orgao: "IUCN", sigla: "NT", desc: "Quase ameaçada", alerta: true },
+            { orgao: "CITES", sigla: "Não listada", desc: "Sem restrição", alerta: false }
+          ],
+          candidatas: [
+            { comum: "Gralha-azul", cientifico: "Cyanocorax caeruleus", pct: 94, origem: "Confirmada pela nuvem", temFoto: true },
+            { comum: "Gralha-picaça", cientifico: "Cyanocorax chrysops", pct: 4, origem: "Sugestão local", temFoto: false },
+            { comum: "Gralha-do-pantanal", cientifico: "Cyanocorax cyanomelas", pct: 2, origem: "Sugestão local", temFoto: false }
+          ],
+          faixas: [
+            { titulo: "Chamado de bando", local: "Canela, RS · Araucárias", duracao: 18, durTexto: "0:18" },
+            { titulo: "Vocalização de alerta", local: "São Francisco de Paula, RS", duracao: 12, durTexto: "0:12" }
+          ]
+        },
+        {
+          id: "papagaio",
+          pos: 3,
+          arquivo: "IMG_4824.JPG",
+          imagem: "../../assets/stamps_capas/papagaio.webp",
+          comum: "Papagaio-verdadeiro",
+          cientifico: "Amazona aestiva",
+          ingles: "Turquoise-fronted Amazon",
+          ordem: "Psittaciformes",
+          familia: "Psittacidae",
+          genero: "Amazona",
+          especieCurta: "A. aestiva",
+          confianca: 91,
+          origem: "Confirmada pela nuvem",
+          status: "pendente",
+          cidade: "Poconé, MT",
+          bioma: "Pantanal",
+          coord: "16,26° S · 56,62° O",
+          desc: "Psitacídeo de plumagem predominantemente verde com testa azulada e face amarela. Desloca-se geralmente em pares ou grandes bandos ao amanhecer e ao entardecer.",
+          etimologia: "Amazona: referência às aves tropicais sul-americanas. aestiva: do latim, relativa ao verão.",
+          conservacao: [
+            { orgao: "MMA", sigla: "NT", desc: "Quase ameaçada", alerta: true },
+            { orgao: "IUCN", sigla: "NT", desc: "Quase ameaçada", alerta: true },
+            { orgao: "CITES", sigla: "Apêndice II", desc: "Comércio controlado", alerta: false }
+          ],
+          candidatas: [
+            { comum: "Papagaio-verdadeiro", cientifico: "Amazona aestiva", pct: 91, origem: "Confirmada pela nuvem", temFoto: true },
+            { comum: "Papagaio-galego", cientifico: "Alipiopsitta xanthops", pct: 6, origem: "Sugestão local", temFoto: false },
+            { comum: "Papagaio-charão", cientifico: "Amazona pretrei", pct: 3, origem: "Sugestão local", temFoto: false }
+          ],
+          faixas: [
+            { titulo: "Canto em voo", local: "Poconé, MT · Entardecer", duracao: 15, durTexto: "0:15" },
+            { titulo: "Contato em poleiro", local: "Corumbá, MS", duracao: 10, durTexto: "0:10" }
+          ]
+        },
+        {
+          id: "sabia",
+          pos: 4,
+          arquivo: "IMG_4829.JPG",
+          imagem: "../../assets/stamps_capas/sabia.webp",
+          comum: "Sabiá-laranjeira",
+          cientifico: "Turdus rufiventris",
+          ingles: "Rufous-bellied Thrush",
+          ordem: "Passeriformes",
+          familia: "Turdidae",
+          genero: "Turdus",
+          especieCurta: "T. rufiventris",
+          confianca: 96,
+          origem: "Confirmada pela nuvem",
+          status: "pendente",
+          cidade: "Porto Alegre, RS",
+          bioma: "Pampa",
+          coord: "30,03° S · 51,22° O",
+          desc: "Ave-símbolo do Brasil, de ventre ferrugíneo-alaranjado e dorso pardo-oliváceo. Muito presente em parques urbanos, bordas de mata e jardins arborizados.",
+          etimologia: "Turdus: nome latino para tordo. rufiventris: do latim rufus (ruivo) e venter (ventre).",
+          conservacao: [
+            { orgao: "MMA", sigla: "LC", desc: "Pouco preocupante", alerta: false },
+            { orgao: "IUCN", sigla: "LC", desc: "Pouco preocupante", alerta: false },
+            { orgao: "CITES", sigla: "Não listada", desc: "Sem restrição", alerta: false }
+          ],
+          candidatas: [
+            { comum: "Sabiá-laranjeira", cientifico: "Turdus rufiventris", pct: 96, origem: "Confirmada pela nuvem", temFoto: true },
+            { comum: "Sabiá-poca", cientifico: "Turdus amaurochalinus", pct: 3, origem: "Sugestão local", temFoto: false },
+            { comum: "Sabiá-barranco", cientifico: "Turdus leucomelas", pct: 1, origem: "Sugestão local", temFoto: false }
+          ],
+          faixas: [
+            { titulo: "Canto da aurora", local: "Porto Alegre, RS · Parque", duracao: 20, durTexto: "0:20" },
+            { titulo: "Chamado curto", local: "Pelotas, RS", duracao: 9, durTexto: "0:09" }
+          ]
+        },
+        {
+          id: "saira",
+          pos: 5,
+          arquivo: "IMG_4833.JPG",
+          imagem: "../../assets/stamps_capas/saira.webp",
+          comum: "Saíra-sete-cores",
+          cientifico: "Tangara seledon",
+          ingles: "Green-headed Tanager",
+          ordem: "Passeriformes",
+          familia: "Thraupidae",
+          genero: "Tangara",
+          especieCurta: "T. seledon",
+          confianca: 89,
+          origem: "Confirmada pela nuvem",
+          status: "pendente",
+          cidade: "Ubatuba, SP",
+          bioma: "Mata Atlântica",
+          coord: "23,43° S · 45,07° O",
+          desc: "Espécie vibrante da Mata Atlântica que combina tons de azul-turquesa, verde-limão, laranja e negro. Costuma forragear em bandos mistos pelas copas.",
+          etimologia: "Tangara: do tupi tangará (dançador). seledon: alusão ao tom verde-azulado da plumagem.",
+          conservacao: [
+            { orgao: "MMA", sigla: "LC", desc: "Pouco preocupante", alerta: false },
+            { orgao: "IUCN", sigla: "LC", desc: "Pouco preocupante", alerta: false },
+            { orgao: "CITES", sigla: "Não listada", desc: "Sem restrição", alerta: false }
+          ],
+          candidatas: [
+            { comum: "Saíra-sete-cores", cientifico: "Tangara seledon", pct: 89, origem: "Confirmada pela nuvem", temFoto: true },
+            { comum: "Saíra-militar", cientifico: "Tangara cyanocephala", pct: 8, origem: "Sugestão local", temFoto: false },
+            { comum: "Saíra-preciosa", cientifico: "Stilpnia preciosa", pct: 3, origem: "Sugestão local", temFoto: false }
+          ],
+          faixas: [
+            { titulo: "Chamado de bando misto", local: "Ubatuba, SP · Encosta", duracao: 14, durTexto: "0:14" },
+            { titulo: "Pio de deslocamento", local: "Paraty, RJ", duracao: 10, durTexto: "0:10" }
+          ]
+        }
+      ];
+
+      const CATALOGO_BUSCA = [
+        { comum: "Gralha-azul", cientifico: "Cyanocorax caeruleus", familia: "Corvidae" },
+        { comum: "Gralha-picaça", cientifico: "Cyanocorax chrysops", familia: "Corvidae" },
+        { comum: "Gralha-do-pantanal", cientifico: "Cyanocorax cyanomelas", familia: "Corvidae" },
+        { comum: "Tucano-toco", cientifico: "Ramphastos toco", familia: "Ramphastidae" },
+        { comum: "Papagaio-verdadeiro", cientifico: "Amazona aestiva", familia: "Psittacidae" },
+        { comum: "Sabiá-laranjeira", cientifico: "Turdus rufiventris", familia: "Turdidae" },
+        { comum: "Saíra-sete-cores", cientifico: "Tangara seledon", familia: "Thraupidae" },
+        { comum: "Quero-quero", cientifico: "Vanellus chilensis", familia: "Charadriidae" },
+        { comum: "Bem-te-vi", cientifico: "Pitangus sulphuratus", familia: "Tyrannidae" },
+        { comum: "João-de-barro", cientifico: "Furnarius rufus", familia: "Furnariidae" }
+      ];
+
+      /* Estado da interface */
+      let idAtivo = "gralha";
+      let zoomAtual = 1;
+      let timerToast = null;
+      let timerAudio = null;
+      let audioTocando = false;
+      let faixaAtivaIdx = 0;
+      let audioSeg = 0;
+      let ultimoFocoAntesModal = null;
+
+      /* Referências de DOM */
+      const htmlEl = document.documentElement;
+      const marcaLogo = document.getElementById("marca-logo");
+      const arquivoNome = document.getElementById("arquivo-nome");
+      const arquivoPos = document.getElementById("arquivo-pos");
+      const btnTema = document.getElementById("btn-tema");
+      const textoTema = document.getElementById("texto-tema");
+      const iconeTemaClaro = document.getElementById("icone-tema-claro");
+      const iconeTemaEscuro = document.getElementById("icone-tema-escuro");
+
+      const modoUnica = document.getElementById("modo-unica");
+      const modoComparar = document.getElementById("modo-comparar");
+      const btnModoUnica = document.getElementById("btn-modo-unica");
+      const btnModoComparar = document.getElementById("btn-modo-comparar");
+      const fotoPrincipal = document.getElementById("foto-principal");
+      const fotoCompUsuario = document.getElementById("foto-comp-usuario");
+      const fotoCompRef = document.getElementById("foto-comp-ref");
+      const compArquivo = document.getElementById("comp-arquivo");
+      const compRefEspecie = document.getElementById("comp-ref-especie");
+      const zoomValor = document.getElementById("zoom-valor");
+      const btnZoomMenos = document.getElementById("btn-zoom-menos");
+      const btnZoomMais = document.getElementById("btn-zoom-mais");
+
+      const pillCerteza = document.getElementById("pill-certeza");
+      const especieNome = document.getElementById("especie-nome");
+      const especieCient = document.getElementById("especie-cientifico");
+      const especieMeta = document.getElementById("especie-meta");
+      const candidatasLista = document.getElementById("candidatas-lista");
+
+      const fichaNome = document.getElementById("ficha-nome");
+      const fichaCient = document.getElementById("ficha-cient");
+      const fichaDesc = document.getElementById("ficha-desc");
+      const fichaEtimologia = document.getElementById("ficha-etimologia");
+      const taxonOrdem = document.getElementById("taxon-ordem");
+      const taxonFamilia = document.getElementById("taxon-familia");
+      const taxonGenero = document.getElementById("taxon-genero");
+      const taxonEspecie = document.getElementById("taxon-especie");
+      const conservacaoLista = document.getElementById("conservacao-lista");
+
+      const mapaBioma = document.getElementById("mapa-bioma");
+      const mapaCidade = document.getElementById("mapa-cidade");
+      const mapaCoord = document.getElementById("mapa-coord");
+      const btnPlay = document.getElementById("btn-play");
+      const iconePlay = document.getElementById("icone-play");
+      const iconePause = document.getElementById("icone-pause");
+      const audioTitulo = document.getElementById("audio-titulo");
+      const audioMeta = document.getElementById("audio-meta");
+      const audioTempo = document.getElementById("audio-tempo");
+      const ondaContainer = document.getElementById("onda-container");
+      const faixasBtns = Array.from(document.querySelectorAll(".faixa-btn"));
+
+      const thumbBtns = Array.from(document.querySelectorAll(".thumb-btn"));
+      const filaGravadas = document.getElementById("fila-gravadas");
+      const textoBtnGravar = document.getElementById("texto-btn-gravar");
+
+      const modalBusca = document.getElementById("modal-busca");
+      const inputBusca = document.getElementById("input-busca-especie");
+      const modalLista = document.getElementById("modal-lista-especies");
+      const modalLightbox = document.getElementById("modal-lightbox");
+      const lightboxImg = document.getElementById("lightbox-img");
+      const lightboxLegenda = document.getElementById("lightbox-legenda");
+
+      const toast = document.getElementById("toast");
+      const toastCorpo = document.getElementById("toast-corpo");
+
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+      const tplIconeAve = document.getElementById("tpl-icone-ave");
+      const tplCheckThumb = document.getElementById("tpl-check-thumb");
+      const tplCheckPill = document.getElementById("tpl-check-pill");
+
+      /* =================================================================
+         Utilitários
+         ================================================================= */
+      function obterRegistro(id) {
+        return REGISTROS.find(function (r) { return r.id === id; }) || REGISTROS[1];
+      }
+
+      function limparNo(el) {
+        while (el.firstChild) {
+          el.removeChild(el.firstChild);
+        }
+      }
+
+      /* SVGElement não reflete a propriedade .hidden no atributo HTML: usar set/removeAttribute */
+      function definirVisivel(el, visivel) {
+        if (visivel) {
+          el.removeAttribute("hidden");
+        } else {
+          el.setAttribute("hidden", "");
+        }
+      }
+
+      function formatarTempo(seg) {
+        const s = Math.max(0, Math.floor(seg));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return m + ":" + (r < 10 ? "0" + r : String(r));
+      }
+
+      function mostrarToast(mensagem) {
+        if (timerToast) {
+          clearTimeout(timerToast);
+          timerToast = null;
+        }
+        toastCorpo.textContent = mensagem;
+        toast.classList.add("visivel");
+        toast.setAttribute("aria-hidden", "false");
+        timerToast = setTimeout(function () {
+          toast.classList.remove("visivel");
+          toast.setAttribute("aria-hidden", "true");
+          timerToast = null;
+        }, 2800);
+      }
+
+      /* =================================================================
+         Alternância de tema Escuro (padrão) <-> Claro
+         ================================================================= */
+      function aplicarTema(tema) {
+        htmlEl.setAttribute("data-tema", tema);
+        const claro = tema === "claro";
+        marcaLogo.src = claro
+          ? "../../assets/marca/ibirder_lockup_horizontal_sem_slogan_claro.svg"
+          : "../../assets/marca/ibirder_lockup_horizontal_1cor_branco.svg";
+        textoTema.textContent = claro ? "Escuro" : "Claro";
+        definirVisivel(iconeTemaClaro, !claro);
+        definirVisivel(iconeTemaEscuro, claro);
+        btnTema.setAttribute("aria-pressed", String(claro));
+        btnTema.setAttribute("aria-label", claro ? "Alternar para modo escuro" : "Alternar para modo claro");
+      }
+
+      btnTema.addEventListener("click", function () {
+        const proximo = htmlEl.getAttribute("data-tema") === "claro" ? "escuro" : "claro";
+        aplicarTema(proximo);
+        mostrarToast(proximo === "claro" ? "Modo claro ativado." : "Modo escuro ativado.");
+      });
+
+      /* =================================================================
+         Alternância de abas com navegação por teclado (WAI-ARIA Tabs)
+         ================================================================= */
+      function ativarTab(tabAlvo) {
+        tabs.forEach(function (tab, idx) {
+          const selecionado = tab === tabAlvo;
+          tab.setAttribute("aria-selected", String(selecionado));
+          tab.setAttribute("tabindex", selecionado ? "0" : "-1");
+          panels[idx].hidden = !selecionado;
+        });
+      }
+
+      tabs.forEach(function (tab, idx) {
+        tab.addEventListener("click", function () {
+          ativarTab(tab);
+        });
+        tab.addEventListener("keydown", function (ev) {
+          if (ev.repeat) return;
+          let novoIdx = idx;
+          if (ev.key === "ArrowRight") novoIdx = (idx + 1) % tabs.length;
+          else if (ev.key === "ArrowLeft") novoIdx = (idx - 1 + tabs.length) % tabs.length;
+          else if (ev.key === "Home") novoIdx = 0;
+          else if (ev.key === "End") novoIdx = tabs.length - 1;
+          else return;
+          ev.preventDefault();
+          ativarTab(tabs[novoIdx]);
+          tabs[novoIdx].focus();
+        });
+      });
+
+      /* =================================================================
+         Renderização de candidatas e registro ativo (APIs DOM seguras)
+         ================================================================= */
+      function renderizarCandidatas(reg, indiceSelecionado) {
+        limparNo(candidatasLista);
+        reg.candidatas.forEach(function (cand, idx) {
+          const li = document.createElement("li");
+          li.className = "candidata-card" + (idx === indiceSelecionado ? " selecionada" : "");
+          li.setAttribute("data-indice", String(idx));
+
+          const thumb = document.createElement("div");
+          thumb.className = "cand-thumb";
+          if (cand.temFoto) {
+            const img = document.createElement("img");
+            img.src = reg.imagem;
+            img.alt = "";
+            thumb.appendChild(img);
+          } else {
+            thumb.setAttribute("aria-hidden", "true");
+            thumb.appendChild(tplIconeAve.content.cloneNode(true));
+          }
+
+          const info = document.createElement("div");
+          info.className = "cand-info";
+
+          const linhaNome = document.createElement("div");
+          linhaNome.className = "cand-nome-linha";
+          const spComum = document.createElement("span");
+          spComum.className = "cand-comum";
+          spComum.textContent = cand.comum;
+          const spPct = document.createElement("span");
+          spPct.className = "cand-pct";
+          spPct.textContent = cand.pct + "%";
+          linhaNome.appendChild(spComum);
+          linhaNome.appendChild(spPct);
+
+          const spCient = document.createElement("span");
+          spCient.className = "cand-cient";
+          spCient.textContent = cand.cientifico;
+
+          const barraWrap = document.createElement("div");
+          barraWrap.className = "cand-barra-wrap";
+          const trilha = document.createElement("div");
+          trilha.className = "cand-trilha";
+          const preench = document.createElement("div");
+          preench.className = "cand-preench";
+          preench.style.width = cand.pct + "%";
+          trilha.appendChild(preench);
+
+          const spOrigem = document.createElement("span");
+          spOrigem.className = "cand-origem";
+          spOrigem.textContent = cand.origem;
+
+          barraWrap.appendChild(trilha);
+          barraWrap.appendChild(spOrigem);
+
+          info.appendChild(linhaNome);
+          info.appendChild(spCient);
+          info.appendChild(barraWrap);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-e-esta" + (idx === indiceSelecionado ? " confirmada" : "");
+          btn.setAttribute("aria-pressed", String(idx === indiceSelecionado));
+          btn.textContent = idx === indiceSelecionado ? "Confirmada" : "É esta";
+
+          function selecionarCandidata() {
+            especieNome.textContent = cand.comum;
+            especieCient.textContent = cand.cientifico;
+            compRefEspecie.textContent = cand.cientifico;
+            fichaNome.textContent = cand.comum;
+            fichaCient.textContent = cand.cientifico;
+            const spanCerteza = document.getElementById("texto-certeza");
+            if (spanCerteza) {
+              spanCerteza.textContent = cand.pct + "% · " + cand.origem;
+            }
+            pillCerteza.className = "pill-certeza tabular" + (reg.status === "gravada" ? " gravada" : "");
+            renderizarCandidatas(reg, idx);
+            mostrarToast("Espécie selecionada: " + cand.comum + ".");
+          }
+
+          btn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            selecionarCandidata();
+          });
+
+          li.addEventListener("click", selecionarCandidata);
+
+          li.appendChild(thumb);
+          li.appendChild(info);
+          li.appendChild(btn);
+          candidatasLista.appendChild(li);
+        });
+      }
+
+      function renderizarConservacao(reg) {
+        limparNo(conservacaoLista);
+        reg.conservacao.forEach(function (item) {
+          const card = document.createElement("div");
+          card.className = "cons-badge" + (item.alerta ? " alerta" : "");
+
+          const orgao = document.createElement("span");
+          orgao.className = "cons-orgao";
+          orgao.textContent = item.orgao;
+
+          const sigla = document.createElement("span");
+          sigla.className = "cons-sigla";
+          sigla.textContent = item.sigla;
+
+          const desc = document.createElement("span");
+          desc.className = "cons-desc";
+          desc.textContent = item.desc;
+
+          card.appendChild(orgao);
+          card.appendChild(sigla);
+          card.appendChild(desc);
+          conservacaoLista.appendChild(card);
+        });
+      }
+
+      function atualizarResumoFila() {
+        const total = REGISTROS.length;
+        const gravadas = REGISTROS.filter(function (r) { return r.status === "gravada"; }).length;
+        filaGravadas.textContent = gravadas + " de " + total + " gravadas";
+
+        thumbBtns.forEach(function (btn) {
+          const id = btn.getAttribute("data-foto-id");
+          const reg = obterRegistro(id);
+          const sel = btn.querySelector(".thumb-status-ok");
+          if (reg.status === "gravada") {
+            if (!sel) btn.appendChild(tplCheckThumb.content.cloneNode(true));
+          } else if (sel) {
+            sel.remove();
+          }
+          const ehAtual = id === idAtivo;
+          if (ehAtual) btn.setAttribute("aria-current", "true");
+          else btn.removeAttribute("aria-current");
+          const est = reg.status === "gravada" ? "gravada" : (ehAtual ? "ativa" : "pendente");
+          btn.setAttribute("aria-label", "Foto " + reg.pos + " de " + total + ": " + reg.comum + ", " + est);
+        });
+      }
+
+      function atualizarEstadoAudioUI(reg) {
+        const faixa = reg.faixas[faixaAtivaIdx] || reg.faixas[0];
+        audioTitulo.textContent = faixa.titulo;
+        audioMeta.textContent = faixa.local + " · Simulação";
+        audioTempo.textContent = formatarTempo(audioSeg) + " / " + faixa.durTexto;
+        ondaContainer.setAttribute("aria-valuemax", String(faixa.duracao));
+        ondaContainer.setAttribute("aria-valuenow", String(Math.floor(audioSeg)));
+
+        const barras = Array.from(ondaContainer.querySelectorAll(".onda-barra"));
+        const frac = faixa.duracao > 0 ? audioSeg / faixa.duracao : 0;
+        const limite = Math.round(frac * barras.length);
+        barras.forEach(function (b, i) {
+          if (i < limite) b.classList.add("ativa");
+          else b.classList.remove("ativa");
+        });
+
+        faixasBtns.forEach(function (btn, idx) {
+          const f = reg.faixas[idx];
+          btn.setAttribute("aria-pressed", String(idx === faixaAtivaIdx));
+          const nome = btn.querySelector(".faixa-btn-nome");
+          const sub = btn.querySelector(".faixa-btn-sub");
+          const dur = btn.querySelector(".faixa-btn-dur");
+          if (f && nome && sub && dur) {
+            nome.textContent = (idx + 1) + ". " + f.titulo;
+            sub.textContent = f.local;
+            dur.textContent = f.durTexto;
+          }
+        });
+      }
+
+      function pararAudio() {
+        if (timerAudio) {
+          clearInterval(timerAudio);
+          timerAudio = null;
+        }
+        audioTocando = false;
+        definirVisivel(iconePlay, true);
+        definirVisivel(iconePause, false);
+        btnPlay.setAttribute("aria-pressed", "false");
+        btnPlay.setAttribute("aria-label", "Reproduzir vocalização");
+      }
+
+      function carregarRegistro(id) {
+        const reg = obterRegistro(id);
+        idAtivo = reg.id;
+        pararAudio();
+        faixaAtivaIdx = 0;
+        audioSeg = 0;
+        aplicarZoom(1);
+
+        arquivoNome.textContent = reg.arquivo;
+        arquivoPos.textContent = reg.pos + " de " + REGISTROS.length;
+
+        fotoPrincipal.src = reg.imagem;
+        fotoPrincipal.alt = "Fotografia de " + reg.comum + " (" + reg.cientifico + ")";
+        fotoCompUsuario.src = reg.imagem;
+        fotoCompRef.src = reg.imagem;
+        compArquivo.textContent = reg.arquivo;
+        compRefEspecie.textContent = reg.cientifico;
+
+        limparNo(pillCerteza);
+        pillCerteza.appendChild(tplCheckPill.content.cloneNode(true));
+        const sp = document.createElement("span");
+        sp.id = "texto-certeza";
+        if (reg.status === "gravada") {
+          pillCerteza.className = "pill-certeza gravada tabular";
+          sp.textContent = "Gravada · " + reg.confianca + "% · " + reg.origem;
+          textoBtnGravar.textContent = "Gravada na foto";
+        } else {
+          pillCerteza.className = "pill-certeza tabular";
+          sp.textContent = reg.confianca + "% · " + reg.origem;
+          textoBtnGravar.textContent = "Gravar na foto";
+        }
+        pillCerteza.appendChild(sp);
+
+        especieNome.textContent = reg.comum;
+        especieCient.textContent = reg.cientifico;
+        especieMeta.textContent = reg.ingles + " · " + reg.familia + " · " + reg.ordem;
+
+        fichaNome.textContent = reg.comum;
+        fichaCient.textContent = reg.cientifico;
+        fichaDesc.textContent = reg.desc;
+        fichaEtimologia.textContent = reg.etimologia;
+        taxonOrdem.textContent = reg.ordem;
+        taxonFamilia.textContent = reg.familia;
+        taxonGenero.textContent = reg.genero;
+        taxonEspecie.textContent = reg.especieCurta;
+
+        mapaBioma.textContent = reg.bioma;
+        mapaCidade.textContent = reg.cidade;
+        mapaCoord.textContent = reg.coord;
+
+        renderizarCandidatas(reg, 0);
+        renderizarConservacao(reg);
+        atualizarEstadoAudioUI(reg);
+        atualizarResumoFila();
+      }
+
+      /* =================================================================
+         Controles do palco (Comparar, Zoom, Lens, Tela cheia)
+         ================================================================= */
+      function aplicarZoom(valor) {
+        zoomAtual = Math.min(2.2, Math.max(1, Math.round(valor * 10) / 10));
+        fotoPrincipal.style.transform = zoomAtual === 1 ? "" : "scale(" + zoomAtual + ")";
+        zoomValor.textContent = Math.round(zoomAtual * 100) + "%";
+        btnZoomMenos.disabled = zoomAtual <= 1;
+        btnZoomMais.disabled = zoomAtual >= 2.2;
+      }
+
+      btnZoomMenos.addEventListener("click", function () {
+        aplicarZoom(zoomAtual - 0.2);
+      });
+
+      btnZoomMais.addEventListener("click", function () {
+        aplicarZoom(zoomAtual + 0.2);
+      });
+
+      btnModoUnica.addEventListener("click", function () {
+        modoUnica.hidden = false;
+        modoComparar.hidden = true;
+        btnModoUnica.setAttribute("aria-pressed", "true");
+        btnModoComparar.setAttribute("aria-pressed", "false");
+        btnZoomMenos.disabled = zoomAtual <= 1;
+        btnZoomMais.disabled = zoomAtual >= 2.2;
+      });
+
+      btnModoComparar.addEventListener("click", function () {
+        modoUnica.hidden = true;
+        modoComparar.hidden = false;
+        btnModoUnica.setAttribute("aria-pressed", "false");
+        btnModoComparar.setAttribute("aria-pressed", "true");
+        aplicarZoom(1);
+      });
+
+      document.getElementById("btn-lens").addEventListener("click", function () {
+        mostrarToast("Abrindo pesquisa visual no Google Lens.");
+      });
+
+      document.getElementById("btn-abrir-fonte").addEventListener("click", function () {
+        mostrarToast("Abrindo fonte da imagem de referência no iNaturalist.");
+      });
+
+      document.getElementById("btn-expandir").addEventListener("click", function () {
+        const reg = obterRegistro(idAtivo);
+        ultimoFocoAntesModal = document.activeElement;
+        lightboxImg.src = reg.imagem;
+        lightboxImg.alt = "Fotografia ampliada de " + reg.comum;
+        lightboxLegenda.textContent = reg.arquivo + " · " + reg.comum + " (" + reg.cientifico + ")";
+        modalLightbox.hidden = false;
+        document.getElementById("btn-fechar-lightbox").focus();
+      });
+
+      function fecharLightbox() {
+        modalLightbox.hidden = true;
+        if (ultimoFocoAntesModal && typeof ultimoFocoAntesModal.focus === "function") {
+          ultimoFocoAntesModal.focus();
+        }
+      }
+
+      document.getElementById("btn-fechar-lightbox").addEventListener("click", fecharLightbox);
+      modalLightbox.addEventListener("click", function (ev) {
+        if (ev.target === modalLightbox) fecharLightbox();
+      });
+
+      /* =================================================================
+         Player simulado de vocalizações
+         ================================================================= */
+      btnPlay.addEventListener("click", function () {
+        const reg = obterRegistro(idAtivo);
+        const faixa = reg.faixas[faixaAtivaIdx] || reg.faixas[0];
+        if (audioTocando) {
+          pararAudio();
+          return;
+        }
+        if (audioSeg >= faixa.duracao) {
+          audioSeg = 0;
+        }
+        audioTocando = true;
+        definirVisivel(iconePlay, false);
+        definirVisivel(iconePause, true);
+        btnPlay.setAttribute("aria-pressed", "true");
+        btnPlay.setAttribute("aria-label", "Pausar vocalização");
+        atualizarEstadoAudioUI(reg);
+        timerAudio = setInterval(function () {
+          audioSeg += 0.25;
+          if (audioSeg >= faixa.duracao) {
+            audioSeg = faixa.duracao;
+            atualizarEstadoAudioUI(reg);
+            pararAudio();
+            return;
+          }
+          atualizarEstadoAudioUI(reg);
+        }, 250);
+      });
+
+      ondaContainer.addEventListener("click", function (ev) {
+        const rect = ondaContainer.getBoundingClientRect();
+        const reg = obterRegistro(idAtivo);
+        const faixa = reg.faixas[faixaAtivaIdx] || reg.faixas[0];
+        const frac = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
+        audioSeg = frac * faixa.duracao;
+        atualizarEstadoAudioUI(reg);
+      });
+
+      faixasBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          pararAudio();
+          faixaAtivaIdx = Number(btn.getAttribute("data-faixa")) || 0;
+          audioSeg = 0;
+          atualizarEstadoAudioUI(obterRegistro(idAtivo));
+        });
+      });
+
+      /* =================================================================
+         Tira de miniaturas e ações da barra inferior
+         ================================================================= */
+      thumbBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const id = btn.getAttribute("data-foto-id");
+          carregarRegistro(id);
+        });
+      });
+
+      document.getElementById("btn-gravar").addEventListener("click", function () {
+        const reg = obterRegistro(idAtivo);
+        reg.status = "gravada";
+        carregarRegistro(reg.id);
+        mostrarToast("Dados gravados em " + reg.arquivo + " (" + reg.comum + ").");
+      });
+
+      document.getElementById("btn-pular").addEventListener("click", function () {
+        const idx = REGISTROS.findIndex(function (r) { return r.id === idAtivo; });
+        const prox = REGISTROS[(idx + 1) % REGISTROS.length];
+        carregarRegistro(prox.id);
+        mostrarToast("Avançado para " + prox.arquivo + " (" + prox.comum + ").");
+      });
+
+      document.getElementById("btn-stamps").addEventListener("click", function () {
+        const reg = obterRegistro(idAtivo);
+        mostrarToast("Publicar iBirder Stamps: cartão de " + reg.comum + " preparado.");
+      });
+
+      document.getElementById("btn-config").addEventListener("click", function () {
+        mostrarToast("Abrindo configurações do iBirder.");
+      });
+
+      document.getElementById("btn-abrir-mapa").addEventListener("click", function () {
+        const reg = obterRegistro(idAtivo);
+        mostrarToast("Visualizando localização em " + reg.cidade + ".");
+      });
+
+      document.querySelectorAll("[data-link-ext]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const destino = btn.getAttribute("data-link-ext");
+          const reg = obterRegistro(idAtivo);
+          mostrarToast("Abrindo ficha de " + reg.comum + " no " + destino + ".");
+        });
+      });
+
+      /* =================================================================
+         Modal de busca rápida de espécie (Ctrl+K)
+         ================================================================= */
+      function renderizarResultadosBusca(termo) {
+        limparNo(modalLista);
+        const q = termo.trim().toLowerCase();
+        const filtrados = CATALOGO_BUSCA.filter(function (esp) {
+          return !q ||
+            esp.comum.toLowerCase().includes(q) ||
+            esp.cientifico.toLowerCase().includes(q) ||
+            esp.familia.toLowerCase().includes(q);
+        });
+
+        if (filtrados.length === 0) {
+          const vazio = document.createElement("li");
+          vazio.style.padding = "14px 12px";
+          vazio.style.fontSize = "13px";
+          vazio.style.color = "var(--text-muted)";
+          vazio.textContent = "Nenhuma espécie encontrada para \"" + termo + "\".";
+          modalLista.appendChild(vazio);
+          return;
+        }
+
+        filtrados.forEach(function (esp) {
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "modal-item-btn";
+
+          const esq = document.createElement("div");
+          esq.className = "modal-item-esq";
+          const nome = document.createElement("span");
+          nome.className = "modal-item-nome";
+          nome.textContent = esp.comum;
+          const cient = document.createElement("span");
+          cient.className = "modal-item-cient";
+          cient.textContent = esp.cientifico;
+          esq.appendChild(nome);
+          esq.appendChild(cient);
+
+          const fam = document.createElement("span");
+          fam.className = "modal-item-fam";
+          fam.textContent = esp.familia;
+
+          btn.appendChild(esq);
+          btn.appendChild(fam);
+          btn.addEventListener("click", function () {
+            especieNome.textContent = esp.comum;
+            especieCient.textContent = esp.cientifico;
+            compRefEspecie.textContent = esp.cientifico;
+            fichaNome.textContent = esp.comum;
+            fichaCient.textContent = esp.cientifico;
+            fecharBusca();
+            mostrarToast("Espécie definida manualmente: " + esp.comum + ".");
+          });
+          li.appendChild(btn);
+          modalLista.appendChild(li);
+        });
+      }
+
+      function abrirBusca() {
+        ultimoFocoAntesModal = document.activeElement;
+        inputBusca.value = "";
+        renderizarResultadosBusca("");
+        modalBusca.hidden = false;
+        inputBusca.focus();
+      }
+
+      function fecharBusca() {
+        modalBusca.hidden = true;
+        if (ultimoFocoAntesModal && typeof ultimoFocoAntesModal.focus === "function") {
+          ultimoFocoAntesModal.focus();
+        }
+      }
+
+      document.getElementById("btn-busca-topo").addEventListener("click", abrirBusca);
+      document.getElementById("btn-fechar-busca").addEventListener("click", fecharBusca);
+      inputBusca.addEventListener("input", function () {
+        renderizarResultadosBusca(inputBusca.value);
+      });
+      modalBusca.addEventListener("click", function (ev) {
+        if (ev.target === modalBusca) fecharBusca();
+      });
+
+      /* Atalhos globais de teclado (com proteção contra repetição) */
+      document.addEventListener("keydown", function (ev) {
+        if (ev.repeat) return;
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+          ev.preventDefault();
+          if (modalBusca.hidden) abrirBusca();
+          else fecharBusca();
+        } else if (ev.altKey && ev.key.toLowerCase() === "p") {
+          ev.preventDefault();
+          document.getElementById("btn-pular").click();
+        } else if (ev.key === "Escape") {
+          if (!modalBusca.hidden) fecharBusca();
+          else if (!modalLightbox.hidden) fecharLightbox();
+        }
+      });
+
+      /* Inicialização limpa */
+      carregarRegistro("gralha");
+    })();
+  </script>
+</body>
+</html>

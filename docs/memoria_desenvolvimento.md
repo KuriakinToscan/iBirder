@@ -37,7 +37,8 @@ Antes de propor alterações ou responder sobre o estado do projeto, leia nesta 
   - `origin/claude/project-thread-jqqr52` (`2afb824`, 16/12/2026): varredor de fotos novas em subpastas (`core/varredura_pastas.py`, Ctrl+Shift+F).
   - `ibirder-stamps` (`435f99e`..`4f378da`, 26–27/12/2026, 7 commits): módulo completo **iBirder Stamps** (Cloudflare Workers Static Assets, 5 capas, Página 2 Explorar, mapa de biomas, GPS Opção 1, Taxonomia com 45 ordens / 251 famílias).
   - `feat/indice-fotos-processadas` (`8e81d7e0`, 27/12/2026, 1 commit): índice SQLite local (`indice_fotos.db`), `leitor_exif.py`, varredura incremental, `indice_dialog.py` (Ctrl+I), rastreamento de movidas via `iBirder|Arquivo|Id|<uuid4>` + SHA-256, detecção do iBirder Stamps.
-  - **Tela inicial / Hub (29/12/2026 — mockup aprovado):** especificação e mockup HTML oficial **A2 — Coluna Lateral Editorial** (`docs/mockups/SPEC_TELA_INICIAL.md`, `docs/mockups/mockup_a2_lateral.html`, prévias em `docs/mockups/previews/a2_lateral*.png`), aprovado após painel comparativo unânime **10×0** (5 especialistas + 5 leigos, média geral `9,25`). Aguardando implementação em PySide6.
+  - **Tela inicial / Hub (29/12/2026 — mockup aprovado):** especificação e mockup HTML oficial **A2 — Coluna Lateral Editorial** (`docs/mockups/SPEC_TELA_INICIAL.md`, `docs/mockups/mockup_a2_lateral.html`, prévias em `docs/mockups/previews/a2_lateral*.png`), aprovado após painel comparativo unânime **10×0** (5 especialistas + 5 leigos, média geral `9,25`).
+  - **Módulo de identificação repaginado (29/12/2026 — 3 mockups aprovados):** `docs/mockups/SPEC_MODULO_IDENTIFICACAO.md` (`status: aprovado`), `mockup_id_m1_estudio.html` (**M1 Estúdio — padrão**, `8,40`), `mockup_id_m2_trilha.html` (**M2 Trilha Fluida**, `7,45`) e `mockup_id_m3_mesaluz.html` (**M3 Mesa de Luz**, `7,81`, líder entre especialistas com `8,38`), substituindo os 6 layouts legados com paletas calibradas *ardósia-mata* (escuro padrão) e *off-white mineral* (claro), botão iNaturalist suprimido temporariamente e rótulo **`Publicar iBirder Stamps`**.
 
 ---
 
@@ -56,6 +57,7 @@ Antes de propor alterações ou responder sobre o estado do projeto, leia nesta 
 8. **Convergência Stamps ↔ Índice:** tag XMP única `iBirder|Publicacao|iBirderStamps|<id>`, gravada pelo `ibirder-stamps`, preservada por `EXIFManager._gerar_comandos` e lida por `extrair_publicacao_stamps` na branch `feat/indice-fotos-processadas`.
 9. **Mapa OSM no modo escuro:** não inverter cores dos tiles (preferência do mantenedor em 18/11/2026); escurecer apenas controles e legenda. Pinos de vocalização visíveis por padrão.
 10. **Nova Tela Inicial (A2 — Coluna Lateral Editorial, aprovada em 29/12/2026):** estilo *Vitrine fotográfica* (`m3`) com `assets/stamps_capas/gralha.webp` 100% visível à direita, título em destaque à esquerda, 4 cards compactos só com título em repouso (*Identificar espécie*, *Indexar imagens*, *Publicar imagens*, *Ajuda*) + linha fixa de descrição no hover/foco (vazia em repouso, `0 px` de *layout shift*), rodapé centralizado (`[GitHub] Repositório · GNU GPL v3 · Kuriakin Humberto Toscan · 2026`) e pílula da espécie no canto inferior direito. Contrato completo em `docs/mockups/SPEC_TELA_INICIAL.md`.
+11. **Módulo de Identificação unificado (M1/M2/M3, aprovado em 29/12/2026):** os 6 layouts legados serão substituídos por **M1 — Estúdio Fotográfico (padrão)**, **M2 — Trilha Fluida** e **M3 — Mesa de Luz Unificada**, alternáveis nas *Configurações*. Paletas recalibradas com contraste WCAG 2.2 AA: **Escuro suavizado (*ardósia-mata*)** `#161F1E`/`#1E2A28`/`#263633` (padrão) e **Claro suavizado (*off-white mineral*)** `#E6EAE8`/`#F2F5F3`/`#E1E7E4`. Botão iNaturalist suprimido temporariamente; rótulo **`Publicar iBirder Stamps`**. Contrato completo em `docs/mockups/SPEC_MODULO_IDENTIFICACAO.md`.
 
 ---
 
@@ -83,7 +85,7 @@ Todas as branches não mescladas partem diretamente de `origin/main` (`fcadcf12`
 - **Integração de branches:** decidir ordem de PR/merge para `ibirder-stamps`, `feat/indice-fotos-processadas`, `diiepg`, `jqqr52` e `mste4l` (e avaliar eventual limpeza das 12 branches já mescladas e da `eh6rao`).
 - **Teste real Cloudflare do Stamps:** rodar `python tools/testar_stamps.py --publicar` no `ibirder-teste` quando houver alterações no `cloudflare_client.py` ou no `stamps_web.py`.
 - **Ambiente `ibirder-teste`:** manter até o usuário pedir remoção (`conda env remove -n ibirder-teste`).
-- **Implementação PySide6 da nova Tela Inicial (A2):** traduzir `docs/mockups/mockup_a2_lateral.html` para `ui/` (usando `QPainter` para foto ancorada à direita + gradiente lateral e tokens em `core/temas.py`/`core/style_manager.py`), integrando os 4 cards aos fluxos existentes (*Trilha/Mesa de luz*, *Índice Ctrl+I*, *Publicar Stamps/iNaturalist* e *Ajuda F1*).
+- **Implementação PySide6 da nova interface (Tela Inicial A2 + M1/M2/M3) e novo instalador:** traduzir `mockup_a2_lateral.html` e `mockup_id_m{1,2,3}_*.html` para `ui/` + `core/temas.py` (paletas *ardósia-mata* e *off-white mineral*), suprimir botão iNaturalist temporariamente, renomear `Publicar iBirder Stamps`, validar com `ruff`, `pytest` e `--smoke-test`, e gerar nova versão do instalador (`build.ps1` / Inno Setup / Release).
 
 ---
 

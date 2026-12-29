@@ -113,6 +113,16 @@ main.py
 - **Diretriz visual:** estilo *Vitrine fotográfica* (`m3`) do iBirder Stamps com `assets/stamps_capas/gralha.webp` ocupando a tela inteira e a ave totalmente livre à direita (`object-position: 72% 30%`); logo branco oficial (`176px`) + `v1.6` à esquerda; botão *Configurações* no topo direito; `<h1>` *"Bem-vindo ao iBirder"* + slogan oficial; **4 cards compactos** na coluna esquerda (apenas ícone + título + chevron `>` em repouso, com linha fixa de descrição abaixo da lista que surge no hover/foco com `0 px` de *layout shift*): **Identificar espécie** (`1`, principal com borda esquerda `#3BB8A8` e *drag-and-drop*), **Indexar imagens** (`Ctrl+I`/`2`), **Publicar imagens** (`3`) e **Ajuda** (`F1`/`4`); rodapé centralizado (`[GitHub] Repositório · GNU GPL v3 · Kuriakin Humberto Toscan · 2026`) e pílula `Gralha-azul · Cyanocorax caeruleus · Mata Atlântica` no canto inferior direito.
 - **Tradução PySide6:** usar `QPainter` com gradiente lateral e recorte da foto ancorado à direita; declarar tokens sobre foto em `core/temas.py` ou `core/style_manager.py` (sem literais `#RRGGBB` em `ui/`, preservando `tests/test_temas.py`).
 
+### 2.4 Módulo de identificação repaginado (M1, M2 e M3 — aprovado)
+- **Status:** mockups e especificação **aprovados** em 29/12/2026 (`status: aprovado`), aguardando implementação em PySide6 (`ui/`) e geração de novo instalador.
+- **Referências oficiais:** [`docs/mockups/SPEC_MODULO_IDENTIFICACAO.md`](docs/mockups/SPEC_MODULO_IDENTIFICACAO.md), [`docs/mockups/mockup_id_m1_estudio.html`](docs/mockups/mockup_id_m1_estudio.html) (**M1 — padrão**), [`docs/mockups/mockup_id_m2_trilha.html`](docs/mockups/mockup_id_m2_trilha.html) (**M2**) e [`docs/mockups/mockup_id_m3_mesaluz.html`](docs/mockups/mockup_id_m3_mesaluz.html) (**M3**).
+- **Decisão de layouts:** os 6 layouts legados serão substituídos pelos **3 novos layouts**, selecionáveis pelo usuário em *Configurações*:
+  - **M1 — Estúdio Fotográfico (`estudio`, padrão):** palco amplo à esquerda + toggle *Foto única* ↔ *Comparar com referência*, painel direito em abas (*Identificação*, *Ficha*, *Local e Sons*), busca `Ctrl+K` única no topo e barra inferior de fila + ações.
+  - **M2 — Trilha Fluida (`trilha_fluida`):** assistente limpo em 4 passos no topo (*Foto*, *Conferir*, *Conhecer*, *Gravar*).
+  - **M3 — Mesa de Luz Unificada (`mesa_luz_unificada`):** estação contínua em 3 colunas (fila vertical filtrável + comparação lado a lado + painel direito com abas e ações fixas).
+- **Paletas calibradas (WCAG 2.2 AA verificado):** **Escuro suavizado (*ardósia-mata*, padrão)** (`#161F1E` / `#1E2A28` / `#263633`, `#3BB8A8` / `#6EE7D8`) e **Claro suavizado (*off-white mineral*)** (`#E6EAE8` / `#F2F5F3` / `#E1E7E4`, `#0F766E` / `#0B5E58`).
+- **Ações de conclusão:** botão **iNaturalist** suprimido temporariamente (aguardando registro do `INAT_APP_ID`); botão de publicação renomeado para **`Publicar iBirder Stamps`**.
+
 ---
 
 ## 3. Contratos de dados

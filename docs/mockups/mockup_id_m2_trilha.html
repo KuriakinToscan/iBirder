@@ -1,0 +1,3808 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Protótipo visual do Módulo de Identificação de Aves do iBirder — Proposta M2: Trilha Fluida.">
+  <title>iBirder — Identificação de Aves (M2 · Trilha Fluida)</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/marca/ibirder_simbolo.svg">
+  <style>
+    /* =====================================================================
+       Fonte local oficial Figtree (300–900) — 100% offline
+       ===================================================================== */
+    @font-face {
+      font-family: "Figtree";
+      src: url("../../assets/Figtree-VariableFont_wght.ttf") format("truetype");
+      font-weight: 300 900;
+      font-display: swap;
+    }
+
+    /* =====================================================================
+       Tokens visuais — Modo Escuro suavizado (ardósia-mata, WCAG 2.2 AA)
+       Modo Escuro é o padrão na abertura (data-tema="escuro")
+       ===================================================================== */
+    :root,
+    html[data-tema="escuro"] {
+      color-scheme: dark;
+      --bg: #161F1E;
+      --surface: #1E2A28;
+      --surface-alt: #263633;
+      --surface-elev: #2E403C;
+      --border: #344945;
+      --border-ctrl: #6E8883;
+      --text: #E6EEEC;
+      --text-sec: #B8CBC7;
+      --text-muted: #9DB5B0;
+      --teal: #3BB8A8;
+      --teal-hi: #6EE7D8;
+      --teal-soft: #1F3D39;
+      --on-teal: #071412;
+      --warn-bg: #3A2C10;
+      --warn-text: #FCD34D;
+      --warn-border: #D99A2B;
+      --ok-bg: #1A3A30;
+      --ok-text: #6EE7D8;
+      --ok-border: #369C8B;
+      --img-outline: rgba(255, 255, 255, 0.12);
+      --shadow-card: 0 10px 26px -16px rgba(0, 0, 0, 0.54), 0 1px 2px rgba(0, 0, 0, 0.28);
+      --shadow-pop: 0 20px 44px -16px rgba(0, 0, 0, 0.62), 0 4px 12px -4px rgba(0, 0, 0, 0.32);
+      --scrim-modal: rgba(12, 18, 17, 0.78);
+      --font: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    html[data-tema="claro"] {
+      color-scheme: light;
+      --bg: #E6EAE8;
+      --surface: #F2F5F3;
+      --surface-alt: #E1E7E4;
+      --surface-elev: #D6DFDB;
+      --border: #B8C5BE;
+      --border-ctrl: #687A72;
+      --text: #1C2624;
+      --text-sec: #42524E;
+      --text-muted: #4D5E59;
+      --teal: #0F766E;
+      --teal-hi: #0B5E58;
+      --teal-soft: #D3EAE6;
+      --on-teal: #FFFFFF;
+      --warn-bg: #F5E6C4;
+      --warn-text: #713F12;
+      --warn-border: #B45309;
+      --ok-bg: #D3EAE6;
+      --ok-text: #0B5E58;
+      --ok-border: #0F766E;
+      --img-outline: rgba(28, 38, 36, 0.12);
+      --shadow-card: 0 8px 24px -16px rgba(28, 38, 36, 0.22), 0 1px 2px rgba(28, 38, 36, 0.08);
+      --shadow-pop: 0 20px 40px -16px rgba(28, 38, 36, 0.24), 0 4px 12px -4px rgba(28, 38, 36, 0.10);
+      --scrim-modal: rgba(28, 38, 36, 0.58);
+    }
+
+    /* =====================================================================
+       Reset e base acessível
+       ===================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      overflow: hidden;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    a {
+      color: var(--teal-hi);
+    }
+
+    /* Foco visível de alto contraste (WCAG 2.2 SC 2.4.11) */
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 3px solid var(--teal-hi);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    .cientifico {
+      font-style: italic;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =====================================================================
+       Moldura principal — 56px topo / 1fr palco / 56px rodapé (1280×720 exato)
+       ===================================================================== */
+    .app-shell {
+      display: grid;
+      grid-template-rows: 56px minmax(0, 1fr) 56px;
+      height: 100vh;
+      width: 100%;
+      max-width: 1600px;
+      margin: 0 auto;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    /* =====================================================================
+       Barra superior (56px)
+       ===================================================================== */
+    .topo {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 16px;
+      height: 56px;
+      padding: 0 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+    }
+
+    .topo-esq {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .btn-inicio {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 11px 0 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border-ctrl);
+      background: transparent;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition-property: background-color, border-color, color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-inicio:hover {
+      background: var(--surface-alt);
+      border-color: var(--teal-hi);
+      color: var(--teal-hi);
+    }
+
+    .btn-inicio:active {
+      transform: scale(0.975);
+    }
+
+    .btn-inicio svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      transform: translateX(-0.5px);
+    }
+
+    .topo-divisor {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    .marca-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 2px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .marca-logo {
+      width: 160px;
+      min-width: 160px;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    /* Stepper horizontal minimalista de 4 passos clicáveis */
+    .stepper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .stepper-lista {
+      display: flex;
+      align-items: center;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      gap: 4px;
+    }
+
+    .stepper-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stepper-conector {
+      width: 24px;
+      height: 1px;
+      background: var(--border-ctrl);
+      opacity: 0.65;
+      flex-shrink: 0;
+      transition-property: background-color, opacity;
+      transition-duration: 180ms;
+      transition-timing-function: ease-out;
+    }
+
+    .stepper-conector.is-feito {
+      background: var(--teal);
+      opacity: 1;
+    }
+
+    .passo-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 12px 0 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-sec);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition-property: background-color, border-color, color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .passo-btn:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .passo-btn:active {
+      transform: scale(0.975);
+    }
+
+    .passo-btn.is-ativo {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .passo-btn.is-feito {
+      color: var(--text);
+    }
+
+    .passo-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid var(--border-ctrl);
+      color: var(--text-sec);
+      background: transparent;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+      transition-property: background-color, border-color, color;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .passo-btn.is-ativo .passo-num {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: var(--on-teal);
+    }
+
+    .passo-btn.is-feito .passo-num {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: var(--teal-hi);
+    }
+
+    .passo-num svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    /* Ações da direita (Tema + Configurações) */
+    .topo-dir {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-topo {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 36px;
+      min-width: 36px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-ctrl);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition-property: background-color, border-color, color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-topo:hover {
+      background: var(--surface-alt);
+      border-color: var(--teal-hi);
+      color: var(--teal-hi);
+    }
+
+    .btn-topo:active {
+      transform: scale(0.97);
+    }
+
+    .btn-topo svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .btn-topo-icone {
+      padding: 0;
+      width: 36px;
+    }
+
+    /* =====================================================================
+       Palco principal — 1 etapa visível por vez (progressive disclosure)
+       ===================================================================== */
+    .palco {
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
+      padding: 16px 24px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .etapa {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      height: 100%;
+      min-height: 0;
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .etapa[hidden] {
+      display: none;
+    }
+
+    .etapa-cabecalho {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+      min-height: 44px;
+    }
+
+    .etapa-titulo-bloco {
+      min-width: 0;
+    }
+
+    .etapa-titulo {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 650;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      text-wrap: balance;
+    }
+
+    .etapa-titulo .destaque-nome {
+      color: var(--teal-hi);
+      font-weight: 700;
+    }
+
+    .etapa-titulo .cientifico {
+      font-weight: 500;
+      color: var(--text-sec);
+      font-size: 18px;
+    }
+
+    .etapa-sub {
+      margin: 3px 0 0;
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--text-sec);
+      text-wrap: pretty;
+    }
+
+    /* Pílula de certeza pela origem */
+    .pill-certeza {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      color: var(--ok-text);
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill-certeza.is-manual {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: var(--teal-hi);
+    }
+
+    .pill-certeza.is-alerta {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .pill-certeza svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    /* =====================================================================
+       PASSO 2 — Conferir (ABERTO POR PADRÃO)
+       Grade 2 áreas: ~66% comparação fotográfica | ~34% top-3 candidatas
+       ===================================================================== */
+    .grade-conferir {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    /* Painel esquerdo: Comparação lado a lado Sua foto × Referência */
+    .painel-comparacao {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      min-width: 0;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+    }
+
+    .dupla-fotos {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .quadro-foto {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-height: 0;
+      min-width: 0;
+      margin: 0;
+    }
+
+    .quadro-moldura {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .quadro-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      outline: 1px solid var(--img-outline);
+      outline-offset: -1px;
+      transition-property: transform, opacity;
+      transition-duration: 240ms;
+      transition-timing-function: ease-out;
+    }
+
+    .quadro-img.is-usuario {
+      object-position: 64% 24%;
+    }
+
+    .quadro-img.is-referencia {
+      object-position: 72% 22%;
+      transform: scale(1.06);
+    }
+
+    .quadro-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      text-align: center;
+      background: var(--surface-alt);
+      color: var(--text-sec);
+    }
+
+    .quadro-placeholder[hidden] {
+      display: none;
+    }
+
+    .quadro-placeholder svg {
+      width: 44px;
+      height: 44px;
+      color: var(--text-muted);
+      opacity: 0.78;
+    }
+
+    .quadro-placeholder strong {
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .quadro-placeholder span {
+      font-size: 12.5px;
+      line-height: 1.4;
+      max-width: 240px;
+      text-wrap: pretty;
+    }
+
+    .btn-zoom {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      background: rgba(11, 18, 17, 0.72);
+      color: #EEF3F2;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition-property: background-color, border-color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-zoom:hover {
+      background: rgba(11, 18, 17, 0.92);
+      border-color: #6EE7D8;
+    }
+
+    .btn-zoom:active {
+      transform: scale(0.95);
+    }
+
+    .btn-zoom svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .quadro-legenda {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.3;
+      color: var(--text-sec);
+      padding-inline: 2px;
+      flex-shrink: 0;
+    }
+
+    .quadro-legenda strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .quadro-legenda-sec {
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Rodapé discreto da área de comparação (ações sutis Lens e Fonte) */
+    .comparacao-rodape {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .comparacao-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .comparacao-meta svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .comparacao-acoes {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-sutil {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-sec);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition-property: background-color, border-color, color;
+      transition-duration: 140ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-sutil:hover {
+      background: var(--surface-alt);
+      border-color: var(--border);
+      color: var(--teal-hi);
+    }
+
+    .btn-sutil svg {
+      width: 13.5px;
+      height: 13.5px;
+      flex-shrink: 0;
+    }
+
+    /* Painel direito: 3 cartões de candidatas (.cat-card) + busca manual */
+    .painel-candidatas {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .candidatas-bloco {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .secao-label-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding-inline: 2px;
+    }
+
+    .secao-label {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--text-sec);
+    }
+
+    .secao-contador {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cat-lista {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Estilo .cat-card do iBirder Stamps */
+    .cat-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 13px 14px 12px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+      transition-property: background-color, border-color, box-shadow, transform;
+      transition-duration: 160ms;
+      transition-timing-function: ease-out;
+    }
+
+    .cat-card:hover {
+      border-color: var(--border-ctrl);
+      background: var(--surface-alt);
+    }
+
+    .cat-card.is-selecionada {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      box-shadow: inset 3px 0 0 var(--teal), var(--shadow-card);
+    }
+
+    .cat-topo {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .cat-info {
+      min-width: 0;
+    }
+
+    .cat-nome-comum {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+      line-height: 1.25;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .cat-cientifico {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      font-style: italic;
+      color: var(--text-sec);
+      line-height: 1.3;
+    }
+
+    .cat-pct {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--text-sec);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .cat-card.is-selecionada .cat-pct {
+      color: var(--teal-hi);
+    }
+
+    /* Barra sutil de confiança */
+    .cat-barra {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--surface-elev);
+      overflow: hidden;
+    }
+
+    .cat-barra-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--border-ctrl);
+      transition-property: width, background-color;
+      transition-duration: 280ms;
+      transition-timing-function: ease-out;
+    }
+
+    .cat-card.is-selecionada .cat-barra-fill {
+      background: var(--teal);
+    }
+
+    .cat-rodape {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cat-origem {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .cat-card.is-selecionada .cat-origem {
+      color: var(--text-sec);
+    }
+
+    .btn-escolher {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border-ctrl);
+      background: transparent;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition-property: background-color, border-color, color, transform;
+      transition-duration: 140ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-escolher:hover {
+      background: var(--surface-elev);
+      border-color: var(--teal-hi);
+      color: var(--teal-hi);
+    }
+
+    .btn-escolher:active {
+      transform: scale(0.96);
+    }
+
+    .cat-card.is-selecionada .btn-escolher {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: var(--on-teal);
+    }
+
+    .cat-card.is-selecionada .btn-escolher:hover {
+      background: var(--teal-hi);
+      border-color: var(--teal-hi);
+      color: var(--on-teal);
+    }
+
+    .btn-escolher svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+    }
+
+    /* Campo discreto de busca manual */
+    .busca-manual-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .busca-label {
+      display: block;
+      margin: 0 0 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-sec);
+      padding-inline: 2px;
+    }
+
+    .busca-campo {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .busca-campo svg {
+      position: absolute;
+      left: 12px;
+      width: 15px;
+      height: 15px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .busca-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 48px 0 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border-ctrl);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      transition-property: border-color, background-color, box-shadow;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .busca-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .busca-input:hover {
+      border-color: var(--teal);
+    }
+
+    .busca-kbd {
+      position: absolute;
+      right: 10px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      pointer-events: none;
+      line-height: 1.3;
+    }
+
+    .busca-sugestoes {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(100% + 6px);
+      max-height: 220px;
+      overflow-y: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border-ctrl);
+      background: var(--surface);
+      box-shadow: var(--shadow-pop);
+      padding: 5px;
+      z-index: 20;
+    }
+
+    .busca-sugestoes[hidden] {
+      display: none;
+    }
+
+    .busca-opcao {
+      appearance: none;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .busca-opcao:hover,
+    .busca-opcao:focus-visible {
+      background: var(--teal-soft);
+    }
+
+    .busca-opcao span.cientifico {
+      font-size: 12px;
+      color: var(--text-sec);
+    }
+
+    /* =====================================================================
+       PASSO 1 — Escolher Foto (Dropzone à esquerda + grade das 5 fotos à direita)
+       ===================================================================== */
+    .grade-foto {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(300px, 0.85fr) minmax(0, 1.35fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .dropzone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 28px 24px;
+      border-radius: 14px;
+      border: 1.5px dashed var(--border-ctrl);
+      background: var(--surface);
+      text-align: center;
+      transition-property: background-color, border-color, box-shadow;
+      transition-duration: 160ms;
+      transition-timing-function: ease-out;
+    }
+
+    .dropzone.is-drag-over {
+      background: var(--teal-soft);
+      border-color: var(--teal-hi);
+      box-shadow: 0 0 0 3px rgba(59, 184, 168, 0.22);
+    }
+
+    .dropzone-icone {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      background: var(--teal-soft);
+      border: 1px solid var(--teal);
+      color: var(--teal-hi);
+    }
+
+    .dropzone-icone svg {
+      width: 26px;
+      height: 26px;
+    }
+
+    .dropzone-titulo {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 650;
+      color: var(--text);
+      text-wrap: balance;
+    }
+
+    .dropzone-desc {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text-sec);
+      max-width: 280px;
+      text-wrap: pretty;
+    }
+
+    .dropzone-acoes {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      max-width: 240px;
+      margin-top: 4px;
+    }
+
+    .painel-fila {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+      padding: 16px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+    }
+
+    .fila-grade {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-rows: minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    .fila-card {
+      appearance: none;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      text-align: left;
+      cursor: pointer;
+      min-height: 0;
+      transition-property: border-color, background-color, transform, box-shadow;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .fila-card:hover {
+      border-color: var(--teal-hi);
+      transform: translateY(-1px);
+    }
+
+    .fila-card:active {
+      transform: scale(0.985);
+    }
+
+    .fila-card.is-ativa {
+      border: 2px solid var(--teal);
+      background: var(--teal-soft);
+      box-shadow: var(--shadow-card);
+    }
+
+    .fila-thumb-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .fila-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 62% 24%;
+      outline: 1px solid var(--img-outline);
+      outline-offset: -1px;
+    }
+
+    .fila-status {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.2;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .fila-status.is-ativa {
+      background: rgba(11, 18, 17, 0.84);
+      color: #6EE7D8;
+      border: 1px solid #3BB8A8;
+    }
+
+    .fila-status.is-gravada {
+      background: rgba(19, 49, 42, 0.90);
+      color: #6EE7D8;
+      border: 1px solid #3BB8A8;
+    }
+
+    .fila-status.is-pendente {
+      background: rgba(11, 18, 17, 0.78);
+      color: #EEF3F2;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+
+    .fila-info {
+      padding: 8px 10px;
+      flex-shrink: 0;
+    }
+
+    .fila-nome {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .fila-arq {
+      margin: 2px 0 0;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fila-nota {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    /* =====================================================================
+       PASSO 3 — Conhecer (Editorial limpo em 2 colunas)
+       ===================================================================== */
+    .grade-conhecer {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(380px, 0.95fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .col-editorial,
+    .col-campo {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .card-info {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-info-flex {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 18px 20px 14px;
+    }
+
+    .card-subtitulo {
+      margin: 0 0 6px;
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: 0.02em;
+      color: var(--teal-hi);
+      text-transform: uppercase;
+    }
+
+    .texto-bio {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.56;
+      color: var(--text);
+      text-wrap: pretty;
+    }
+
+    .texto-etimologia {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.52;
+      color: var(--text-sec);
+      text-wrap: pretty;
+    }
+
+    .habitat-grade {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .habitat-item {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .habitat-chave {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .habitat-valor {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    /* Taxonomia em grade 4 colunas */
+    .taxo-grade {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .taxo-celula {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .taxo-chave {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .taxo-valor {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Badges de conservação */
+    .conservacao-linha {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge-cons {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-sec);
+    }
+
+    .badge-cons.is-nt {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .badge-cons strong {
+      font-weight: 700;
+    }
+
+    /* Links rápidos */
+    .links-rapidos {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+
+    .chip-link {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-ctrl);
+      background: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition-property: background-color, border-color, color;
+      transition-duration: 140ms;
+      transition-timing-function: ease-out;
+    }
+
+    .chip-link:hover {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: var(--teal-hi);
+    }
+
+    .chip-link svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    /* Card do mapa vetorial offline (NUNCA invertido no escuro!) */
+    .card-mapa {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+    }
+
+    .mapa-viewport {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #DCE7DA;
+      /* Proteção explícita: tiles e base cartográfica nunca sofrem inversão */
+      filter: none;
+    }
+
+    .mapa-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .mapa-pino-img {
+      position: absolute;
+      left: 58%;
+      top: 48%;
+      width: 34px;
+      height: 44px;
+      transform: translate(-50%, -92%);
+      pointer-events: none;
+      filter: drop-shadow(0 3px 4px rgba(17, 24, 39, 0.35));
+    }
+
+    .mapa-rodape {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-sec);
+      padding-inline: 2px;
+      flex-shrink: 0;
+    }
+
+    .mapa-rodape strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Player de vocalizações */
+    .card-audio {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+      flex-shrink: 0;
+    }
+
+    .audio-topo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .audio-abas {
+      display: inline-flex;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .audio-aba {
+      appearance: none;
+      height: 26px;
+      padding: 0 9px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-sec);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition-property: background-color, color;
+      transition-duration: 140ms;
+      transition-timing-function: ease-out;
+    }
+
+    .audio-aba:hover {
+      color: var(--text);
+    }
+
+    .audio-aba.is-ativa {
+      background: var(--teal);
+      color: var(--on-teal);
+    }
+
+    .audio-controles {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-play {
+      appearance: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--teal);
+      color: var(--on-teal);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition-property: background-color, transform;
+      transition-duration: 140ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-play:hover {
+      background: var(--teal-hi);
+    }
+
+    .btn-play:active {
+      transform: scale(0.95);
+    }
+
+    .btn-play svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .btn-play svg.is-play {
+      /* Compensação óptica horizontal para triângulo de reprodução */
+      transform: translateX(1.5px);
+    }
+
+    .audio-onda {
+      flex: 1;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .onda-barra {
+      flex: 1;
+      border-radius: 999px;
+      background: var(--border-ctrl);
+      opacity: 0.65;
+      transition-property: background-color, opacity;
+      transition-duration: 120ms;
+      transition-timing-function: ease-out;
+    }
+
+    .onda-barra.is-tocada {
+      background: var(--teal);
+      opacity: 1;
+    }
+
+    .audio-tempo {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sec);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .audio-meta {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* =====================================================================
+       PASSO 4 — Gravar e publicar
+       ===================================================================== */
+    .gravar-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 20px;
+      max-width: 1040px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .resumo-card {
+      display: grid;
+      grid-template-columns: 160px minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: center;
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+    }
+
+    .resumo-thumb-wrap {
+      width: 160px;
+      height: 112px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .resumo-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 64% 24%;
+      outline: 1px solid var(--img-outline);
+      outline-offset: -1px;
+    }
+
+    .resumo-dados {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .resumo-especie {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--text);
+    }
+
+    .resumo-cientifico {
+      font-size: 14px;
+      font-style: italic;
+      font-weight: 500;
+      color: var(--text-sec);
+      margin-left: 6px;
+    }
+
+    .resumo-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      font-size: 12.5px;
+      color: var(--text-sec);
+    }
+
+    .resumo-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .resumo-chip svg {
+      width: 13.5px;
+      height: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .acoes-grade {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .acao-destino {
+      appearance: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 20px 18px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      box-shadow: var(--shadow-card);
+      transition-property: background-color, border-color, transform, box-shadow;
+      transition-duration: 160ms;
+      transition-timing-function: ease-out;
+    }
+
+    .acao-destino:hover {
+      border-color: var(--teal-hi);
+      background: var(--surface-alt);
+      transform: translateY(-2px);
+    }
+
+    .acao-destino:active {
+      transform: scale(0.985);
+    }
+
+    .acao-destino.is-primario {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: var(--on-teal);
+    }
+
+    .acao-destino.is-primario:hover {
+      background: var(--teal-hi);
+      border-color: var(--teal-hi);
+      color: var(--on-teal);
+    }
+
+    .acao-destino-icone {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: var(--teal-soft);
+      color: var(--teal-hi);
+      border: 1px solid var(--border);
+    }
+
+    .acao-destino.is-primario .acao-destino-icone {
+      background: rgba(7, 20, 18, 0.14);
+      border-color: rgba(7, 20, 18, 0.18);
+      color: var(--on-teal);
+    }
+
+    html[data-tema="claro"] .acao-destino.is-primario .acao-destino-icone {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .acao-destino-icone svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .acao-destino-titulo {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: inherit;
+    }
+
+    .acao-destino-desc {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text-sec);
+      text-wrap: pretty;
+    }
+
+    .acao-destino.is-primario .acao-destino-desc {
+      color: inherit;
+      opacity: 0.88;
+    }
+
+    .acao-destino-cta {
+      margin-top: auto;
+      padding-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--teal-hi);
+    }
+
+    .acao-destino.is-primario .acao-destino-cta {
+      color: inherit;
+    }
+
+    .gravar-extra {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-top: 4px;
+    }
+
+    .gravar-nota {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* =====================================================================
+       Botões padrão
+       ===================================================================== */
+    .btn-primario {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 9px;
+      border: 1px solid var(--teal);
+      background: var(--teal);
+      color: var(--on-teal);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition-property: background-color, border-color, transform, box-shadow;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-primario:hover {
+      background: var(--teal-hi);
+      border-color: var(--teal-hi);
+    }
+
+    .btn-primario:active {
+      transform: scale(0.975);
+    }
+
+    .btn-primario svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .btn-secundario {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border-ctrl);
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition-property: background-color, border-color, color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-secundario:hover {
+      background: var(--surface-alt);
+      border-color: var(--teal-hi);
+      color: var(--teal-hi);
+    }
+
+    .btn-secundario:active {
+      transform: scale(0.975);
+    }
+
+    .btn-secundario svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    /* =====================================================================
+       Rodapé limpo (56px)
+       ===================================================================== */
+    .rodape {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 16px;
+      height: 56px;
+      padding: 0 20px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      z-index: 10;
+    }
+
+    .rodape-progresso {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      min-width: 0;
+      font-size: 13px;
+      color: var(--text-sec);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .rodape-progresso strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .progresso-trilha {
+      width: 96px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--surface-elev);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .progresso-fill {
+      height: 100%;
+      width: 40%;
+      border-radius: 999px;
+      background: var(--teal);
+      transition-property: width;
+      transition-duration: 240ms;
+      transition-timing-function: ease-out;
+    }
+
+    .rodape-dir {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* =====================================================================
+       Modal de zoom da foto
+       ===================================================================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: grid;
+      place-items: center;
+      padding: 28px;
+      background: var(--scrim-modal);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .modal-overlay[hidden] {
+      display: none;
+    }
+
+    .modal-caixa {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: min(980px, 92vw);
+      max-height: 90vh;
+      padding: 14px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border-ctrl);
+      box-shadow: var(--shadow-pop);
+    }
+
+    .modal-topo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .modal-titulo {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .modal-img {
+      max-width: 100%;
+      max-height: calc(90vh - 96px);
+      border-radius: 10px;
+      object-fit: contain;
+      background: var(--bg);
+    }
+
+    /* =====================================================================
+       Toast discreto e acessível (role="status" apenas em .toast-corpo)
+       ===================================================================== */
+    .toast-regiao {
+      position: fixed;
+      bottom: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      width: min(410px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 11px 12px 11px 14px;
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-ctrl);
+      border-left: 3px solid var(--teal);
+      box-shadow: var(--shadow-pop);
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+      transition-property: opacity, transform;
+      transition-duration: 180ms;
+      transition-timing-function: ease-out;
+    }
+
+    .toast.is-visivel {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .toast[hidden] {
+      display: none;
+    }
+
+    .toast-corpo {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .toast-titulo {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 650;
+      line-height: 1.3;
+      color: var(--text);
+    }
+
+    .toast-msg {
+      margin: 2px 0 0;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text-sec);
+      text-wrap: pretty;
+    }
+
+    .toast-fechar {
+      appearance: none;
+      width: 30px;
+      height: 30px;
+      margin: -2px -2px 0 0;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-sec);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition-property: background-color, color;
+      transition-duration: 140ms;
+      transition-timing-function: ease-out;
+    }
+
+    .toast-fechar:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    /* =====================================================================
+       Preferência de movimento reduzido
+       ===================================================================== */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+      }
+
+      .btn-inicio:active,
+      .passo-btn:active,
+      .btn-topo:active,
+      .btn-zoom:active,
+      .btn-escolher:active,
+      .fila-card:hover,
+      .fila-card:active,
+      .btn-play:active,
+      .acao-destino:hover,
+      .acao-destino:active,
+      .btn-primario:active,
+      .btn-secundario:active {
+        transform: none !important;
+      }
+    }
+
+    /* =====================================================================
+       Ajuste defensivo apenas abaixo de 1080px
+       ===================================================================== */
+    @media (max-width: 1080px) {
+      body {
+        overflow-y: auto;
+      }
+      .app-shell {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+      }
+      .topo {
+        grid-template-columns: auto auto;
+        height: auto;
+        padding: 10px 16px;
+        flex-wrap: wrap;
+      }
+      .stepper {
+        grid-column: 1 / -1;
+        order: 3;
+        overflow-x: auto;
+      }
+      .grade-conferir,
+      .grade-foto,
+      .grade-conhecer,
+      .acoes-grade {
+        grid-template-columns: 1fr;
+      }
+      .quadro-moldura {
+        min-height: 260px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- =================================================================
+         Topo integrado (56px): ← Início + Marca + Stepper 4 passos + Tema + Config
+         ================================================================= -->
+    <header class="topo">
+      <div class="topo-esq">
+        <a class="btn-inicio" href="./mockup_a2_lateral.html" title="Voltar para a Tela Inicial">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+          <span>Início</span>
+        </a>
+        <span class="topo-divisor" aria-hidden="true"></span>
+        <a class="marca-link" href="./mockup_a2_lateral.html" aria-label="iBirder — ir para a tela inicial">
+          <img
+            id="logo-marca"
+            class="marca-logo"
+            src="../../assets/marca/ibirder_lockup_horizontal_1cor_branco.svg"
+            alt="iBirder"
+            width="160"
+            height="43"
+          >
+        </a>
+      </div>
+
+      <nav class="stepper" aria-label="Etapas da identificação">
+        <ol class="stepper-lista">
+          <li class="stepper-item">
+            <button type="button" class="passo-btn is-feito" data-ir-passo="1" aria-label="Etapa 1: Foto (concluída)">
+              <span class="passo-num" aria-hidden="true"></span>
+              <span>Foto</span>
+            </button>
+          </li>
+          <li class="stepper-item" aria-hidden="true">
+            <span class="stepper-conector is-feito" data-conector="1"></span>
+          </li>
+          <li class="stepper-item">
+            <button type="button" class="passo-btn is-ativo" data-ir-passo="2" aria-current="step" aria-label="Etapa 2: Conferir (etapa atual)">
+              <span class="passo-num" aria-hidden="true">2</span>
+              <span>Conferir</span>
+            </button>
+          </li>
+          <li class="stepper-item" aria-hidden="true">
+            <span class="stepper-conector" data-conector="2"></span>
+          </li>
+          <li class="stepper-item">
+            <button type="button" class="passo-btn" data-ir-passo="3" aria-label="Etapa 3: Conhecer">
+              <span class="passo-num" aria-hidden="true">3</span>
+              <span>Conhecer</span>
+            </button>
+          </li>
+          <li class="stepper-item" aria-hidden="true">
+            <span class="stepper-conector" data-conector="3"></span>
+          </li>
+          <li class="stepper-item">
+            <button type="button" class="passo-btn" data-ir-passo="4" aria-label="Etapa 4: Gravar">
+              <span class="passo-num" aria-hidden="true">4</span>
+              <span>Gravar</span>
+            </button>
+          </li>
+        </ol>
+      </nav>
+
+      <div class="topo-dir">
+        <button type="button" id="btn-tema" class="btn-topo" aria-label="Alternar para modo claro" title="Alternar entre modo escuro e modo claro">
+          <svg id="icone-tema" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
+          <span id="texto-tema">Claro</span>
+        </button>
+        <button type="button" id="btn-config" class="btn-topo btn-topo-icone" aria-label="Configurações" title="Configurações do aplicativo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- =================================================================
+         Palco principal (4 etapas)
+         ================================================================= -->
+    <main class="palco">
+      <!-- ===============================================================
+           PASSO 1 — Foto (Dropzone à esquerda + grade das 5 fotos à direita)
+           =============================================================== -->
+      <section id="passo-1" class="etapa" aria-labelledby="titulo-p1" hidden>
+        <div class="etapa-cabecalho">
+          <div class="etapa-titulo-bloco">
+            <h1 id="titulo-p1" class="etapa-titulo">Escolha a foto da pasta</h1>
+            <p class="etapa-sub">Selecione uma imagem na fila ou arraste novas fotos para identificar em sequência.</p>
+          </div>
+          <span class="pill-certeza is-manual num">5 fotos na pasta · 1 gravada</span>
+        </div>
+
+        <div class="grade-foto">
+          <div id="dropzone" class="dropzone" role="region" aria-label="Área para soltar fotos ou pastas">
+            <div class="dropzone-icone" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 16V4"/>
+                <path d="m7 9 5-5 5 5"/>
+                <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+              </svg>
+            </div>
+            <h2 class="dropzone-titulo">Solte uma foto ou pasta aqui</h2>
+            <p class="dropzone-desc">O iBirder organiza a fila automaticamente e guarda seu progresso enquanto você confere cada ave.</p>
+            <div class="dropzone-acoes">
+              <button type="button" id="btn-selecionar-pasta" class="btn-primario">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>
+                </svg>
+                <span>Selecionar pasta ou fotos</span>
+              </button>
+              <button type="button" id="btn-abrir-busca-p1" class="btn-secundario">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"/>
+                  <path d="m20 20-3.5-3.5"/>
+                </svg>
+                <span>Buscar espécie manualmente</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="painel-fila">
+            <div class="secao-label-row">
+              <h2 class="secao-label">Fotos desta pasta</h2>
+              <span class="secao-contador num">Clique para abrir</span>
+            </div>
+            <div id="fila-grade" class="fila-grade" role="list"></div>
+            <p class="fila-nota">Nota de protótipo offline: apenas os dados de Gralha-azul (IMG_4821.JPG) estão completos; as demais miniaturas ilustram a fila.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           PASSO 2 — Conferir (ABERTO POR PADRÃO)
+           =============================================================== -->
+      <section id="passo-2" class="etapa" aria-labelledby="titulo-p2">
+        <div class="etapa-cabecalho">
+          <div class="etapa-titulo-bloco">
+            <h1 id="titulo-p2" class="etapa-titulo">
+              <span id="cab-prefixo">A nuvem confirmou:</span>
+              <span id="cab-comum" class="destaque-nome">Gralha-azul</span>
+              <span id="cab-cientifico" class="cientifico">(Cyanocorax caeruleus)</span>
+            </h1>
+          </div>
+          <span id="pill-certeza-p2" class="pill-certeza" title="Confirmação pela nuvem; detalhes do modelo ficam nas configurações avançadas.">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 6 9 17l-5-5"/>
+            </svg>
+            <span id="pill-certeza-texto">94% · Confirmada pela nuvem</span>
+          </span>
+        </div>
+
+        <div class="grade-conferir">
+          <!-- Área esquerda (~66%): Comparação fotográfica Sua foto × Referência -->
+          <div class="painel-comparacao">
+            <div class="dupla-fotos">
+              <figure class="quadro-foto">
+                <div class="quadro-moldura">
+                  <img
+                    id="img-sua-foto"
+                    class="quadro-img is-usuario"
+                    src="../../assets/stamps_capas/gralha.webp"
+                    alt="Sua foto IMG_4821.JPG mostrando uma gralha-azul pousada em um galho"
+                  >
+                  <button type="button" id="btn-zoom" class="btn-zoom" aria-label="Ampliar sua foto em tela cheia" title="Ampliar foto">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+                    </svg>
+                  </button>
+                </div>
+                <figcaption class="quadro-legenda">
+                  <strong>Sua foto</strong>
+                  <span id="legenda-sua-foto" class="quadro-legenda-sec num">IMG_4821.JPG</span>
+                </figcaption>
+              </figure>
+
+              <figure class="quadro-foto">
+                <div class="quadro-moldura">
+                  <img
+                    id="img-referencia"
+                    class="quadro-img is-referencia"
+                    src="../../assets/stamps_capas/gralha.webp"
+                    alt="Imagem de referência local de Gralha-azul, destaque na plumagem da cabeça e dorso"
+                  >
+                  <div id="ref-placeholder" class="quadro-placeholder" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M16 7h.01M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"/>
+                      <path d="m20 7 2 .5-2 .5M10 18v3M14 17.75V21"/>
+                      <path d="M7 18a6 6 0 0 0 3.84-10.61"/>
+                    </svg>
+                    <strong id="ref-placeholder-titulo">Sem imagem local</strong>
+                    <span>No aplicativo conectado, a foto de referência desta candidata aparece aqui para comparação direta.</span>
+                  </div>
+                </div>
+                <figcaption class="quadro-legenda">
+                  <strong>Referência</strong>
+                  <span id="legenda-referencia" class="quadro-legenda-sec">Gralha-azul · prévia local</span>
+                </figcaption>
+              </figure>
+            </div>
+
+            <div class="comparacao-rodape">
+              <div class="comparacao-meta">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/>
+                  <circle cx="12" cy="10" r="3"/>
+                </svg>
+                <span id="comparacao-meta-texto">Canela, RS · Mata Atlântica · Família Corvidae</span>
+              </div>
+              <div class="comparacao-acoes">
+                <button type="button" id="btn-lens" class="btn-sutil">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"/>
+                    <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
+                  </svg>
+                  <span>Google Lens</span>
+                </button>
+                <button type="button" id="btn-fonte" class="btn-sutil">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                    <path d="M15 3h6v6M10 14 21 3"/>
+                  </svg>
+                  <span>Fonte da referência</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Área direita (~34%, 360px): Top-3 candidatas + busca manual -->
+          <aside class="painel-candidatas" aria-label="Espécies candidatas">
+            <div class="candidatas-bloco">
+              <div class="secao-label-row">
+                <h2 class="secao-label">Candidatas sugeridas</h2>
+                <span class="secao-contador num">3 opções</span>
+              </div>
+              <div id="cat-lista" class="cat-lista"></div>
+            </div>
+
+            <div class="busca-manual-wrap">
+              <label for="busca-especie" class="busca-label">Não é nenhuma? Buscar espécie</label>
+              <div class="busca-campo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"/>
+                  <path d="m20 20-3.5-3.5"/>
+                </svg>
+                <input
+                  id="busca-especie"
+                  class="busca-input"
+                  type="search"
+                  placeholder="Digite o nome comum ou científico..."
+                  autocomplete="off"
+                  role="combobox"
+                  aria-expanded="false"
+                  aria-controls="busca-sugestoes"
+                  aria-autocomplete="list"
+                >
+                <span class="busca-kbd" aria-hidden="true">Ctrl+K</span>
+              </div>
+              <div id="busca-sugestoes" class="busca-sugestoes" role="listbox" aria-label="Sugestões de espécies" hidden></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           PASSO 3 — Conhecer (Editorial limpo em 2 colunas)
+           =============================================================== -->
+      <section id="passo-3" class="etapa" aria-labelledby="titulo-p3" hidden>
+        <div class="etapa-cabecalho">
+          <div class="etapa-titulo-bloco">
+            <h1 id="titulo-p3" class="etapa-titulo">
+              <span id="p3-comum" class="destaque-nome">Gralha-azul</span>
+              <span id="p3-cientifico" class="cientifico">(Cyanocorax caeruleus · Azure Jay)</span>
+            </h1>
+            <p class="etapa-sub">Informações biológicas, conservação, localização e vocalizações para conferir antes de gravar.</p>
+          </div>
+          <span class="pill-certeza num">94% · Confirmada pela nuvem</span>
+        </div>
+
+        <div class="grade-conhecer">
+          <!-- Coluna esquerda: descrição, etimologia, taxonomia, conservação e links -->
+          <div class="col-editorial">
+            <div class="card-info card-info-flex">
+              <div>
+                <h2 class="card-subtitulo">Sobre a espécie</h2>
+                <p class="texto-bio">
+                  Ave florestal de porte robusto e plumagem azul-intensa com cabeça, pescoço e peito negros. Vive em bandos sociais na Mata Atlântica, com forte associação às florestas de araucária do Sul do Brasil, onde desempenha papel essencial na dispersão de pinhões ao enterrar sementes no solo.
+                </p>
+              </div>
+
+              <div>
+                <h2 class="card-subtitulo">Etimologia</h2>
+                <p class="texto-etimologia">
+                  <em class="cientifico">Cyanocorax</em> vem do grego <em>kyanos</em> (azul-escuro) e <em>korax</em> (corvo). O epíteto <em class="cientifico">caeruleus</em> vem do latim e significa azul celeste, em referência à coloração viva das costas e asas.
+                </p>
+              </div>
+
+              <div>
+                <h2 class="card-subtitulo">Taxonomia</h2>
+                <div class="taxo-grade">
+                  <div class="taxo-celula">
+                    <span class="taxo-chave">Ordem</span>
+                    <span class="taxo-valor">Passeriformes</span>
+                  </div>
+                  <div class="taxo-celula">
+                    <span class="taxo-chave">Família</span>
+                    <span class="taxo-valor">Corvidae</span>
+                  </div>
+                  <div class="taxo-celula">
+                    <span class="taxo-chave">Gênero</span>
+                    <span class="taxo-valor cientifico">Cyanocorax</span>
+                  </div>
+                  <div class="taxo-celula">
+                    <span class="taxo-chave">Espécie</span>
+                    <span class="taxo-valor cientifico">C. caeruleus</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h2 class="card-subtitulo">Habitat e ocorrência</h2>
+                <div class="habitat-grade">
+                  <div class="habitat-item">
+                    <span class="habitat-chave">Bioma do registro</span>
+                    <span class="habitat-valor">Mata Atlântica</span>
+                  </div>
+                  <div class="habitat-item">
+                    <span class="habitat-chave">Ambiente típico</span>
+                    <span class="habitat-valor">Florestas úmidas e matas de araucária</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h2 class="card-subtitulo">Estado de conservação</h2>
+                <div class="conservacao-linha">
+                  <span class="badge-cons is-nt" title="Avaliação nacional do Ministério do Meio Ambiente">
+                    <strong>MMA</strong> NT · Quase ameaçada
+                  </span>
+                  <span class="badge-cons is-nt" title="Lista Vermelha da União Internacional para a Conservação da Natureza">
+                    <strong>IUCN</strong> NT · Quase ameaçada
+                  </span>
+                  <span class="badge-cons" title="Convenção sobre o Comércio Internacional das Espécies da Fauna e Flora Selvagens">
+                    <strong>CITES</strong> Não listada
+                  </span>
+                </div>
+              </div>
+
+              <div class="links-rapidos" aria-label="Links externos sobre a espécie">
+                <button type="button" class="chip-link" data-link-externo="WikiAves">
+                  <span>WikiAves</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>
+                  </svg>
+                </button>
+                <button type="button" class="chip-link" data-link-externo="eBird">
+                  <span>eBird</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>
+                  </svg>
+                </button>
+                <button type="button" class="chip-link" data-link-externo="Google">
+                  <span>Google</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Coluna direita: Mapa vetorial offline + Player de vocalizações -->
+          <div class="col-campo">
+            <div class="card-mapa">
+              <div class="mapa-viewport" aria-label="Mapa ilustrativo offline de Canela, Rio Grande do Sul, bioma Mata Atlântica">
+                <svg class="mapa-svg" viewBox="0 0 480 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <!-- Base cartográfica natural (sem inversão no modo escuro) -->
+                  <rect width="480" height="280" fill="#E3E8DC"/>
+                  <!-- Mancha de Mata Atlântica -->
+                  <path d="M150 -10 C220 20, 290 0, 390 25 C460 45, 495 95, 490 200 C485 265, 410 295, 320 285 C250 278, 185 260, 145 210 C110 165, 105 90, 128 40 Z" fill="#C4DEC0"/>
+                  <path d="M210 30 C285 22, 360 48, 415 95 C448 125, 455 190, 415 232 C372 272, 295 262, 240 225 C195 195, 178 135, 192 85 Z" fill="#B1D3AC" opacity="0.85"/>
+                  <!-- Curvas de nível suaves -->
+                  <path d="M-10 90 Q120 55 240 105 T490 80" fill="none" stroke="#9CBFA0" stroke-width="1.2" opacity="0.6"/>
+                  <path d="M-10 175 Q140 140 270 185 T495 160" fill="none" stroke="#9CBFA0" stroke-width="1.2" opacity="0.6"/>
+                  <!-- Rio sinuoso -->
+                  <path d="M-10 215 C65 195, 110 235, 175 210 C235 186, 265 245, 345 225 C405 210, 445 240, 495 220" fill="none" stroke="#7FB4D3" stroke-width="4.5" stroke-linecap="round"/>
+                  <path d="M315 -10 C305 55, 340 90, 325 145 C312 190, 340 205, 345 225" fill="none" stroke="#7FB4D3" stroke-width="2.4" stroke-linecap="round"/>
+                  <!-- Rodovias principais -->
+                  <path d="M-10 142 L155 138 L255 128 L315 136 L490 112" fill="none" stroke="#F6E6A8" stroke-width="4.5"/>
+                  <path d="M-10 142 L155 138 L255 128 L315 136 L490 112" fill="none" stroke="#C8AE55" stroke-width="1"/>
+                  <path d="M255 128 L278 290" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+                  <path d="M255 128 L215 -10" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+                  <!-- Áreas urbanas discretas -->
+                  <rect x="195" y="122" width="22" height="14" rx="3" fill="#D9CFC1" stroke="#A69A8A" stroke-width="0.8"/>
+                  <rect x="266" y="124" width="26" height="16" rx="3" fill="#D9CFC1" stroke="#A69A8A" stroke-width="0.8"/>
+                  <!-- Rótulos cartográficos -->
+                  <text x="166" y="114" font-family="Figtree, Segoe UI, sans-serif" font-size="11.5" font-weight="600" fill="#374151">Gramado</text>
+                  <text x="297" y="148" font-family="Figtree, Segoe UI, sans-serif" font-size="12.5" font-weight="700" fill="#1F2937">Canela, RS</text>
+                  <text x="348" y="84" font-family="Figtree, Segoe UI, sans-serif" font-size="10.5" font-weight="600" fill="#2A5B36" letter-spacing="0.06em">MATA ATLÂNTICA</text>
+                  <rect x="92" y="131" width="44" height="15" rx="3" fill="#FFFFFF" stroke="#B79E4B" stroke-width="0.8"/>
+                  <text x="114" y="142" text-anchor="middle" font-family="Figtree, Segoe UI, sans-serif" font-size="9" font-weight="700" fill="#5A4A18">RS-235</text>
+                  <!-- Escala gráfica -->
+                  <line x1="20" y1="258" x2="80" y2="258" stroke="#374151" stroke-width="2"/>
+                  <line x1="20" y1="253" x2="20" y2="262" stroke="#374151" stroke-width="1.5"/>
+                  <line x1="80" y1="253" x2="80" y2="262" stroke="#374151" stroke-width="1.5"/>
+                  <text x="50" y="250" text-anchor="middle" font-family="Figtree, Segoe UI, sans-serif" font-size="9.5" font-weight="600" fill="#374151">5 km</text>
+                </svg>
+                <img class="mapa-pino-img" src="../../assets/marca/ibirder_pino_mapa.svg" alt="Local do registro em Canela, RS">
+              </div>
+              <div class="mapa-rodape">
+                <span><strong>Canela, RS</strong> · Mata Atlântica</span>
+                <span class="num">29°21'S · 50°48'O · mapa offline</span>
+              </div>
+            </div>
+
+            <div class="card-audio">
+              <div class="audio-topo">
+                <h2 class="card-subtitulo" style="margin: 0;">Vocalizações</h2>
+                <div class="audio-abas" role="tablist" aria-label="Gravações disponíveis">
+                  <button type="button" class="audio-aba is-ativa" role="tab" aria-selected="true" data-faixa="0">Canto social</button>
+                  <button type="button" class="audio-aba" role="tab" aria-selected="false" data-faixa="1">Alerta</button>
+                </div>
+              </div>
+              <div class="audio-controles">
+                <button type="button" id="btn-play" class="btn-play" aria-label="Tocar gravação Canto social">
+                  <svg id="icone-play" class="is-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"></svg>
+                </button>
+                <div id="audio-onda" class="audio-onda" aria-hidden="true"></div>
+                <span id="audio-tempo" class="audio-tempo num">0:00 / 0:18</span>
+              </div>
+              <p id="audio-meta" class="audio-meta">Gravação ilustrativa offline · Canto social em bando (0:18)</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           PASSO 4 — Gravar e publicar
+           =============================================================== -->
+      <section id="passo-4" class="etapa" aria-labelledby="titulo-p4" hidden>
+        <div class="etapa-cabecalho">
+          <div class="etapa-titulo-bloco">
+            <h1 id="titulo-p4" class="etapa-titulo">Tudo pronto para gravar e publicar</h1>
+            <p class="etapa-sub">Confira o resumo abaixo e salve os dados diretamente na sua fotografia antes de seguir para a próxima.</p>
+          </div>
+          <span id="pill-status-p4" class="pill-certeza is-manual">Pronta para gravar</span>
+        </div>
+
+        <div class="gravar-wrap">
+          <div class="resumo-card">
+            <div class="resumo-thumb-wrap">
+              <img
+                id="resumo-thumb"
+                class="resumo-thumb"
+                src="../../assets/stamps_capas/gralha.webp"
+                alt="Miniatura da foto selecionada para gravação"
+              >
+            </div>
+            <div class="resumo-dados">
+              <p class="resumo-especie">
+                <span id="resumo-comum">Gralha-azul</span>
+                <span id="resumo-cientifico" class="resumo-cientifico">Cyanocorax caeruleus</span>
+              </p>
+              <div class="resumo-chips">
+                <span class="resumo-chip num">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="2"/>
+                    <circle cx="9" cy="10" r="1.6"/>
+                    <path d="m21 15-4.5-4.5L7 20"/>
+                  </svg>
+                  <span id="resumo-arquivo">IMG_4821.JPG</span>
+                </span>
+                <span class="resumo-chip">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/>
+                    <circle cx="12" cy="10" r="3"/>
+                  </svg>
+                  <span>Canela, RS · Mata Atlântica</span>
+                </span>
+                <span class="resumo-chip">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>
+                  </svg>
+                  <span>MMA NT · IUCN NT</span>
+                </span>
+              </div>
+            </div>
+            <span id="resumo-certeza" class="pill-certeza num">94% · Confirmada pela nuvem</span>
+          </div>
+
+          <div class="acoes-grade">
+            <button type="button" id="btn-acao-gravar" class="acao-destino is-primario">
+              <span class="acao-destino-icone" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/>
+                  <path d="M17 21v-8H7v8M7 3v5h8"/>
+                </svg>
+              </span>
+              <h2 class="acao-destino-titulo">Gravar dados na foto</h2>
+              <p class="acao-destino-desc">Salva nome comum, nome científico, taxonomia e local diretamente no arquivo de imagem.</p>
+              <span id="cta-gravar-texto" class="acao-destino-cta">Gravar agora</span>
+            </button>
+
+            <button type="button" id="btn-acao-stamps" class="acao-destino">
+              <span class="acao-destino-icone" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 2"/>
+                  <path d="m8 15 3-3 2.5 2.5L16 12l3 3"/>
+                  <circle cx="9" cy="9" r="1.5"/>
+                </svg>
+              </span>
+              <h2 class="acao-destino-titulo">Publicar iBirder Stamps</h2>
+              <p class="acao-destino-desc">Adiciona esta fotografia à sua coleção de selos. A localização exata de espécies sensíveis é protegida.</p>
+              <span class="acao-destino-cta">Enviar para coleção ›</span>
+            </button>
+          </div>
+
+          <div class="gravar-extra">
+            <p class="gravar-nota">Você pode gravar agora e decidir se deseja publicar depois.</p>
+            <button type="button" id="btn-nova-id" class="btn-secundario">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              <span>Nova identificação</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =================================================================
+         Rodapé limpo (56px)
+         ================================================================= -->
+    <footer class="rodape">
+      <div>
+        <button type="button" id="btn-voltar" class="btn-secundario">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+          <span>Voltar</span>
+        </button>
+      </div>
+
+      <div class="rodape-progresso" aria-live="polite">
+        <span id="progresso-texto"><strong>Foto 2 de 5</strong> · IMG_4821.JPG</span>
+        <span class="progresso-trilha" aria-hidden="true">
+          <span id="progresso-fill" class="progresso-fill"></span>
+        </span>
+      </div>
+
+      <div class="rodape-dir">
+        <button type="button" id="btn-pular" class="btn-secundario" title="Pular para a próxima foto (Alt+P)">
+          <span>Pular</span>
+        </button>
+        <button type="button" id="btn-avancar" class="btn-primario">
+          <span id="btn-avancar-texto">Confirmar e seguir ›</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modal de Zoom acessível -->
+  <div id="modal-zoom" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-zoom-titulo" hidden>
+    <div class="modal-caixa">
+      <div class="modal-topo">
+        <h2 id="modal-zoom-titulo" class="modal-titulo">IMG_4821.JPG — Gralha-azul</h2>
+        <button type="button" id="btn-fechar-zoom" class="btn-secundario" aria-label="Fechar visualização ampliada">Fechar (Esc)</button>
+      </div>
+      <img id="modal-zoom-img" class="modal-img" src="../../assets/stamps_capas/gralha.webp" alt="Visualização ampliada de IMG_4821.JPG">
+    </div>
+  </div>
+
+  <!-- Toast discreto e acessível (role="status" apenas em .toast-corpo) -->
+  <div class="toast-regiao">
+    <div id="toast" class="toast" hidden>
+      <div class="toast-corpo" role="status" aria-live="polite" aria-atomic="true">
+        <p id="toast-titulo" class="toast-titulo"></p>
+        <p id="toast-msg" class="toast-msg"></p>
+      </div>
+      <button type="button" id="toast-fechar" class="toast-fechar" aria-label="Fechar aviso">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* -------------------------------------------------------------------
+         Dados reais de protótipo (100% offline, alinhados ao SPEC)
+         ------------------------------------------------------------------- */
+      const LOCKUP_ESCURO = "../../assets/marca/ibirder_lockup_horizontal_1cor_branco.svg";
+      const LOCKUP_CLARO = "../../assets/marca/ibirder_lockup_horizontal_sem_slogan_claro.svg";
+
+      const SVG_CHECK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+      const SVG_SOL = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+      const SVG_LUA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>';
+      const SVG_PLAY = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5-12-7.5Z"/></svg>';
+      const SVG_PAUSE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+
+      const FOTOS_FILA = [
+        {
+          id: "tucano",
+          arquivo: "IMG_4819.JPG",
+          img: "../../assets/stamps_capas/tucano.webp",
+          comum: "Tucano-toco",
+          cientifico: "Ramphastos toco",
+          status: "gravada",
+          detalhe: "Ilustrativo"
+        },
+        {
+          id: "gralha",
+          arquivo: "IMG_4821.JPG",
+          img: "../../assets/stamps_capas/gralha.webp",
+          comum: "Gralha-azul",
+          cientifico: "Cyanocorax caeruleus",
+          status: "ativa",
+          detalhe: "94% · Confirmada pela nuvem"
+        },
+        {
+          id: "papagaio",
+          arquivo: "IMG_4824.JPG",
+          img: "../../assets/stamps_capas/papagaio.webp",
+          comum: "Papagaio-verdadeiro",
+          cientifico: "Amazona aestiva",
+          status: "pendente",
+          detalhe: "Pendente"
+        },
+        {
+          id: "sabia",
+          arquivo: "IMG_4827.JPG",
+          img: "../../assets/stamps_capas/sabia.webp",
+          comum: "Sabiá-laranjeira",
+          cientifico: "Turdus rufiventris",
+          status: "pendente",
+          detalhe: "Pendente"
+        },
+        {
+          id: "saira",
+          arquivo: "IMG_4830.JPG",
+          img: "../../assets/stamps_capas/saira.webp",
+          comum: "Saíra-sete-cores",
+          cientifico: "Tangara seledon",
+          status: "pendente",
+          detalhe: "Pendente"
+        }
+      ];
+
+      const CANDIDATAS_GRALHA = [
+        {
+          id: "caeruleus",
+          comum: "Gralha-azul",
+          cientifico: "Cyanocorax caeruleus",
+          pct: 94,
+          origem: "Confirmada pela nuvem",
+          temRefLocal: true,
+          imgRef: "../../assets/stamps_capas/gralha.webp"
+        },
+        {
+          id: "chrysops",
+          comum: "Gralha-picaça",
+          cientifico: "Cyanocorax chrysops",
+          pct: 4,
+          origem: "Sugestão local",
+          temRefLocal: false,
+          imgRef: ""
+        },
+        {
+          id: "cyanomelas",
+          comum: "Gralha-do-pantanal",
+          cientifico: "Cyanocorax cyanomelas",
+          pct: 2,
+          origem: "Sugestão local",
+          temRefLocal: false,
+          imgRef: ""
+        }
+      ];
+
+      const CATALOGO_BUSCA = [
+        { comum: "Gralha-azul", cientifico: "Cyanocorax caeruleus" },
+        { comum: "Gralha-picaça", cientifico: "Cyanocorax chrysops" },
+        { comum: "Gralha-do-pantanal", cientifico: "Cyanocorax cyanomelas" },
+        { comum: "Tucano-toco", cientifico: "Ramphastos toco" },
+        { comum: "Papagaio-verdadeiro", cientifico: "Amazona aestiva" },
+        { comum: "Sabiá-laranjeira", cientifico: "Turdus rufiventris" },
+        { comum: "Saíra-sete-cores", cientifico: "Tangara seledon" },
+        { comum: "Quero-quero", cientifico: "Vanellus chilensis" },
+        { comum: "João-de-barro", cientifico: "Furnarius rufus" }
+      ];
+
+      const FAIXAS_AUDIO = [
+        {
+          titulo: "Canto social",
+          duracao: 18,
+          meta: "Gravação ilustrativa offline · Canto social em bando (0:18)",
+          alturas: [22, 34, 62, 86, 48, 28, 70, 96, 60, 38, 82, 52, 26, 64, 90, 74, 42, 30, 58, 80, 44, 24, 66, 92, 50, 32, 72, 46, 36, 20, 52, 28]
+        },
+        {
+          titulo: "Alerta",
+          duracao: 11,
+          meta: "Gravação ilustrativa offline · Chamado de alerta territorial (0:11)",
+          alturas: [38, 92, 76, 28, 96, 84, 34, 22, 88, 98, 60, 26, 94, 72, 30, 20, 86, 90, 54, 24, 82, 68, 32, 18, 78, 88, 46, 22, 62, 38, 24, 16]
+        }
+      ];
+
+      /* -------------------------------------------------------------------
+         Estado da interface
+         ------------------------------------------------------------------- */
+      let passoAtual = 2;
+      let indiceFotoAtiva = 1; // IMG_4821.JPG (Foto 2 de 5)
+      let candidataAtivaId = "caeruleus";
+      let especieManual = null;
+      let fotoGravada = false;
+
+      let faixaAtual = 0;
+      let tocando = false;
+      let tempoAtual = 0;
+      let timerAudio = null;
+
+      let timerToast = null;
+      let timerOcultarToast = null;
+      let ultimoFocoZoom = null;
+
+      const parserSvg = new DOMParser();
+
+      function criarSvg(markup) {
+        const doc = parserSvg.parseFromString(markup, "image/svg+xml");
+        return document.importNode(doc.documentElement, true);
+      }
+
+      /* -------------------------------------------------------------------
+         Referências DOM
+         ------------------------------------------------------------------- */
+      const rootHtml = document.documentElement;
+      const logoMarca = document.getElementById("logo-marca");
+      const btnTema = document.getElementById("btn-tema");
+      const iconeTema = document.getElementById("icone-tema");
+      const textoTema = document.getElementById("texto-tema");
+      const btnConfig = document.getElementById("btn-config");
+
+      const botoesPasso = Array.from(document.querySelectorAll("[data-ir-passo]"));
+      const conectores = Array.from(document.querySelectorAll("[data-conector]"));
+      const secoes = [1, 2, 3, 4].map(function (n) {
+        return document.getElementById("passo-" + n);
+      });
+
+      const filaGrade = document.getElementById("fila-grade");
+      const dropzone = document.getElementById("dropzone");
+      const btnSelecionarPasta = document.getElementById("btn-selecionar-pasta");
+      const btnAbrirBuscaP1 = document.getElementById("btn-abrir-busca-p1");
+
+      const cabPrefixo = document.getElementById("cab-prefixo");
+      const cabComum = document.getElementById("cab-comum");
+      const cabCientifico = document.getElementById("cab-cientifico");
+      const pillCertezaP2 = document.getElementById("pill-certeza-p2");
+      const pillCertezaTexto = document.getElementById("pill-certeza-texto");
+
+      const imgSuaFoto = document.getElementById("img-sua-foto");
+      const legendaSuaFoto = document.getElementById("legenda-sua-foto");
+      const imgReferencia = document.getElementById("img-referencia");
+      const refPlaceholder = document.getElementById("ref-placeholder");
+      const refPlaceholderTitulo = document.getElementById("ref-placeholder-titulo");
+      const legendaReferencia = document.getElementById("legenda-referencia");
+      const catLista = document.getElementById("cat-lista");
+
+      const btnZoom = document.getElementById("btn-zoom");
+      const modalZoom = document.getElementById("modal-zoom");
+      const btnFecharZoom = document.getElementById("btn-fechar-zoom");
+      const modalZoomImg = document.getElementById("modal-zoom-img");
+      const modalZoomTitulo = document.getElementById("modal-zoom-titulo");
+
+      const btnLens = document.getElementById("btn-lens");
+      const btnFonte = document.getElementById("btn-fonte");
+
+      const buscaInput = document.getElementById("busca-especie");
+      const buscaSugestoes = document.getElementById("busca-sugestoes");
+
+      const p3Comum = document.getElementById("p3-comum");
+      const p3Cientifico = document.getElementById("p3-cientifico");
+
+      const audioAbas = Array.from(document.querySelectorAll(".audio-aba"));
+      const btnPlay = document.getElementById("btn-play");
+      const iconePlay = document.getElementById("icone-play");
+      const audioOnda = document.getElementById("audio-onda");
+      const audioTempo = document.getElementById("audio-tempo");
+      const audioMeta = document.getElementById("audio-meta");
+
+      const pillStatusP4 = document.getElementById("pill-status-p4");
+      const resumoThumb = document.getElementById("resumo-thumb");
+      const resumoComum = document.getElementById("resumo-comum");
+      const resumoCientifico = document.getElementById("resumo-cientifico");
+      const resumoArquivo = document.getElementById("resumo-arquivo");
+      const resumoCerteza = document.getElementById("resumo-certeza");
+      const btnAcaoGravar = document.getElementById("btn-acao-gravar");
+      const ctaGravarTexto = document.getElementById("cta-gravar-texto");
+      const btnAcaoStamps = document.getElementById("btn-acao-stamps");
+      const btnNovaId = document.getElementById("btn-nova-id");
+
+      const btnVoltar = document.getElementById("btn-voltar");
+      const btnPular = document.getElementById("btn-pular");
+      const btnAvancar = document.getElementById("btn-avancar");
+      const btnAvancarTexto = document.getElementById("btn-avancar-texto");
+      const progressoTexto = document.getElementById("progresso-texto");
+      const progressoFill = document.getElementById("progresso-fill");
+
+      const toastEl = document.getElementById("toast");
+      const toastTitulo = document.getElementById("toast-titulo");
+      const toastMsg = document.getElementById("toast-msg");
+      const toastFechar = document.getElementById("toast-fechar");
+
+      /* -------------------------------------------------------------------
+         Toast acessível (clearTimeout seguro)
+         ------------------------------------------------------------------- */
+      function mostrarToast(titulo, msg) {
+        if (timerToast) {
+          clearTimeout(timerToast);
+          timerToast = null;
+        }
+        if (timerOcultarToast) {
+          clearTimeout(timerOcultarToast);
+          timerOcultarToast = null;
+        }
+        toastTitulo.textContent = titulo;
+        toastMsg.textContent = msg;
+        toastEl.hidden = false;
+        requestAnimationFrame(function () {
+          toastEl.classList.add("is-visivel");
+        });
+        timerToast = setTimeout(fecharToast, 3400);
+      }
+
+      function fecharToast() {
+        if (timerToast) {
+          clearTimeout(timerToast);
+          timerToast = null;
+        }
+        if (timerOcultarToast) {
+          clearTimeout(timerOcultarToast);
+          timerOcultarToast = null;
+        }
+        toastEl.classList.remove("is-visivel");
+        timerOcultarToast = setTimeout(function () {
+          timerOcultarToast = null;
+          if (!toastEl.classList.contains("is-visivel")) {
+            toastEl.hidden = true;
+          }
+        }, 190);
+      }
+
+      toastFechar.addEventListener("click", fecharToast);
+
+      /* -------------------------------------------------------------------
+         Tema Claro / Escuro + troca oficial do lockup da marca
+         ------------------------------------------------------------------- */
+      function aplicarTema(tema) {
+        const ehEscuro = tema !== "claro";
+        rootHtml.setAttribute("data-tema", ehEscuro ? "escuro" : "claro");
+        logoMarca.src = ehEscuro ? LOCKUP_ESCURO : LOCKUP_CLARO;
+        textoTema.textContent = ehEscuro ? "Claro" : "Escuro";
+        btnTema.setAttribute(
+          "aria-label",
+          ehEscuro ? "Alternar para modo claro" : "Alternar para modo escuro"
+        );
+        iconeTema.replaceChildren();
+        iconeTema.appendChild(criarSvg(ehEscuro ? SVG_SOL : SVG_LUA));
+      }
+
+      btnTema.addEventListener("click", function () {
+        const atual = rootHtml.getAttribute("data-tema");
+        const proximo = atual === "escuro" ? "claro" : "escuro";
+        aplicarTema(proximo);
+        mostrarToast(
+          proximo === "claro" ? "Modo claro ativado" : "Modo escuro ativado",
+          "O logotipo e as cores foram ajustados mantendo o contraste de leitura."
+        );
+      });
+
+      /* -------------------------------------------------------------------
+         Navegação entre os 4 passos
+         ------------------------------------------------------------------- */
+      function atualizarStepper() {
+        botoesPasso.forEach(function (btn) {
+          const n = Number(btn.dataset.irPasso);
+          const numEl = btn.querySelector(".passo-num");
+          const ativo = n === passoAtual;
+          const feito = n < passoAtual || (n === 4 && fotoGravada);
+
+          btn.classList.toggle("is-ativo", ativo);
+          btn.classList.toggle("is-feito", !ativo && feito);
+
+          if (ativo) {
+            btn.setAttribute("aria-current", "step");
+          } else {
+            btn.removeAttribute("aria-current");
+          }
+
+          numEl.replaceChildren();
+          if (!ativo && feito) {
+            numEl.appendChild(criarSvg(SVG_CHECK));
+          } else {
+            numEl.textContent = String(n);
+          }
+        });
+
+        conectores.forEach(function (con) {
+          const idx = Number(con.dataset.conector);
+          con.classList.toggle("is-feito", idx < passoAtual);
+        });
+      }
+
+      function atualizarRodape() {
+        const foto = FOTOS_FILA[indiceFotoAtiva];
+        const total = FOTOS_FILA.length;
+
+        progressoTexto.replaceChildren();
+        const strongEl = document.createElement("strong");
+        strongEl.textContent = "Foto " + (indiceFotoAtiva + 1) + " de " + total;
+        progressoTexto.appendChild(strongEl);
+        progressoTexto.appendChild(document.createTextNode(" · " + foto.arquivo));
+
+        progressoFill.style.width = ((indiceFotoAtiva + 1) / total * 100) + "%";
+
+        if (passoAtual === 1) {
+          btnVoltar.disabled = false;
+          btnVoltar.querySelector("span").textContent = "Início";
+          btnAvancarTexto.textContent = "Conferir foto ›";
+        } else if (passoAtual === 2) {
+          btnVoltar.disabled = false;
+          btnVoltar.querySelector("span").textContent = "Voltar";
+          btnAvancarTexto.textContent = "Confirmar e seguir ›";
+        } else if (passoAtual === 3) {
+          btnVoltar.disabled = false;
+          btnVoltar.querySelector("span").textContent = "Voltar";
+          btnAvancarTexto.textContent = "Avançar para gravar ›";
+        } else {
+          btnVoltar.disabled = false;
+          btnVoltar.querySelector("span").textContent = "Voltar";
+          btnAvancarTexto.textContent = fotoGravada ? "Próxima foto ›" : "Gravar na foto";
+        }
+      }
+
+      function irParaPasso(novoPasso) {
+        if (novoPasso < 1 || novoPasso > 4) return;
+        if (passoAtual === 3 && novoPasso !== 3 && tocando) {
+          pausarAudio();
+        }
+        passoAtual = novoPasso;
+        secoes.forEach(function (sec, idx) {
+          sec.hidden = (idx + 1) !== passoAtual;
+        });
+        atualizarStepper();
+        atualizarRodape();
+      }
+
+      botoesPasso.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          irParaPasso(Number(btn.dataset.irPasso));
+        });
+      });
+
+      btnVoltar.addEventListener("click", function () {
+        if (passoAtual === 1) {
+          window.location.href = "./mockup_a2_lateral.html";
+        } else {
+          irParaPasso(passoAtual - 1);
+        }
+      });
+
+      btnAvancar.addEventListener("click", function () {
+        if (passoAtual < 4) {
+          irParaPasso(passoAtual + 1);
+        } else if (!fotoGravada) {
+          executarGravacao();
+        } else {
+          pularProximaFoto();
+        }
+      });
+
+      function pularProximaFoto() {
+        const proximo = (indiceFotoAtiva + 1) % FOTOS_FILA.length;
+        indiceFotoAtiva = proximo;
+        const foto = FOTOS_FILA[indiceFotoAtiva];
+        fotoGravada = foto.status === "gravada";
+        especieManual = null;
+        if (foto.id === "gralha") {
+          candidataAtivaId = "caeruleus";
+        }
+        sincronizarFotoAtiva();
+        renderizarFila();
+        atualizarRodape();
+        mostrarToast(
+          "Foto " + (indiceFotoAtiva + 1) + " de " + FOTOS_FILA.length,
+          "Abriria " + foto.arquivo + " (" + foto.comum + ") no passo Conferir."
+        );
+        if (passoAtual === 4) {
+          irParaPasso(2);
+        }
+      }
+
+      btnPular.addEventListener("click", pularProximaFoto);
+
+      /* -------------------------------------------------------------------
+         Sincronização de espécie/candidata e cabeçalho
+         ------------------------------------------------------------------- */
+      function obterEspecieAtual() {
+        const foto = FOTOS_FILA[indiceFotoAtiva];
+        if (especieManual) {
+          return {
+            comum: especieManual.comum,
+            cientifico: especieManual.cientifico,
+            origem: "Escolha manual",
+            pct: null,
+            temRefLocal: especieManual.cientifico === "Cyanocorax caeruleus",
+            imgRef: "../../assets/stamps_capas/gralha.webp"
+          };
+        }
+        if (foto.id === "gralha") {
+          return CANDIDATAS_GRALHA.find(function (c) {
+            return c.id === candidataAtivaId;
+          }) || CANDIDATAS_GRALHA[0];
+        }
+        return {
+          comum: foto.comum,
+          cientifico: foto.cientifico,
+          origem: foto.status === "gravada" ? "Gravada anteriormente" : "Prévia ilustrativa",
+          pct: null,
+          temRefLocal: true,
+          imgRef: foto.img
+        };
+      }
+
+      function sincronizarFotoAtiva() {
+        const foto = FOTOS_FILA[indiceFotoAtiva];
+        const esp = obterEspecieAtual();
+
+        imgSuaFoto.src = foto.img;
+        imgSuaFoto.alt = "Sua foto " + foto.arquivo + " mostrando " + foto.comum;
+        legendaSuaFoto.textContent = foto.arquivo;
+
+        modalZoomImg.src = foto.img;
+        modalZoomImg.alt = "Visualização ampliada de " + foto.arquivo;
+        modalZoomTitulo.textContent = foto.arquivo + " — " + esp.comum;
+
+        resumoThumb.src = foto.img;
+        resumoArquivo.textContent = foto.arquivo;
+        resumoComum.textContent = esp.comum;
+        resumoCientifico.textContent = esp.cientifico;
+
+        p3Comum.textContent = esp.comum;
+        p3Cientifico.textContent = "(" + esp.cientifico + (esp.cientifico === "Cyanocorax caeruleus" ? " · Azure Jay)" : ")");
+
+        if (esp.temRefLocal) {
+          imgReferencia.hidden = false;
+          imgReferencia.src = esp.imgRef;
+          imgReferencia.alt = "Imagem de referência local de " + esp.comum;
+          refPlaceholder.hidden = true;
+          legendaReferencia.textContent = esp.comum + " · prévia local";
+        } else {
+          imgReferencia.hidden = true;
+          refPlaceholder.hidden = false;
+          refPlaceholderTitulo.textContent = "Sem imagem local para " + esp.comum;
+          legendaReferencia.textContent = esp.comum + " · offline";
+        }
+
+        if (especieManual) {
+          cabPrefixo.textContent = "Escolha manual:";
+          pillCertezaTexto.textContent = "Escolha manual";
+          pillCertezaP2.className = "pill-certeza is-manual";
+          resumoCerteza.textContent = "Escolha manual";
+          resumoCerteza.className = "pill-certeza is-manual";
+        } else if (esp.pct !== null && esp.pct >= 70) {
+          cabPrefixo.textContent = "A nuvem confirmou:";
+          pillCertezaTexto.textContent = esp.pct + "% · " + esp.origem;
+          pillCertezaP2.className = "pill-certeza num";
+          resumoCerteza.textContent = esp.pct + "% · " + esp.origem;
+          resumoCerteza.className = "pill-certeza num";
+        } else if (esp.pct !== null) {
+          cabPrefixo.textContent = "Você selecionou:";
+          pillCertezaTexto.textContent = esp.pct + "% · " + esp.origem;
+          pillCertezaP2.className = "pill-certeza is-alerta num";
+          resumoCerteza.textContent = esp.pct + "% · " + esp.origem;
+          resumoCerteza.className = "pill-certeza is-alerta num";
+        } else {
+          cabPrefixo.textContent = "Registro selecionado:";
+          pillCertezaTexto.textContent = esp.origem;
+          pillCertezaP2.className = "pill-certeza is-manual";
+          resumoCerteza.textContent = esp.origem;
+          resumoCerteza.className = "pill-certeza is-manual";
+        }
+
+        cabComum.textContent = esp.comum;
+        cabCientifico.textContent = "(" + esp.cientifico + ")";
+
+        atualizarStatusGravacao();
+      }
+
+      /* -------------------------------------------------------------------
+         Renderização dos 3 cartões de candidatas (.cat-card)
+         ------------------------------------------------------------------- */
+      function renderizarCandidatas() {
+        catLista.replaceChildren();
+
+        CANDIDATAS_GRALHA.forEach(function (cand) {
+          const selecionada = !especieManual && candidataAtivaId === cand.id;
+          const card = document.createElement("article");
+          card.className = "cat-card" + (selecionada ? " is-selecionada" : "");
+
+          const topo = document.createElement("div");
+          topo.className = "cat-topo";
+
+          const info = document.createElement("div");
+          info.className = "cat-info";
+
+          const nome = document.createElement("h3");
+          nome.className = "cat-nome-comum";
+          nome.textContent = cand.comum;
+
+          const cien = document.createElement("p");
+          cien.className = "cat-cientifico";
+          cien.textContent = cand.cientifico;
+
+          info.appendChild(nome);
+          info.appendChild(cien);
+
+          const pct = document.createElement("span");
+          pct.className = "cat-pct";
+          pct.textContent = cand.pct + "%";
+
+          topo.appendChild(info);
+          topo.appendChild(pct);
+
+          const barra = document.createElement("div");
+          barra.className = "cat-barra";
+          barra.setAttribute("aria-hidden", "true");
+
+          const fill = document.createElement("div");
+          fill.className = "cat-barra-fill";
+          fill.style.width = Math.max(cand.pct, 4) + "%";
+          barra.appendChild(fill);
+
+          const rodape = document.createElement("div");
+          rodape.className = "cat-rodape";
+
+          const origem = document.createElement("span");
+          origem.className = "cat-origem";
+          origem.textContent = cand.origem;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-escolher";
+          btn.setAttribute("aria-pressed", selecionada ? "true" : "false");
+
+          if (selecionada) {
+            btn.appendChild(criarSvg(SVG_CHECK));
+            btn.appendChild(document.createTextNode("Selecionada"));
+          } else {
+            btn.textContent = "Escolher";
+          }
+
+          btn.addEventListener("click", function () {
+            especieManual = null;
+            candidataAtivaId = cand.id;
+            indiceFotoAtiva = 1;
+            sincronizarFotoAtiva();
+            renderizarCandidatas();
+            mostrarToast(
+              "Candidata selecionada",
+              cand.comum + " (" + cand.cientifico + ") definida para conferência."
+            );
+          });
+
+          rodape.appendChild(origem);
+          rodape.appendChild(btn);
+
+          card.appendChild(topo);
+          card.appendChild(barra);
+          card.appendChild(rodape);
+          catLista.appendChild(card);
+        });
+      }
+
+      /* -------------------------------------------------------------------
+         Renderização da grade de 5 fotos no Passo 1
+         ------------------------------------------------------------------- */
+      function renderizarFila() {
+        filaGrade.replaceChildren();
+
+        FOTOS_FILA.forEach(function (foto, idx) {
+          const ativa = idx === indiceFotoAtiva;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "fila-card" + (ativa ? " is-ativa" : "");
+          btn.setAttribute("role", "listitem");
+
+          const wrap = document.createElement("div");
+          wrap.className = "fila-thumb-wrap";
+
+          const img = document.createElement("img");
+          img.className = "fila-thumb";
+          img.src = foto.img;
+          img.alt = foto.comum + " (" + foto.arquivo + ")";
+
+          const status = document.createElement("span");
+          if (foto.status === "gravada") {
+            status.className = "fila-status is-gravada";
+            status.textContent = "✓ Gravada";
+          } else if (ativa) {
+            status.className = "fila-status is-ativa";
+            status.textContent = "Em conferência";
+          } else {
+            status.className = "fila-status is-pendente";
+            status.textContent = "Pendente";
+          }
+
+          wrap.appendChild(img);
+          wrap.appendChild(status);
+
+          const info = document.createElement("div");
+          info.className = "fila-info";
+
+          const nome = document.createElement("p");
+          nome.className = "fila-nome";
+          nome.textContent = foto.comum;
+
+          const arq = document.createElement("p");
+          arq.className = "fila-arq";
+          arq.textContent = foto.arquivo;
+
+          info.appendChild(nome);
+          info.appendChild(arq);
+
+          btn.appendChild(wrap);
+          btn.appendChild(info);
+
+          btn.addEventListener("click", function () {
+            indiceFotoAtiva = idx;
+            fotoGravada = foto.status === "gravada";
+            especieManual = null;
+            if (foto.id === "gralha") {
+              candidataAtivaId = "caeruleus";
+            }
+            sincronizarFotoAtiva();
+            renderizarCandidatas();
+            renderizarFila();
+            atualizarRodape();
+            irParaPasso(2);
+          });
+
+          filaGrade.appendChild(btn);
+        });
+      }
+
+      /* -------------------------------------------------------------------
+         Busca manual de espécie (Ctrl+K)
+         ------------------------------------------------------------------- */
+      function renderizarSugestoesBusca(termo) {
+        const limpo = termo.trim().toLowerCase();
+        const filtrados = CATALOGO_BUSCA.filter(function (item) {
+          if (!limpo) return true;
+          return item.comum.toLowerCase().includes(limpo) ||
+                 item.cientifico.toLowerCase().includes(limpo);
+        });
+
+        buscaSugestoes.replaceChildren();
+        if (filtrados.length === 0) {
+          const vazio = document.createElement("div");
+          vazio.className = "busca-opcao";
+          vazio.textContent = "Nenhuma espécie encontrada.";
+          buscaSugestoes.appendChild(vazio);
+          return;
+        }
+
+        filtrados.forEach(function (item) {
+          const opt = document.createElement("button");
+          opt.type = "button";
+          opt.className = "busca-opcao";
+          opt.setAttribute("role", "option");
+
+          const comum = document.createElement("strong");
+          comum.textContent = item.comum;
+
+          const cien = document.createElement("span");
+          cien.className = "cientifico";
+          cien.textContent = item.cientifico;
+
+          opt.appendChild(comum);
+          opt.appendChild(cien);
+
+          opt.addEventListener("click", function () {
+            especieManual = item;
+            buscaInput.value = item.comum;
+            fecharBuscaSugestoes();
+            sincronizarFotoAtiva();
+            renderizarCandidatas();
+            mostrarToast(
+              "Espécie escolhida manualmente",
+              item.comum + " (" + item.cientifico + ") aplicada à foto atual."
+            );
+          });
+
+          buscaSugestoes.appendChild(opt);
+        });
+      }
+
+      function abrirBuscaSugestoes() {
+        renderizarSugestoesBusca(buscaInput.value);
+        buscaSugestoes.hidden = false;
+        buscaInput.setAttribute("aria-expanded", "true");
+      }
+
+      function fecharBuscaSugestoes() {
+        buscaSugestoes.hidden = true;
+        buscaInput.setAttribute("aria-expanded", "false");
+      }
+
+      buscaInput.addEventListener("focus", abrirBuscaSugestoes);
+      buscaInput.addEventListener("input", abrirBuscaSugestoes);
+
+      document.addEventListener("click", function (ev) {
+        if (!buscaInput.contains(ev.target) && !buscaSugestoes.contains(ev.target)) {
+          fecharBuscaSugestoes();
+        }
+      });
+
+      /* -------------------------------------------------------------------
+         Dropzone Passo 1
+         ------------------------------------------------------------------- */
+      ["dragenter", "dragover"].forEach(function (tipo) {
+        dropzone.addEventListener(tipo, function (ev) {
+          ev.preventDefault();
+          dropzone.classList.add("is-drag-over");
+        });
+      });
+
+      dropzone.addEventListener("dragleave", function (ev) {
+        if (!dropzone.contains(ev.relatedTarget)) {
+          dropzone.classList.remove("is-drag-over");
+        }
+      });
+
+      dropzone.addEventListener("drop", function (ev) {
+        ev.preventDefault();
+        dropzone.classList.remove("is-drag-over");
+        mostrarToast(
+          "Simulação de pasta recebida",
+          "As fotos seriam adicionadas à fila mantendo o mesmo fluxo guiado."
+        );
+      });
+
+      btnSelecionarPasta.addEventListener("click", function () {
+        mostrarToast(
+          "Abriria seletor de arquivos",
+          "No aplicativo desktop, abre a janela nativa para escolher uma pasta ou imagens."
+        );
+      });
+
+      btnAbrirBuscaP1.addEventListener("click", function () {
+        irParaPasso(2);
+        buscaInput.focus();
+      });
+
+      /* -------------------------------------------------------------------
+         Player de vocalizações (Passo 3)
+         ------------------------------------------------------------------- */
+      function formatarTempo(seg) {
+        const s = Math.max(0, Math.floor(seg));
+        const min = Math.floor(s / 60);
+        const resto = String(s % 60).padStart(2, "0");
+        return min + ":" + resto;
+      }
+
+      function renderizarOnda() {
+        const faixa = FAIXAS_AUDIO[faixaAtual];
+        audioOnda.replaceChildren();
+        const progresso = faixa.duracao > 0 ? tempoAtual / faixa.duracao : 0;
+
+        faixa.alturas.forEach(function (h, idx) {
+          const bar = document.createElement("span");
+          bar.className = "onda-barra" + ((idx / faixa.alturas.length) <= progresso && tempoAtual > 0 ? " is-tocada" : "");
+          bar.style.height = h + "%";
+          audioOnda.appendChild(bar);
+        });
+
+        audioTempo.textContent = formatarTempo(tempoAtual) + " / " + formatarTempo(faixa.duracao);
+        audioMeta.textContent = faixa.meta;
+      }
+
+      function atualizarBotaoPlay() {
+        const faixa = FAIXAS_AUDIO[faixaAtual];
+        iconePlay.replaceChildren();
+        iconePlay.classList.toggle("is-play", !tocando);
+        iconePlay.appendChild(criarSvg(tocando ? SVG_PAUSE : SVG_PLAY));
+        btnPlay.setAttribute(
+          "aria-label",
+          (tocando ? "Pausar gravação " : "Tocar gravação ") + faixa.titulo
+        );
+      }
+
+      function pausarAudio() {
+        tocando = false;
+        if (timerAudio) {
+          clearInterval(timerAudio);
+          timerAudio = null;
+        }
+        atualizarBotaoPlay();
+      }
+
+      function alternarAudio() {
+        if (tocando) {
+          pausarAudio();
+          return;
+        }
+        const faixa = FAIXAS_AUDIO[faixaAtual];
+        if (tempoAtual >= faixa.duracao) {
+          tempoAtual = 0;
+        }
+        tocando = true;
+        atualizarBotaoPlay();
+        timerAudio = setInterval(function () {
+          tempoAtual += 0.25;
+          if (tempoAtual >= faixa.duracao) {
+            tempoAtual = faixa.duracao;
+            renderizarOnda();
+            pausarAudio();
+            return;
+          }
+          renderizarOnda();
+        }, 250);
+      }
+
+      btnPlay.addEventListener("click", alternarAudio);
+
+      audioAbas.forEach(function (aba) {
+        aba.addEventListener("click", function () {
+          pausarAudio();
+          faixaAtual = Number(aba.dataset.faixa);
+          tempoAtual = 0;
+          audioAbas.forEach(function (el) {
+            const ativa = el === aba;
+            el.classList.toggle("is-ativa", ativa);
+            el.setAttribute("aria-selected", ativa ? "true" : "false");
+          });
+          renderizarOnda();
+          atualizarBotaoPlay();
+        });
+      });
+
+      /* -------------------------------------------------------------------
+         Gravação e publicação (Passo 4)
+         ------------------------------------------------------------------- */
+      function atualizarStatusGravacao() {
+        if (fotoGravada) {
+          pillStatusP4.textContent = "✓ Gravada na foto";
+          pillStatusP4.className = "pill-certeza";
+          ctaGravarTexto.textContent = "✓ Dados gravados";
+        } else {
+          pillStatusP4.textContent = "Pronta para gravar";
+          pillStatusP4.className = "pill-certeza is-manual";
+          ctaGravarTexto.textContent = "Gravar agora";
+        }
+      }
+
+      function executarGravacao() {
+        fotoGravada = true;
+        FOTOS_FILA[indiceFotoAtiva].status = "gravada";
+        atualizarStatusGravacao();
+        atualizarStepper();
+        atualizarRodape();
+        renderizarFila();
+        const esp = obterEspecieAtual();
+        mostrarToast(
+          "Dados gravados (simulação)",
+          esp.comum + " salvo em " + FOTOS_FILA[indiceFotoAtiva].arquivo + "."
+        );
+      }
+
+      btnAcaoGravar.addEventListener("click", executarGravacao);
+
+      btnAcaoStamps.addEventListener("click", function () {
+        mostrarToast(
+          "Abriria: Publicar iBirder Stamps",
+          "Envia a foto para sua coleção protegendo a localização exata de espécies sensíveis."
+        );
+      });
+
+      btnNovaId.addEventListener("click", function () {
+        irParaPasso(1);
+        mostrarToast(
+          "Pronto para nova foto",
+          "Escolha outra imagem na pasta ou arraste uma nova foto para começar."
+        );
+      });
+
+      /* -------------------------------------------------------------------
+         Botões auxiliares (Zoom, Lens, Fonte, Links externos, Config)
+         ------------------------------------------------------------------- */
+      function abrirZoom() {
+        ultimoFocoZoom = document.activeElement;
+        modalZoom.hidden = false;
+        btnFecharZoom.focus();
+      }
+
+      function fecharZoom() {
+        if (modalZoom.hidden) return;
+        modalZoom.hidden = true;
+        if (ultimoFocoZoom && typeof ultimoFocoZoom.focus === "function") {
+          ultimoFocoZoom.focus();
+        }
+      }
+
+      btnZoom.addEventListener("click", abrirZoom);
+      btnFecharZoom.addEventListener("click", fecharZoom);
+      modalZoom.addEventListener("click", function (ev) {
+        if (ev.target === modalZoom) fecharZoom();
+      });
+
+      btnLens.addEventListener("click", function () {
+        mostrarToast(
+          "Abriria: Google Lens",
+          "Abre a busca visual externa em nova janela usando sua foto atual."
+        );
+      });
+
+      btnFonte.addEventListener("click", function () {
+        mostrarToast(
+          "Abriria: Fonte da referência",
+          "Exibe a página de origem e os créditos da fotografia de referência."
+        );
+      });
+
+      document.querySelectorAll("[data-link-externo]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const destino = btn.dataset.linkExterno;
+          const esp = obterEspecieAtual();
+          mostrarToast(
+            "Abriria: " + destino,
+            "Pesquisaria " + esp.comum + " (" + esp.cientifico + ") no " + destino + "."
+          );
+        });
+      });
+
+      btnConfig.addEventListener("click", function () {
+        mostrarToast(
+          "Abriria: Configurações",
+          "Preferências de aparência, pastas padrão, conexões de nuvem e atalhos."
+        );
+      });
+
+      /* -------------------------------------------------------------------
+         Atalhos de teclado (Ctrl+K, Alt+P, Esc) — ignora repetição
+         ------------------------------------------------------------------- */
+      document.addEventListener("keydown", function (ev) {
+        if (ev.repeat) return;
+
+        if (ev.key === "Escape") {
+          if (!modalZoom.hidden) {
+            ev.preventDefault();
+            fecharZoom();
+          } else if (!buscaSugestoes.hidden) {
+            ev.preventDefault();
+            fecharBuscaSugestoes();
+          } else if (!toastEl.hidden) {
+            ev.preventDefault();
+            fecharToast();
+          }
+          return;
+        }
+
+        if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === "k") {
+          ev.preventDefault();
+          if (passoAtual !== 2) {
+            irParaPasso(2);
+          }
+          buscaInput.focus();
+          return;
+        }
+
+        if (ev.altKey && !ev.ctrlKey && !ev.metaKey && ev.key.toLowerCase() === "p") {
+          ev.preventDefault();
+          pularProximaFoto();
+        }
+      });
+
+      /* -------------------------------------------------------------------
+         Inicialização — abre no Modo Escuro e no Passo 2 (Conferir)
+         ------------------------------------------------------------------- */
+      aplicarTema("escuro");
+      renderizarCandidatas();
+      renderizarFila();
+      renderizarOnda();
+      atualizarBotaoPlay();
+      sincronizarFotoAtiva();
+      irParaPasso(2);
+    })();
+  </script>
+</body>
+</html>
