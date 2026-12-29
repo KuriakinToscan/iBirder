@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Protótipo visual da Tela Inicial do iBirder — Proposta A2: Coluna Lateral Editorial.">
+  <title>iBirder — Tela Inicial (A2 · Coluna Lateral Editorial)</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/marca/ibirder_simbolo.svg">
+  <style>
+    /* =====================================================================
+       Fonte local oficial Figtree (300–900)
+       ===================================================================== */
+    @font-face {
+      font-family: "Figtree";
+      src: url("../../assets/Figtree-VariableFont_wght.ttf") format("truetype");
+      font-weight: 300 900;
+      font-display: swap;
+    }
+
+    /* =====================================================================
+       Tokens da proposta A2 (atmosfera escura editorial sobre fotografia)
+       ===================================================================== */
+    :root {
+      --foto-bg: #0B1211;
+      --foto-text: #F3F7F6;
+      --foto-text-sec: rgba(243, 247, 246, 0.88);
+      --foto-text-desc: rgba(243, 247, 246, 0.82);
+      --foto-text-muted: rgba(243, 247, 246, 0.72);
+      --foto-accent: #3BB8A8;
+      --foto-accent-hi: #6EE7D8;
+      --focus-foto: #6EE7D8;
+
+      --card-bg: rgba(11, 18, 17, 0.48);
+      --card-bg-hover: rgba(11, 18, 17, 0.70);
+      --card-bg-active: rgba(11, 18, 17, 0.84);
+      --card-border: rgba(255, 255, 255, 0.18);
+      --card-border-hover: rgba(110, 231, 216, 0.52);
+
+      --card-principal-bg: rgba(15, 38, 35, 0.68);
+      --card-principal-bg-hover: rgba(15, 44, 40, 0.82);
+      --card-principal-bg-active: rgba(12, 36, 33, 0.90);
+      --card-principal-border: rgba(110, 231, 216, 0.28);
+
+      --ctrl-bg: rgba(11, 18, 17, 0.56);
+      --ctrl-bg-hover: rgba(11, 18, 17, 0.78);
+      --ctrl-border: rgba(255, 255, 255, 0.34);
+      --ctrl-border-hover: rgba(255, 255, 255, 0.64);
+
+      --radius-card: 12px;
+      --radius-ctrl: 999px;
+      --font: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    /* =====================================================================
+       Reset e base acessível
+       ===================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font);
+      background: var(--foto-bg);
+      color: var(--foto-text);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    /* Foco visível de alto contraste (WCAG 2.2 SC 2.4.11) */
+    button:focus-visible,
+    a:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 3px solid var(--focus-foto);
+      outline-offset: 3px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    .cientifico {
+      font-style: italic;
+    }
+
+    /* =====================================================================
+       Palco em tela cheia com a gralha-azul protagonista à direita
+       ===================================================================== */
+    .palco {
+      position: relative;
+      min-height: 100vh;
+      width: 100%;
+      overflow: hidden;
+      background: var(--foto-bg);
+    }
+
+    .vitrine-fundo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 72% 30%;
+      z-index: 0;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* Scrim horizontal suave preservando 100% da nitidez da metade e base direita */
+    .vitrine-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        linear-gradient(
+          90deg,
+          rgba(8, 14, 13, 0.88) 0%,
+          rgba(8, 14, 13, 0.72) 32%,
+          rgba(8, 14, 13, 0.16) 58%,
+          rgba(8, 14, 13, 0.0) 80%
+        ),
+        radial-gradient(
+          circle at 100% 0%,
+          rgba(8, 14, 13, 0.42) 0%,
+          rgba(8, 14, 13, 0.0) 28%
+        ),
+        linear-gradient(
+          0deg,
+          rgba(8, 14, 13, 0.72) 0%,
+          rgba(8, 14, 13, 0.0) 11%
+        );
+    }
+
+    /* Camada estrutural: cabeçalho superior, coluna editorial à esquerda e crédito à direita */
+    .layout-camada {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(28px, 3.6vw, 44px) clamp(28px, 4vw, 52px) clamp(20px, 2.4vw, 28px);
+    }
+
+    /* =====================================================================
+       Cabeçalho fora de <main> (logo à esquerda + Configurações à direita)
+       ===================================================================== */
+    .topo-barra {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      width: 100%;
+    }
+
+    /* Área de proteção ao redor da marca >= altura do "i" */
+    .marca-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 22px;
+      padding: 6px 4px 6px 0;
+      flex-shrink: 0;
+    }
+
+    .marca-logo {
+      width: 176px;
+      min-width: 160px;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    .marca-divisor {
+      width: 1px;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.34);
+      flex-shrink: 0;
+    }
+
+    .marca-versao {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--foto-accent-hi);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Botão minimalista de Configurações no canto superior direito */
+    .btn-config {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      min-width: 40px;
+      padding: 0 14px;
+      border-radius: var(--radius-ctrl);
+      background: var(--ctrl-bg);
+      border: 1px solid var(--ctrl-border);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: 0.005em;
+      cursor: pointer;
+      white-space: nowrap;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 26px -14px rgba(0, 0, 0, 0.50), 0 1px 2px rgba(0, 0, 0, 0.30);
+      transition-property: background-color, border-color, box-shadow, transform;
+      transition-duration: 160ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-config:hover {
+      background: var(--ctrl-bg-hover);
+      border-color: var(--ctrl-border-hover);
+    }
+
+    .btn-config:active {
+      transform: scale(0.985);
+      transition-duration: 90ms;
+    }
+
+    .btn-config svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      /* Alinhamento óptico sutil junto à tipografia Figtree */
+      transform: translateY(-0.5px);
+      transition-property: transform;
+      transition-duration: 200ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-config:hover svg {
+      transform: translateY(-0.5px) rotate(28deg);
+    }
+
+    /* =====================================================================
+       Coluna lateral editorial (<main> único contendo <h1>)
+       ===================================================================== */
+    .coluna-lateral {
+      width: 100%;
+      max-width: 388px;
+      margin-block: auto;
+      padding-block: clamp(16px, 2.4vh, 24px);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(20px, 2.8vh, 28px);
+    }
+
+    .editorial-bloco {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .editorial-bloco h1 {
+      margin: 0;
+      font-size: clamp(38px, 3.6vw, 48px);
+      line-height: 1.06;
+      letter-spacing: -0.028em;
+      font-weight: 700;
+      color: #FFFFFF;
+      text-wrap: balance;
+      text-shadow: 0 2px 20px rgba(8, 14, 13, 0.42);
+    }
+
+    .editorial-slogan {
+      margin: 0;
+      font-size: clamp(15.5px, 1.35vw, 17px);
+      line-height: 1.45;
+      font-weight: 500;
+      color: rgba(243, 247, 246, 0.94);
+      text-wrap: pretty;
+      text-shadow: 0 2px 20px rgba(8, 14, 13, 0.42);
+    }
+
+    /* =====================================================================
+       Pilha vertical editorial dos 4 cards compactos + linha fixa de descrição
+       ===================================================================== */
+    .lista-acoes-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cards-pilha {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .acao-card {
+      appearance: none;
+      position: relative;
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr) 16px;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      min-height: 52px;
+      padding: 10px 14px;
+      text-align: left;
+      border-radius: var(--radius-card);
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--foto-text);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 26px -14px rgba(0, 0, 0, 0.50), 0 1px 2px rgba(0, 0, 0, 0.30);
+      cursor: pointer;
+      transition-property: transform, background-color, border-color, box-shadow;
+      transition-duration: 180ms;
+      transition-timing-function: ease-out;
+    }
+
+    .acao-card:hover {
+      background: var(--card-bg-hover);
+      border-color: var(--card-border-hover);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 28px -14px rgba(0, 0, 0, 0.62), 0 1px 2px rgba(0, 0, 0, 0.34);
+    }
+
+    .acao-card:active {
+      background: var(--card-bg-active);
+      border-color: var(--foto-accent);
+      transform: scale(0.985);
+      transition-duration: 90ms;
+    }
+
+    /* Destaque refinado exclusivo do card principal (Identificar espécie) */
+    .acao-card.is-principal {
+      background: var(--card-principal-bg);
+      border-color: var(--card-principal-border);
+      border-left: 3px solid var(--foto-accent);
+      padding-left: 12px;
+      box-shadow: inset 0 1px 0 rgba(110, 231, 216, 0.20), 0 10px 26px -14px rgba(0, 0, 0, 0.50), 0 1px 2px rgba(0, 0, 0, 0.30);
+    }
+
+    .acao-card.is-principal:hover {
+      background: var(--card-principal-bg-hover);
+      border-color: rgba(110, 231, 216, 0.58);
+      border-left-color: var(--foto-accent-hi);
+      box-shadow: inset 0 1px 0 rgba(110, 231, 216, 0.26), 0 14px 30px -14px rgba(0, 0, 0, 0.64), 0 2px 4px rgba(0, 0, 0, 0.36);
+      transform: translateY(-1px);
+    }
+
+    .acao-card.is-principal:active {
+      background: var(--card-principal-bg-active);
+      transform: scale(0.985);
+      transition-duration: 90ms;
+    }
+
+    /* Estado visual de arrastar e soltar sobre Identificar espécie */
+    .acao-card.is-drag-over {
+      background: rgba(15, 48, 44, 0.88);
+      border: 1px dashed var(--foto-accent-hi);
+      border-left: 3px solid var(--foto-accent-hi);
+      box-shadow: 0 0 0 3px rgba(110, 231, 216, 0.22), 0 12px 28px -14px rgba(0, 0, 0, 0.65);
+      transform: scale(1.01);
+    }
+
+    /* Ícone SVG fino (18px) dentro de recorte concêntrico (raio 8px em card de 12px) */
+    .card-icone {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: rgba(243, 247, 246, 0.88);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      flex-shrink: 0;
+      transition-property: background-color, border-color, color;
+      transition-duration: 180ms;
+      transition-timing-function: ease-out;
+    }
+
+    .card-icone svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+    }
+
+    .acao-card:hover .card-icone {
+      color: #FFFFFF;
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.20);
+    }
+
+    .acao-card.is-principal .card-icone {
+      color: var(--foto-accent-hi);
+      background: rgba(59, 184, 168, 0.16);
+      border-color: rgba(110, 231, 216, 0.28);
+    }
+
+    .acao-card.is-principal:hover .card-icone {
+      background: rgba(59, 184, 168, 0.24);
+      border-color: rgba(110, 231, 216, 0.44);
+    }
+
+    .card-titulo {
+      margin: 0;
+      min-width: 0;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.24;
+      letter-spacing: -0.012em;
+      color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Chevron discreto com deslocamento óptico de 3px no hover */
+    .card-seta {
+      display: grid;
+      place-items: center;
+      color: var(--foto-text-muted);
+      transition-property: transform, color;
+      transition-duration: 180ms;
+      transition-timing-function: ease-out;
+    }
+
+    .card-seta svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+      /* Compensação óptica horizontal para o vértice do chevron */
+      transform: translateX(1px);
+    }
+
+    .acao-card:hover .card-seta {
+      color: var(--foto-accent-hi);
+      transform: translateX(3px);
+    }
+
+    .acao-card.is-principal .card-seta {
+      color: rgba(110, 231, 216, 0.85);
+    }
+
+    /* Linha fixa de descrição abaixo do 4º card (altura reservada = zero layout shift) */
+    .card-descricao-ativa {
+      margin: 0;
+      min-height: 40px;
+      padding-inline: 2px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      font-weight: 400;
+      color: rgba(243, 247, 246, 0.88);
+      text-wrap: pretty;
+      opacity: 0;
+      transition-property: opacity, color;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .card-descricao-ativa.is-visivel {
+      opacity: 1;
+    }
+
+    .card-descricao-ativa.is-padrao {
+      color: rgba(243, 247, 246, 0.76);
+    }
+
+    .card-descricao-ativa.is-arrasto {
+      color: var(--foto-accent-hi);
+      font-weight: 500;
+    }
+
+    /* =====================================================================
+       Créditos centralizados na base + pílula da espécie no canto inferior direito
+       ===================================================================== */
+    .rodape-central {
+      position: fixed;
+      left: 50%;
+      bottom: clamp(16px, 2.2vh, 22px);
+      transform: translateX(-50%);
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      padding: 4px 10px;
+      font-size: 12px;
+      line-height: 1.4;
+      font-variant-numeric: tabular-nums;
+      color: rgba(243, 247, 246, 0.88);
+      text-align: center;
+      text-shadow: 0 1px 6px rgba(8, 14, 13, 0.85);
+      white-space: nowrap;
+    }
+
+    .rodape-sep {
+      color: rgba(243, 247, 246, 0.46);
+      user-select: none;
+    }
+
+    .rodape-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #F3F7F6;
+      font-weight: 500;
+      text-decoration: none;
+      border-radius: 4px;
+      padding: 6px 8px;
+      margin: -6px -8px;
+      transition-property: color, opacity;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .rodape-link:hover {
+      color: var(--foto-accent-hi);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .rodape-link:focus-visible {
+      outline: 3px solid var(--focus-foto);
+      outline-offset: 3px;
+    }
+
+    .vitrine-credito {
+      position: fixed;
+      right: clamp(20px, 3vw, 40px);
+      bottom: clamp(14px, 2vh, 20px);
+      z-index: 3;
+      margin: 0;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(11, 18, 17, 0.62);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-size: 12px;
+      line-height: 1.4;
+      color: rgba(243, 247, 246, 0.90);
+      white-space: nowrap;
+    }
+
+    .vitrine-credito strong {
+      font-weight: 600;
+      color: #FFFFFF;
+    }
+
+    @media (max-width: 1120px) {
+      .rodape-central {
+        left: clamp(24px, 4vw, 52px);
+        transform: none;
+        padding-inline: 0;
+        text-align: left;
+      }
+    }
+
+    /* =====================================================================
+       Toast discreto no topo central (livre dos cards, do logo e da ave)
+       ===================================================================== */
+    .toast-regiao {
+      position: fixed;
+      top: 26px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      width: min(390px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px 12px 16px;
+      border-radius: 12px;
+      background: rgba(11, 18, 17, 0.90);
+      color: var(--foto-text);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      border-left: 3px solid var(--foto-accent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 18px 38px -12px rgba(0, 0, 0, 0.56), 0 4px 12px -4px rgba(0, 0, 0, 0.30);
+      opacity: 0;
+      transform: translateY(-8px) scale(0.985);
+      transition-property: opacity, transform;
+      transition-duration: 190ms;
+      transition-timing-function: ease-out;
+    }
+
+    .toast.is-visivel {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .toast[hidden] {
+      display: none;
+    }
+
+    .toast-corpo {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .toast-titulo {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: #FFFFFF;
+    }
+
+    .toast-msg {
+      margin: 3px 0 0;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: rgba(243, 247, 246, 0.86);
+      text-wrap: pretty;
+    }
+
+    .toast-fechar {
+      appearance: none;
+      width: 32px;
+      height: 32px;
+      margin: -2px -2px 0 0;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: rgba(243, 247, 246, 0.82);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition-property: background-color, color, transform;
+      transition-duration: 140ms;
+      transition-timing-function: ease-out;
+    }
+
+    .toast-fechar:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+    }
+
+    .toast-fechar:active {
+      transform: scale(0.96);
+    }
+
+    /* =====================================================================
+       Responsividade — telas menores que 760px
+       ===================================================================== */
+    @media (max-width: 759px) {
+      .vitrine-fundo {
+        object-position: 66% 18%;
+      }
+
+      .vitrine-scrim {
+        background:
+          linear-gradient(
+            180deg,
+            rgba(8, 14, 13, 0.62) 0%,
+            rgba(8, 14, 13, 0.44) 26%,
+            rgba(8, 14, 13, 0.84) 56%,
+            rgba(8, 14, 13, 0.94) 100%
+          );
+      }
+
+      .layout-camada {
+        padding: 20px 20px 22px;
+        gap: 18px;
+      }
+
+      .topo-barra {
+        gap: 12px;
+      }
+
+      .marca-logo {
+        width: 160px;
+      }
+
+      .marca-wrap {
+        gap: 12px;
+        padding-right: 0;
+      }
+
+      .btn-config {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        gap: 0;
+        flex-shrink: 0;
+      }
+
+      .btn-config-texto {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+      }
+
+      .coluna-lateral {
+        max-width: 100%;
+        margin-top: auto;
+        margin-bottom: 0;
+        padding-top: clamp(88px, 18vh, 160px);
+        padding-bottom: 4px;
+        gap: 18px;
+      }
+
+      .rodape-central {
+        position: static;
+        left: auto;
+        bottom: auto;
+        transform: none;
+        width: 100%;
+        justify-content: flex-start;
+        white-space: normal;
+        padding: 4px 0 0;
+        text-align: left;
+      }
+
+      .vitrine-credito {
+        position: static;
+        right: auto;
+        bottom: auto;
+        align-self: flex-start;
+        white-space: normal;
+        margin-top: 4px;
+      }
+
+      .toast-regiao {
+        top: auto;
+        bottom: 16px;
+        width: calc(100vw - 28px);
+      }
+    }
+
+    /* Respeito estrito à preferência de movimento reduzido */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+      }
+
+      .acao-card:hover,
+      .acao-card:active,
+      .acao-card.is-drag-over,
+      .acao-card:hover .card-seta,
+      .btn-config:active,
+      .toast-fechar:active {
+        transform: none !important;
+      }
+
+      .btn-config:hover svg {
+        transform: translateY(-0.5px) !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="palco">
+    <img
+      class="vitrine-fundo"
+      src="../../assets/stamps_capas/gralha.webp"
+      alt="Gralha-azul pousada em um galho na Mata Atlântica"
+    >
+    <div class="vitrine-scrim" aria-hidden="true"></div>
+
+    <div class="layout-camada">
+      <!-- ===============================================================
+           Cabeçalho (fora de <main>)
+           =============================================================== -->
+      <header class="topo-barra">
+        <div class="marca-wrap">
+          <img
+            class="marca-logo"
+            src="../../assets/marca/ibirder_lockup_horizontal_1cor_branco.svg"
+            alt="iBirder"
+            width="176"
+            height="48"
+          >
+          <span class="marca-divisor" aria-hidden="true"></span>
+          <span class="marca-versao" aria-label="Versão 1.6">v1.6</span>
+        </div>
+
+        <button
+          type="button"
+          id="btn-config"
+          class="btn-config"
+          aria-label="Configurações"
+          title="Configurações do aplicativo"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
+          <span class="btn-config-texto">Configurações</span>
+        </button>
+      </header>
+
+      <!-- ===============================================================
+           Landmark <main> único contendo <h1> e a lista editorial de cards
+           =============================================================== -->
+      <main id="conteudo-principal" class="coluna-lateral" aria-labelledby="titulo-principal">
+        <div class="editorial-bloco">
+          <h1 id="titulo-principal">Bem-vindo ao iBirder</h1>
+          <p class="editorial-slogan">Identifique e organize suas fotos de aves</p>
+        </div>
+
+        <nav class="lista-acoes-nav" aria-label="Ações principais do iBirder">
+          <div id="lista-acoes" class="cards-pilha"></div>
+          <p id="card-descricao-ativa" class="card-descricao-ativa is-padrao" aria-live="polite"></p>
+        </nav>
+      </main>
+
+      <!-- ===============================================================
+           Créditos centralizados na base e pílula da espécie à direita
+           =============================================================== -->
+      <footer class="rodape-central" aria-label="Créditos e licença do iBirder">
+        <a class="rodape-link" href="https://github.com/KuriakinToscan/iBirder" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+          </svg>
+          <span>Repositório</span>
+        </a>
+        <span class="rodape-sep" aria-hidden="true">·</span>
+        <span>GNU GPL v3</span>
+        <span class="rodape-sep" aria-hidden="true">·</span>
+        <span>Kuriakin Humberto Toscan · 2026</span>
+      </footer>
+
+      <p class="vitrine-credito" aria-label="Espécie na imagem de capa"><strong>Gralha-azul</strong> · <em>Cyanocorax caeruleus</em> · Mata Atlântica</p>
+    </div>
+  </div>
+
+  <!-- Toast discreto e acessível (região live apenas em .toast-corpo) -->
+  <div class="toast-regiao">
+    <div id="toast" class="toast" hidden>
+      <div class="toast-corpo" role="status" aria-live="polite" aria-atomic="true">
+        <p id="toast-titulo" class="toast-titulo"></p>
+        <p id="toast-msg" class="toast-msg"></p>
+      </div>
+      <button type="button" id="toast-fechar" class="toast-fechar" aria-label="Fechar aviso">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* -------------------------------------------------------------------
+         Contrato dos 4 cards obrigatórios (em linguagem comum, sem siglas)
+         ------------------------------------------------------------------- */
+      const DESCRICAO_PADRAO = "";
+
+      const CARDS = [
+        {
+          id: "identificar",
+          principal: true,
+          titulo: "Identificar espécie",
+          descricao: "Abra ou arraste uma foto ou pasta para reconhecer a ave e gravar os dados.",
+          descricaoArrasto: "Solte a foto para identificar.",
+          atalhos: ["1"],
+          acaoTitulo: "Abriria: Identificar espécie",
+          acaoDetalhe: "Abriria o fluxo de identificação para reconhecer a ave e gravar os dados na foto.",
+          iconeSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/><path d="M12 8.8V7.2M12 16.8v-1.6M8.8 12H7.2M16.8 12h-1.6"/></svg>'
+        },
+        {
+          id: "indexar",
+          principal: false,
+          titulo: "Indexar imagens",
+          descricao: "Organize e pesquise fotos já identificadas nas suas pastas.",
+          atalhos: ["Ctrl+I", "2"],
+          acaoTitulo: "Abriria: Indexar imagens",
+          acaoDetalhe: "Abriria o catálogo local para organizar, filtrar e pesquisar suas fotos já identificadas.",
+          iconeSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M7 20h11a2 2 0 0 0 2-2V8"/><circle cx="9.5" cy="9.5" r="1.9"/><path d="m11 11 2.2 2.2"/></svg>'
+        },
+        {
+          id: "publicar",
+          principal: false,
+          titulo: "Publicar imagens",
+          descricao: "Envie seus registros para o iBirder Stamps ou para o iNaturalist.",
+          atalhos: ["3"],
+          acaoTitulo: "Abriria: Publicar imagens",
+          acaoDetalhe: "Abriria a escolha de destino para enviar registros ao iBirder Stamps ou ao iNaturalist.",
+          iconeSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'
+        },
+        {
+          id: "ajuda",
+          principal: false,
+          titulo: "Ajuda",
+          descricao: "Guia rápido, atalhos de teclado e verificação de conexões.",
+          atalhos: ["F1", "4"],
+          acaoTitulo: "Abriria: Ajuda",
+          acaoDetalhe: "Abriria o guia rápido com atalhos de teclado e verificação das conexões do aplicativo.",
+          iconeSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.7 1.1c0 1.7-2.3 2.2-2.3 3.7"/><path d="M12 17h.01"/></svg>'
+        }
+      ];
+
+      const CHEVRON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+
+      const listaAcoes = document.getElementById("lista-acoes");
+      const descAtivaEl = document.getElementById("card-descricao-ativa");
+      const btnConfig = document.getElementById("btn-config");
+      const toastEl = document.getElementById("toast");
+      const toastTitulo = document.getElementById("toast-titulo");
+      const toastMsg = document.getElementById("toast-msg");
+      const toastFechar = document.getElementById("toast-fechar");
+      const parserSvg = new DOMParser();
+
+      let timerToast = null;
+      let timerOcultar = null;
+
+      /* -------------------------------------------------------------------
+         Atualiza a linha fixa de descrição abaixo da lista (zero pulo)
+         ------------------------------------------------------------------- */
+      function definirDescricaoAtiva(texto, modo) {
+        const temTexto = Boolean(texto && texto.length > 0);
+        descAtivaEl.textContent = temTexto ? texto : "";
+        descAtivaEl.classList.toggle("is-visivel", temTexto);
+        descAtivaEl.classList.toggle("is-padrao", modo === "padrao");
+        descAtivaEl.classList.toggle("is-arrasto", modo === "arrasto");
+      }
+
+      /* -------------------------------------------------------------------
+         Utilitário seguro para inserir ícones SVG estáticos via DOMParser
+         ------------------------------------------------------------------- */
+      function criarSvgEstatico(markup) {
+        const doc = parserSvg.parseFromString(markup, "image/svg+xml");
+        return document.importNode(doc.documentElement, true);
+      }
+
+      /* -------------------------------------------------------------------
+         Construção dos 4 cards compactos (ícone + título + seta)
+         ------------------------------------------------------------------- */
+      function criarCardElemento(card) {
+        const rotuloAtalho = card.atalhos.join(" ou ");
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "acao-card" + (card.principal ? " is-principal" : "");
+        btn.dataset.cardId = card.id;
+        btn.title = card.titulo + " (" + rotuloAtalho + ")";
+        btn.setAttribute(
+          "aria-label",
+          card.titulo + ". " + card.descricao + " Atalho: " + rotuloAtalho + "."
+        );
+
+        const iconeWrap = document.createElement("span");
+        iconeWrap.className = "card-icone";
+        iconeWrap.appendChild(criarSvgEstatico(card.iconeSvg));
+
+        const tituloEl = document.createElement("span");
+        tituloEl.className = "card-titulo";
+        tituloEl.textContent = card.titulo;
+
+        const setaWrap = document.createElement("span");
+        setaWrap.className = "card-seta";
+        setaWrap.setAttribute("aria-hidden", "true");
+        setaWrap.appendChild(criarSvgEstatico(CHEVRON_SVG));
+
+        btn.appendChild(iconeWrap);
+        btn.appendChild(tituloEl);
+        btn.appendChild(setaWrap);
+
+        btn.addEventListener("mouseenter", function () {
+          definirDescricaoAtiva(card.descricao, "ativa");
+        });
+
+        btn.addEventListener("focusin", function () {
+          definirDescricaoAtiva(card.descricao, "ativa");
+        });
+
+        btn.addEventListener("click", function () {
+          mostrarToast(card.acaoTitulo, card.acaoDetalhe);
+        });
+
+        /* Simulação de arrastar e soltar sobre o card Identificar espécie */
+        if (card.id === "identificar") {
+          btn.addEventListener("dragenter", function (ev) {
+            ev.preventDefault();
+            btn.classList.add("is-drag-over");
+            definirDescricaoAtiva(card.descricaoArrasto, "arrasto");
+          });
+
+          btn.addEventListener("dragover", function (ev) {
+            ev.preventDefault();
+            if (ev.dataTransfer) {
+              ev.dataTransfer.dropEffect = "copy";
+            }
+            btn.classList.add("is-drag-over");
+            definirDescricaoAtiva(card.descricaoArrasto, "arrasto");
+          });
+
+          btn.addEventListener("dragleave", function (ev) {
+            if (!btn.contains(ev.relatedTarget)) {
+              btn.classList.remove("is-drag-over");
+              definirDescricaoAtiva(DESCRICAO_PADRAO, "padrao");
+            }
+          });
+
+          btn.addEventListener("drop", function (ev) {
+            ev.preventDefault();
+            btn.classList.remove("is-drag-over");
+            definirDescricaoAtiva(card.descricao, "ativa");
+            const arquivos = ev.dataTransfer && ev.dataTransfer.files;
+            const nome = arquivos && arquivos.length > 0 ? arquivos[0].name : "foto selecionada";
+            mostrarToast(
+              "Foto recebida (simulação)",
+              'Abriria "' + nome + '" no fluxo de identificação de espécie.'
+            );
+          });
+        }
+
+        return btn;
+      }
+
+      CARDS.forEach(function (card) {
+        listaAcoes.appendChild(criarCardElemento(card));
+      });
+
+      /* Retorno suave à dica padrão quando ponteiro e foco saem da lista */
+      listaAcoes.addEventListener("mouseleave", function () {
+        const focado = document.activeElement;
+        if (focado && listaAcoes.contains(focado)) {
+          const cardFocado = CARDS.find(function (c) { return c.id === focado.dataset.cardId; });
+          if (cardFocado) {
+            definirDescricaoAtiva(cardFocado.descricao, "ativa");
+            return;
+          }
+        }
+        definirDescricaoAtiva(DESCRICAO_PADRAO, "padrao");
+      });
+
+      listaAcoes.addEventListener("focusout", function (ev) {
+        if (!listaAcoes.contains(ev.relatedTarget)) {
+          definirDescricaoAtiva(DESCRICAO_PADRAO, "padrao");
+        }
+      });
+
+      /* -------------------------------------------------------------------
+         Toast acessível (controle de timers sem condição de corrida)
+         ------------------------------------------------------------------- */
+      function mostrarToast(titulo, mensagem) {
+        if (timerToast) {
+          clearTimeout(timerToast);
+          timerToast = null;
+        }
+        if (timerOcultar) {
+          clearTimeout(timerOcultar);
+          timerOcultar = null;
+        }
+        toastTitulo.textContent = titulo;
+        toastMsg.textContent = mensagem;
+        toastEl.hidden = false;
+        requestAnimationFrame(function () {
+          toastEl.classList.add("is-visivel");
+        });
+        timerToast = setTimeout(fecharToast, 3600);
+      }
+
+      function fecharToast() {
+        if (timerToast) {
+          clearTimeout(timerToast);
+          timerToast = null;
+        }
+        if (timerOcultar) {
+          clearTimeout(timerOcultar);
+          timerOcultar = null;
+        }
+        toastEl.classList.remove("is-visivel");
+        timerOcultar = setTimeout(function () {
+          timerOcultar = null;
+          if (!toastEl.classList.contains("is-visivel")) {
+            toastEl.hidden = true;
+          }
+        }, 190);
+      }
+
+      toastFechar.addEventListener("click", fecharToast);
+
+      /* -------------------------------------------------------------------
+         Botão de Configurações
+         ------------------------------------------------------------------- */
+      btnConfig.addEventListener("click", function () {
+        mostrarToast(
+          "Abriria: Configurações",
+          "Abriria as preferências do iBirder (aparência, pastas padrão, conexões e atalhos)."
+        );
+      });
+
+      /* -------------------------------------------------------------------
+         Atalhos de teclado: 1–4, Ctrl+I, F1 e Esc (ignora repetição)
+         ------------------------------------------------------------------- */
+      function acionarCardPorId(id) {
+        const card = CARDS.find(function (c) { return c.id === id; });
+        if (!card) return;
+        const el = listaAcoes.querySelector('[data-card-id="' + id + '"]');
+        if (el) el.focus();
+        mostrarToast(card.acaoTitulo, card.acaoDetalhe);
+      }
+
+      document.addEventListener("keydown", function (ev) {
+        if (ev.repeat) return;
+
+        const alvo = ev.target;
+        const emCampo = alvo && (
+          alvo.tagName === "INPUT" ||
+          alvo.tagName === "TEXTAREA" ||
+          alvo.tagName === "SELECT" ||
+          alvo.isContentEditable
+        );
+
+        if (ev.key === "Escape") {
+          if (!toastEl.hidden) {
+            ev.preventDefault();
+            fecharToast();
+          }
+          return;
+        }
+
+        if (ev.key === "F1") {
+          ev.preventDefault();
+          acionarCardPorId("ajuda");
+          return;
+        }
+
+        if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "i") {
+          ev.preventDefault();
+          acionarCardPorId("indexar");
+          return;
+        }
+
+        if (emCampo || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+
+        if (ev.key === "1") acionarCardPorId("identificar");
+        else if (ev.key === "2") acionarCardPorId("indexar");
+        else if (ev.key === "3") acionarCardPorId("publicar");
+        else if (ev.key === "4") acionarCardPorId("ajuda");
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -37,6 +37,7 @@ Antes de propor alterações ou responder sobre o estado do projeto, leia nesta 
   - `origin/claude/project-thread-jqqr52` (`2afb824`, 16/12/2026): varredor de fotos novas em subpastas (`core/varredura_pastas.py`, Ctrl+Shift+F).
   - `ibirder-stamps` (`435f99e`..`4f378da`, 26–27/12/2026, 7 commits): módulo completo **iBirder Stamps** (Cloudflare Workers Static Assets, 5 capas, Página 2 Explorar, mapa de biomas, GPS Opção 1, Taxonomia com 45 ordens / 251 famílias).
   - `feat/indice-fotos-processadas` (`8e81d7e0`, 27/12/2026, 1 commit): índice SQLite local (`indice_fotos.db`), `leitor_exif.py`, varredura incremental, `indice_dialog.py` (Ctrl+I), rastreamento de movidas via `iBirder|Arquivo|Id|<uuid4>` + SHA-256, detecção do iBirder Stamps.
+  - **Tela inicial / Hub (29/12/2026 — mockup aprovado):** especificação e mockup HTML oficial **A2 — Coluna Lateral Editorial** (`docs/mockups/SPEC_TELA_INICIAL.md`, `docs/mockups/mockup_a2_lateral.html`, prévias em `docs/mockups/previews/a2_lateral*.png`), aprovado após painel comparativo unânime **10×0** (5 especialistas + 5 leigos, média geral `9,25`). Aguardando implementação em PySide6.
 
 ---
 
@@ -54,6 +55,7 @@ Antes de propor alterações ou responder sobre o estado do projeto, leia nesta 
 7. **Rastreamento estável no Índice (`feat/indice-fotos-processadas`):** SQLite WAL + UUID v4 persistido em `iBirder|Arquivo|Id|<uuid4>` (fallback SHA-256 para fotos antigas). Relocalização ocorre apenas se o caminho anterior deixou de existir; cópias criam novo registro.
 8. **Convergência Stamps ↔ Índice:** tag XMP única `iBirder|Publicacao|iBirderStamps|<id>`, gravada pelo `ibirder-stamps`, preservada por `EXIFManager._gerar_comandos` e lida por `extrair_publicacao_stamps` na branch `feat/indice-fotos-processadas`.
 9. **Mapa OSM no modo escuro:** não inverter cores dos tiles (preferência do mantenedor em 18/11/2026); escurecer apenas controles e legenda. Pinos de vocalização visíveis por padrão.
+10. **Nova Tela Inicial (A2 — Coluna Lateral Editorial, aprovada em 29/12/2026):** estilo *Vitrine fotográfica* (`m3`) com `assets/stamps_capas/gralha.webp` 100% visível à direita, título em destaque à esquerda, 4 cards compactos só com título em repouso (*Identificar espécie*, *Indexar imagens*, *Publicar imagens*, *Ajuda*) + linha fixa de descrição no hover/foco (vazia em repouso, `0 px` de *layout shift*), rodapé centralizado (`[GitHub] Repositório · GNU GPL v3 · Kuriakin Humberto Toscan · 2026`) e pílula da espécie no canto inferior direito. Contrato completo em `docs/mockups/SPEC_TELA_INICIAL.md`.
 
 ---
 
@@ -81,6 +83,7 @@ Todas as branches não mescladas partem diretamente de `origin/main` (`fcadcf12`
 - **Integração de branches:** decidir ordem de PR/merge para `ibirder-stamps`, `feat/indice-fotos-processadas`, `diiepg`, `jqqr52` e `mste4l` (e avaliar eventual limpeza das 12 branches já mescladas e da `eh6rao`).
 - **Teste real Cloudflare do Stamps:** rodar `python tools/testar_stamps.py --publicar` no `ibirder-teste` quando houver alterações no `cloudflare_client.py` ou no `stamps_web.py`.
 - **Ambiente `ibirder-teste`:** manter até o usuário pedir remoção (`conda env remove -n ibirder-teste`).
+- **Implementação PySide6 da nova Tela Inicial (A2):** traduzir `docs/mockups/mockup_a2_lateral.html` para `ui/` (usando `QPainter` para foto ancorada à direita + gradiente lateral e tokens em `core/temas.py`/`core/style_manager.py`), integrando os 4 cards aos fluxos existentes (*Trilha/Mesa de luz*, *Índice Ctrl+I*, *Publicar Stamps/iNaturalist* e *Ajuda F1*).
 
 ---
 

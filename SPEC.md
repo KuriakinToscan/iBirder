@@ -107,6 +107,12 @@ main.py
 - **Migração de IDs antigos (`LAYOUTS_RENOMEADOS` em `core/config.py`):** `guiado → trilha`, `mesa → mesa_luz`, `quadro → mesa_luz`.
 - **Controles de layout (`_Controle*`):** sempre conectar sinais de estado/fila a métodos, nunca a lambdas (`_desligar_controles` apaga os controles antes de montar outro layout).
 
+### 2.3 Tela inicial aprovada (Hub — Coluna Lateral Editorial)
+- **Status:** mockup e especificação **aprovados** em 29/12/2026 (`status: aprovado`), aguardando implementação em PySide6 (`ui/`).
+- **Referências oficiais:** [`docs/mockups/SPEC_TELA_INICIAL.md`](docs/mockups/SPEC_TELA_INICIAL.md), [`docs/mockups/mockup_a2_lateral.html`](docs/mockups/mockup_a2_lateral.html) e prévias `1280×720` em `docs/mockups/previews/a2_lateral.png` (repouso) e `a2_lateral_hover.png` (hover).
+- **Diretriz visual:** estilo *Vitrine fotográfica* (`m3`) do iBirder Stamps com `assets/stamps_capas/gralha.webp` ocupando a tela inteira e a ave totalmente livre à direita (`object-position: 72% 30%`); logo branco oficial (`176px`) + `v1.6` à esquerda; botão *Configurações* no topo direito; `<h1>` *"Bem-vindo ao iBirder"* + slogan oficial; **4 cards compactos** na coluna esquerda (apenas ícone + título + chevron `>` em repouso, com linha fixa de descrição abaixo da lista que surge no hover/foco com `0 px` de *layout shift*): **Identificar espécie** (`1`, principal com borda esquerda `#3BB8A8` e *drag-and-drop*), **Indexar imagens** (`Ctrl+I`/`2`), **Publicar imagens** (`3`) e **Ajuda** (`F1`/`4`); rodapé centralizado (`[GitHub] Repositório · GNU GPL v3 · Kuriakin Humberto Toscan · 2026`) e pílula `Gralha-azul · Cyanocorax caeruleus · Mata Atlântica` no canto inferior direito.
+- **Tradução PySide6:** usar `QPainter` com gradiente lateral e recorte da foto ancorado à direita; declarar tokens sobre foto em `core/temas.py` ou `core/style_manager.py` (sem literais `#RRGGBB` em `ui/`, preservando `tests/test_temas.py`).
+
 ---
 
 ## 3. Contratos de dados
