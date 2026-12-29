@@ -198,6 +198,18 @@ Nas miniaturas (Mesa de luz e Trilha), cada foto mostra o nome do arquivo e, emb
 
 > A identificaÃ§Ã£o continua sendo feita uma foto por vez, a que estÃ¡ aberta: o iBirder nÃ£o consulta o WikiAves em lote.
 
+### Índice de fotos processadas (Ctrl+I)
+
+Clique no botão do **Índice de fotos** no topo da janela (ou pressione **Ctrl+I**) para abrir, em paralelo à janela principal, o controle de todas as fotografias já processadas pelo iBirder.
+
+- **Registro automático:** sempre que você grava os dados numa foto, renomeia ou publica no iNaturalist, o índice é atualizado sozinho e guarda todos os metadados **EXIF e XMP** da imagem no seu computador (`indice_fotos.db`).
+- **Links e visualização completa:** clique no nome do arquivo (ou dê duplo clique) para abrir a foto no visualizador padrão; o painel à direita mostra a prévia, os botões **Abrir imagem**, **Mostrar na pasta**, **Abrir no iBirder** e **Re-ler EXIF**, além de todos os campos EXIF e XMP agrupados e pesquisáveis (com botão **Copiar EXIF**).
+- **Status do iBirder Stamps:** o índice identifica automaticamente, pelas tags EXIF/XMP da própria foto, se ela já foi publicada no **iBirder Stamps** (mostrando o selo e o filtro dedicado *Publicadas* / *Pendentes*).
+- **Varrer pastas:** clique em **Varrer pastas...** para indicar uma ou mais pastas de fotos (com subpastas) e atualizar o índice sem enviar nada para a internet. A varredura é incremental (pula arquivos que não mudaram) e pode ser interrompida a qualquer momento com **Parar**.
+- **Fotos movidas ou apagadas:** cada foto gravada pelo iBirder recebe um identificador único (`iBirder|Arquivo|Id`) — e fotos antigas também são reconhecidas pelo hash SHA-256 do arquivo. Se você mover ou renomear uma foto para outra pasta e varrer o destino, o índice atualiza apenas o novo caminho no mesmo registro, sem duplicar. Fotos apagadas ou em HD externo desconectado ficam marcadas como **ausentes** (botão **Verificar arquivos** e **Limpar ausentes**).
+- **Exportação:** clique em **Exportar CSV** para salvar a lista filtrada em planilha.
+
+### Novas versões
 
 ### Onde estÃ£o as fotos novas
 

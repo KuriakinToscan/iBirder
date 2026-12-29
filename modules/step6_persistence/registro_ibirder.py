@@ -57,8 +57,14 @@ ROTULOS = {
     ("Conservacao", "CITES"): "CITES",
     ("Publicacao", "iNaturalist"): "Observação no iNaturalist",
     ("Publicacao", "iBirderStamps"): "Álbum iBirder Stamps",
+    ("Publicacao", "iBirderStamps"): "Publicado no iBirder Stamps",
+    ("Publicacao", "Stamps"): "Publicado no iBirder Stamps",
+    ("Arquivo", "Id"): "Identificador único",
 }
 SECOES = {"Taxonomia": "Espécie", "Geografia": "Local", "Conservacao": "Conservação", "Publicacao": "Publicação"}
+
+_SERVICOS_STAMPS = {"ibirderstamps", "stamps", "ibirder_stamps", "ibirder-stamps"}
+_VALORES_FALSOS = {"0", "false", "nao", "não", "no", "pendente", "nenhum", "none"}
 
 
 def _xmp_bruto(img):
@@ -113,21 +119,17 @@ def ler_nome_preservado(caminho):
         return None
 
 
-def ler_registro(caminho):
+def registro_de_imagem(img, caminho=None):
     """
-    Retorna None se a foto nunca foi processada pelo iBirder; senão um dict com:
-      tags (lista bruta), dados {(seção, chave): valor}, data (datetime|None),
-      versao (str|None), comentario (str), modificado_em (datetime do arquivo),
-      nome_original (str|None: nome do arquivo antes de ser renomeado).
+    Lê o registro do iBirder a partir de um objeto PIL.Image já aberto.
+    Retorna None se a foto nunca foi processada pelo iBirder.
     """
-    try:
-        with Image.open(caminho) as img:
-            xmp = _xmp_bruto(img)
-            comentario = _comentario_exif(img)
-    except Exception as e:
-        logging.debug(f"Não foi possível ler metadados de {caminho}: {e}")
-        return None
+    xmp = _xmp_bruto(img)
+    comentario = _comentario_exif(img)
+    return _montar_registro(xmp, comentario, caminho=caminho)
 
+
+def _montar_registro(xmp, comentario, caminho=None):
     tags = tags_ibirder(xmp)
     if not tags and "via iBirder" not in comentario:
         return None
@@ -144,13 +146,120 @@ def ler_registro(caminho):
             data = datetime.strptime(dados[("Registro", "Data")], "%Y-%m-%d %H:%M")
         except ValueError:
             pass
-    try:
-        modificado = datetime.fromtimestamp(Path(caminho).stat().st_mtime)
-    except OSError:
-        modificado = None
+    modificado = None
+    if caminho is not None:
+        try:
+            modificado = datetime.fromtimestamp(Path(caminho).stat().st_mtime)
+        except OSError:
+            modificado = None
 
-    return {"tags": tags, "dados": dados, "data": data, "versao": dados.get(("Registro", "Versao")),
-            "comentario": comentario, "modificado_em": modificado, "nome_original": nome_preservado(xmp) or dados.get(("Arquivo", "NomeOriginal"))}
+    return {
+        "tags": tags,
+        "dados": dados,
+        "data": data,
+        "versao": dados.get(("Registro", "Versao")),
+        "comentario": comentario,
+        "modificado_em": modificado,
+        "nome_original": nome_preservado(xmp) or dados.get(("Arquivo", "NomeOriginal")),
+        "foto_uid": dados.get(("Arquivo", "Id")) or "",
+    }
+
+
+def ler_registro(caminho):
+    """
+    Retorna None se a foto nunca foi processada pelo iBirder; senão um dict com:
+      tags (lista bruta), dados {(seção, chave): valor}, data (datetime|None),
+      versao (str|None), comentario (str), modificado_em (datetime do arquivo),
+      nome_original (str|None: nome do arquivo antes de ser renomeado).
+    """
+    try:
+        with Image.open(caminho) as img:
+            xmp = _xmp_bruto(img)
+            comentario = _comentario_exif(img)
+    except Exception as e:
+        logging.debug(f"Não foi possível ler metadados de {caminho}: {e}")
+        return None
+
+    return _montar_registro(xmp, comentario, caminho=caminho)
+
+
+def extrair_publicacao_inaturalist(registro):
+    """Extrai status de publicação no iNaturalist a partir do registro do iBirder."""
+    if not registro:
+        return {"publicado": False, "id": ""}
+    valor = str((registro.get("dados") or {}).get(("Publicacao", "iNaturalist"), "")).strip()
+    if valor and valor.lower() not in _VALORES_FALSOS:
+        return {"publicado": True, "id": valor}
+    return {"publicado": False, "id": ""}
+
+
+def extrair_publicacao_stamps(registro=None, xmp_bruto="", exif_dict=None):
+    """
+    Detecta se a foto já foi publicada no iBirder Stamps por meio de tags EXIF/XMP.
+
+    Reconhece:
+    - Padrão iBirder: iBirder|Publicacao|iBirderStamps|<id> (ou sem <id>)
+    - Variações hierárquicas: iBirder|Publicacao|Stamps|<id>, iBirder|Stamps|<chave>|<valor>
+    - Atributos/elementos XMP com 'iBirderStamps' ou 'Stamps' (ex.: ibirder:StampsId="...")
+    - Palavras-chave/comentários EXIF contendo 'iBirderStamps'
+    """
+    if registro:
+        dados = registro.get("dados") or {}
+        for (secao, chave), valor in dados.items():
+            s_low, c_low = secao.lower(), chave.lower()
+            if (s_low == "publicacao" and c_low in _SERVICOS_STAMPS) or s_low in _SERVICOS_STAMPS:
+                val = str(valor or "").strip()
+                if val.lower() in _VALORES_FALSOS:
+                    return {"publicado": False, "id": "", "detalhe": ""}
+                detalhe = f"iBirder|{secao}|{chave}|{val}" if val else f"iBirder|{secao}|{chave}"
+                id_stamps = "" if val.lower() in ("sim", "true", "1", "yes", "publicado") else val
+                return {"publicado": True, "id": id_stamps, "detalhe": detalhe}
+
+        for tag in registro.get("tags") or ():
+            partes = [p.strip() for p in tag.split("|")]
+            if len(partes) >= 3 and partes[0].lower() == "ibirder":
+                if (partes[1].lower() == "publicacao" and partes[2].lower() in _SERVICOS_STAMPS) or partes[1].lower() in _SERVICOS_STAMPS:
+                    val = partes[3] if len(partes) >= 4 else ""
+                    if val.lower() in _VALORES_FALSOS:
+                        return {"publicado": False, "id": "", "detalhe": ""}
+                    id_stamps = "" if val.lower() in ("sim", "true", "1", "yes", "publicado") else val
+                    return {"publicado": True, "id": id_stamps, "detalhe": tag}
+
+    if xmp_bruto:
+        # Atributos XMP: ex. ibirder:iBirderStamps="123" ou ibirder:StampsId="abc"
+        for m in re.finditer(r'([A-Za-z0-9_-]+:[A-Za-z0-9_-]*(?:ibirderstamps|stamps)[A-Za-z0-9_-]*)="([^"]*)"', xmp_bruto, flags=re.I):
+            chave, val = m.group(1), html.unescape(m.group(2).strip())
+            if val and val.lower() not in _VALORES_FALSOS:
+                id_stamps = "" if val.lower() in ("sim", "true", "1", "yes", "publicado") else val
+                return {"publicado": True, "id": id_stamps, "detalhe": f"{chave}={val}"}
+        # Elementos XMP: ex. <ibirder:StampsId>123</ibirder:StampsId>
+        for m in re.finditer(r"<([A-Za-z0-9_-]+:[A-Za-z0-9_-]*(?:ibirderstamps|stamps)[A-Za-z0-9_-]*)[^>]*>(.*?)</\1>", xmp_bruto, flags=re.I | re.S):
+            chave = m.group(1)
+            val = html.unescape(re.sub(r"<[^>]+>", "", m.group(2)).strip())
+            if val and val.lower() not in _VALORES_FALSOS:
+                id_stamps = "" if val.lower() in ("sim", "true", "1", "yes", "publicado") else val
+                return {"publicado": True, "id": id_stamps, "detalhe": f"{chave}={val}"}
+        # Palavras-chave XMP soltas (dc:subject / lr:hierarchicalSubject): "iBirderStamps" ou "iBirderStamps:123"
+        for item in re.findall(r"<rdf:li[^>]*>(.*?)</rdf:li>", xmp_bruto, flags=re.S):
+            val = html.unescape(item.strip())
+            low = val.lower()
+            if low == "ibirderstamps" or low.startswith(("ibirderstamps:", "ibirderstamps|", "ibirderstamps/")):
+                resto = val[len("iBirderStamps"):].lstrip(":|/ ").strip()
+                if resto.lower() in _VALORES_FALSOS:
+                    return {"publicado": False, "id": "", "detalhe": ""}
+                return {"publicado": True, "id": resto, "detalhe": val}
+
+    if exif_dict:
+        for campo in ("XPKeywords", "UserComment", "XPComment", "ImageDescription"):
+            texto = str(exif_dict.get(campo) or "")
+            if "ibirderstamps" in texto.lower():
+                m = re.search(r"iBirderStamps(?:[:|=]\s*([^\s;,]+))?", texto, flags=re.I)
+                id_stamps = (m.group(1).strip() if m and m.group(1) else "")
+                if id_stamps.lower() in _VALORES_FALSOS:
+                    return {"publicado": False, "id": "", "detalhe": ""}
+                return {"publicado": True, "id": id_stamps, "detalhe": f"{campo}: {m.group(0) if m else texto}"}
+
+    return {"publicado": False, "id": "", "detalhe": ""}
 
 
 def resumo_legivel(registro):
