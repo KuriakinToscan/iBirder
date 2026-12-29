@@ -11,6 +11,7 @@ temp/
 logs/
 audit_*.txt
 config.json
+indice_fotos.db*
 
 # Build and Distribution
 build/

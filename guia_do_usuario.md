@@ -199,6 +199,7 @@ Nas miniaturas (Mesa de luz e Trilha), cada foto mostra o nome do arquivo e, emb
 ### Índice de fotos processadas (Ctrl+I — branch `feat/indice-fotos-processadas`)
 
 > Este recurso está disponível na branch `feat/indice-fotos-processadas` (ainda pendente de integração à versão principal).
+### Índice de fotos processadas (Ctrl+I)
 
 Clique no botão do **Índice de fotos** no topo da janela (ou pressione **Ctrl+I**) para abrir, em paralelo à janela principal, o controle de todas as fotografias já processadas pelo iBirder.
 

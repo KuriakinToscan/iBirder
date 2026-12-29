@@ -51,9 +51,11 @@ class EXIFManager:
         # Nome original do arquivo: o já preservado (foto renomeada antes) ou o nome atual
         registro = ler_registro(caminho_imagem)
         preservado = ler_nome_preservado(caminho_imagem) or (registro or {}).get("nome_original")
+        foto_uid = (registro or {}).get("foto_uid") or None
         comandos = self._gerar_comandos(dados, opcoes, gps_existente=tem_gps, registro_anterior=registro,
                                         nome_original=preservado or os.path.basename(caminho_imagem),
-                                        gravar_preservado=not ler_nome_preservado(caminho_imagem))
+                                        gravar_preservado=not ler_nome_preservado(caminho_imagem),
+                                        foto_uid=foto_uid)
         if not comandos:
             return True
 
@@ -171,23 +173,26 @@ class EXIFManager:
             and not str(valor).lower().startswith(("erro", "não disponível", "informação não disponível"))
 
     def _gerar_comandos(self, dados, opcoes, gps_existente=False, registro_anterior=None, agora=None,
-                        nome_original=None, gravar_preservado=True):
+                        nome_original=None, gravar_preservado=True, foto_uid=None):
         """
         Mapeia dados para Hierarchical Keywords (Seções iBirder) e Darwin Core.
         Respeita as escolhas do diálogo de gravação (opcoes: campo -> bool; campo ausente = gravar)
         e nunca grava valores desconhecidos (ex.: endemismo não informado não vira "Não endêmico").
         """
         from datetime import datetime
+        import uuid
         from core.config import APP_VERSION
         agora = agora or datetime.now()
         cmds = []
 
         # 0. Reprocessamento: remove o que o iBirder gravou antes (tags hierárquicas e as
         #    palavras-chave planas derivadas delas), para não acumular valores antigos.
-        #    O registro de publicação (iBirder|Publicacao|...) é mantido: a observação continua existindo.
+        #    Publicações (iBirder|Publicacao|...) e identificador único (iBirder|Arquivo|Id|...) são mantidos.
         if registro_anterior:
+            if not foto_uid:
+                foto_uid = (registro_anterior.get("dados") or {}).get(("Arquivo", "Id")) or registro_anterior.get("foto_uid")
             for tag in registro_anterior.get("tags", []):
-                if tag.startswith("iBirder|Publicacao|"):
+                if tag.startswith(("iBirder|Publicacao|", "iBirder|Arquivo|Id|")):
                     continue
                 for grupo in ("XMP-lr", "XMP-mwg-rs"):
                     cmds.append(f"-{grupo}:HierarchicalSubject-={tag}")
@@ -197,6 +202,8 @@ class EXIFManager:
                 if antigos.get(chave):
                     for tag in ("Keywords", "Subject"):
                         cmds.append(f"-{tag}-={antigos[chave]}")
+
+        foto_uid = str(foto_uid or uuid.uuid4()).strip()
 
         def usar(campo, valor):
             """Valor a gravar, ou None se o usuário desmarcou o campo ou o valor é desconhecido."""
@@ -310,6 +317,8 @@ class EXIFManager:
         # 5b. Quando e com qual versão a foto foi processada (lido no aviso de "foto já processada")
         add_hier("Registro", "Data", agora.strftime("%Y-%m-%d %H:%M"))
         add_hier("Registro", "Versao", APP_VERSION)
+        # Identificador único estável da foto (permite relocalizá-la no índice caso seja movida de pasta)
+        add_hier("Arquivo", "Id", foto_uid)
         # Nome original do arquivo: visível no Explorer (Comentários) e como filtro no Lightroom/digiKam
         if nome_original:
             comentarios.append(f"Arquivo original: {nome_original}")

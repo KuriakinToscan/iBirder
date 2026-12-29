@@ -34,3 +34,10 @@ def executar(args, **kwargs):
     if SEM_JANELA:
         kwargs["creationflags"] = kwargs.get("creationflags", 0) | SEM_JANELA
     return subprocess.run(args, **kwargs)
+
+
+def iniciar(args, **kwargs):
+    """subprocess.Popen sem janela de console no Windows (para abrir programas sem bloquear)."""
+    if SEM_JANELA:
+        kwargs["creationflags"] = kwargs.get("creationflags", 0) | SEM_JANELA
+    return subprocess.Popen(args, **kwargs)

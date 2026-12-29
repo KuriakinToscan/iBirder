@@ -48,7 +48,7 @@ def test_italico_so_em_nome_cientifico():
 
 # Item 9 e 12: rótulos em linguagem comum, maiúscula só na primeira palavra (e em nome próprio)
 RE_TEXTO_WIDGET = re.compile(r"""(?:QPushButton|QLabel|QCheckBox|QRadioButton|QGroupBox|setText|_titulo|_format_nome_ave)\(\s*f?"([^"{}]+)\"""")
-NOMES_PROPRIOS = {"WikiAves", "eBird", "Google", "Lens", "iNaturalist", "iBirder", "Ctrl", "IUCN", "CITES", "IA",
+NOMES_PROPRIOS = {"WikiAves", "eBird", "Google", "Lens", "iNaturalist", "iBirder", "Stamps", "CSV", "Ctrl", "IUCN", "CITES", "IA",
                   "OpenStreetMap", "IBGE", "Brasil", "Windows", "Explorer", "EXIF", "XMP", "GPS", "API", "OK",
                   "MMA", "Darwin", "Core", "BioCLIP", "Vision", "Token", "ICMBio", "GitHub", "Lightroom", "IPTC",
                   "Foco", "Trilha", "Stamps", "Cloudflare", "Workers"}
