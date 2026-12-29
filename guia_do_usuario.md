@@ -141,6 +141,7 @@ Ao terminar, o número da observação é gravado na foto (*iBirder > Publicacao
 - **←** e **→:** foto anterior e seguinte da pasta (layouts **Mesa de luz** e **Foco**).
 - No layout **Foco**: **I** abre e fecha a ficha, **F** mostra ou esconde a fila, **+**, **−** e **0** dão zoom na foto (ou a roda do mouse), **?** ou **F1** mostra a lista de atalhos e **Esc** fecha o que estiver aberto.
 - **Alt+→** e **Alt+←:** avançar e voltar uma etapa (layout **Trilha**).
+- **Alt+P:** pular a foto e abrir a próxima pendente da pasta (layout **Trilha**, botão **Pular** na barra de baixo).
 
 ### Aparência
 
