@@ -189,6 +189,7 @@ class LayoutMesaLuz(Layout):
         layout_inspetor.setContentsMargins(0, 0, 0, 0)
         layout_inspetor.setSpacing(StyleManager.SPACING_SM)
         layout_inspetor.addWidget(rolagem, 1)
+        layout_inspetor.addWidget(p.btn_stamps)
         layout_inspetor.addLayout(acoes)
         layout_inspetor.addLayout(linha_nova)
         corpo.addWidget(inspetor, 0)

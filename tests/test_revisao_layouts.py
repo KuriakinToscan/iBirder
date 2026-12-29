@@ -243,7 +243,7 @@ def test_ordem_do_tab_segue_a_tarefa(app, id_layout):
             w = w.nextInFocusChain()
             if w is p.btn_lens:
                 break
-        esperada = [p.btn_lens, p.btn_fonte, p.btn_nova, p.btn_publicar, p.btn_gravar]
+        esperada = [p.btn_lens, p.btn_fonte, p.btn_nova, p.btn_publicar, p.btn_stamps, p.btn_gravar]
         posicoes = [ordem.index(b) for b in esperada]
         assert posicoes == sorted(posicoes), [b.text() for b in esperada]
     finally:

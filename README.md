@@ -17,6 +17,7 @@ A identificação roda **no seu computador**. Quando a IA local fica em dúvida,
 - **Contexto geográfico**: município, estado, bioma (IBGE), endemismo no Brasil, mapa de ocorrência (GBIF) e vocalizações próximas ao local da foto.
 - **Conservação**: IUCN, lista nacional (Portaria MMA 148/2022), CITES e avaliações estaduais e de outros países (iNaturalist).
 - **Metadados científicos**: Darwin Core, palavras-chave hierárquicas (Lightroom/digiKam) e campos do Windows, com escolha dos campos a gravar.
+- **iBirder Stamps** *(em desenvolvimento na branch `ibirder-stamps`)*: álbum online de figurinhas na sua própria conta gratuita da Cloudflare (Workers Static Assets), com 5 estilos de capa, página *Explorar álbum*, mapa offline de biomas, página de *Taxonomia* (45 ordens e 251 famílias) e proteção inteligente de GPS (Opção 1).
 
 ## 🌟 Novidades na v1.6
 - **Modo claro e escuro**, igual ao Windows por padrão, e seis **paletas de cores** (Off-White, Clean, Clássico, Gralha-azul, Sabiá e Alto contraste).
@@ -57,6 +58,14 @@ A identificação roda **no seu computador**. Quando a IA local fica em dúvida,
 - O token do iNaturalist expira em cerca de 24 horas.
 
 ## 🗺️ Em desenvolvimento
+- **Documentação técnica e memória portável**: veja [SPEC.md](SPEC.md) (arquitetura, contratos de dados e mapa oficial de branches) e [docs/memoria_desenvolvimento.md](docs/memoria_desenvolvimento.md).
+- **iBirder Stamps** *(branch `ibirder-stamps`, `4f378da0`)*: álbum estático online de figurinhas na Cloudflare (Workers Static Assets Direct Upload, 5 capas + 1–3 fotos próprias, Página 2 *Explorar álbum*, mapa vetorial dos 6 biomas, GPS Opção 1 e página de *Taxonomia* com 45 ordens e 251 famílias).
+- **Índice de fotos processadas** *(branch `feat/indice-fotos-processadas`, `8e81d7e0`)*: banco SQLite local (`indice_fotos.db`, **Ctrl+I**), leitura completa de EXIF/XMP via Pillow, varredura incremental de pastas, rastreamento de fotos movidas (`iBirder|Arquivo|Id|<uuid4>` + SHA-256) e detecção de publicação no iBirder Stamps.
+- **Frentes menores em branches remotas** *(pendentes de merge na `main`)*:
+  - `origin/claude/project-thread-diiepg` (`2c2c28b`): miniaturas de volta na Trilha, botão **Pular** (**Alt+P**) e carregamento mais leve para pastas grandes.
+  - `origin/claude/project-thread-jqqr52` (`2afb824`): varredor de fotos novas em subpastas (**Ctrl+Shift+F**).
+  - `origin/claude/project-thread-mste4l` (`9e94759`): tela de Boas-vindas da marca no instalador em 7 escalas DPI.
+  - `origin/claude/project-thread-eh6rao` (`3ef8bd9`): superada por `q32nt0` (já na `main`); não mesclar.
 - **Publicar o registro** ([issue #9](https://github.com/KuriakinToscan/iBirder/issues/9)):
   - iNaturalist: envio direto da observação com a foto, depois da conferência do usuário. Licença padrão da observação: CC BY. A localização das espécies ameaçadas é ocultada por sugestão. O código está pronto; falta registrar o aplicativo no iNaturalist para ativar.
   - WikiAves (planejado): assistente que prepara os dados e abre a página de envio. O envio é manual, porque os Termos de Uso do WikiAves proíbem automação.
@@ -73,12 +82,13 @@ A identificação roda **no seu computador**. Quando a IA local fica em dúvida,
   - **eBird / Clements (Cornell Lab)**: códigos, nomes em inglês e links oficiais (tabela embarcada).
   - **GBIF**: mapas de densidade de ocorrência.
 - **Metadados**: **ExifTool** (Phil Harvey).
+- **Álbum online (branch `ibirder-stamps`)**: **Cloudflare Workers Static Assets** (Direct Upload REST API, plano gratuito) e ilustrações de famílias **huashu-bird-sticker** (CC BY 4.0).
 
 ## 🚀 Instalação e Uso
 
 ### Para usuários (Windows 10/11, 64 bits)
 1. Instale o **Google Chrome**, se ainda não tiver (usado para consultar o WikiAves).
-2. Baixe o instalador mais recente em [Releases](https://github.com/KuriakinToscan/iBirder/releases) e execute `Instalador_iBirder_v1.4.exe`.
+2. Baixe o instalador mais recente em [Releases](https://github.com/KuriakinToscan/iBirder/releases) e execute `Instalador_iBirder_v1.6.exe`.
 3. Abra uma foto arrastando-a para a janela, pelo botão **Nova identificação** ou por **Abrir com > iBirder** no Windows Explorer.
 4. (Opcional) Configure a identificação em nuvem na **engrenagem (⚙)**. O passo a passo está em [manual_apis_nuvem.md](manual_apis_nuvem.md).
 
@@ -96,17 +106,20 @@ Também funciona em ambientes **conda** ou **venv**: basta `pip install -r requi
 - **Testes**: `pip install pytest` e `python -m pytest tests`. Os testes não acessam a rede; os do mapa com QtWebEngine rodam com `IBIRDER_TESTES_GUI=1`.
 - **Autoteste do app**: `python main.py --smoke-test` abre o app e verifica modelo, ExifTool, biomas, eBird, listas de conservação, áudio e mapa.
 - **Teste real do WikiAves**: `python tools/testar_wikiaves.py` (o WikiAves bloqueia servidores; rode no seu computador).
+- **Teste real do iBirder Stamps (branch `ibirder-stamps`)**: `python tools/testar_stamps.py` (somente leitura; `--publicar` testa envio temporário e privacidade GPS na Cloudflare).
+- **Catálogo de famílias do Stamps**: `python tools/gerar_catalogo_familias.py` regenera `assets/stamps_familias/`.
 - **Listas de conservação**: `python tools/atualizar_listas_conservacao.py [mma|cites|brasil]` regenera `assets/conservacao/` (exige internet e o `pdftotext`).
 - **Build local**: `build.ps1` (PyInstaller + Inno Setup 6, se instalado).
 - **Chaves de API**: ficam no `config.json` local, ignorado pelo Git. Use `config.example.json` como modelo.
+- **Especificação e memória técnica**: consulte [SPEC.md](SPEC.md) e [docs/memoria_desenvolvimento.md](docs/memoria_desenvolvimento.md).
 
 ### Publicar uma versão
 1. Atualize `APP_VERSION` em `core/config.py` (única fonte da versão).
-2. Integre na `main` e crie a tag: `git tag v1.4` e `git push origin v1.4`.
+2. Integre na `main` e crie a tag: `git tag v1.6` e `git push origin v1.6`.
 3. O GitHub Actions testa, gera o instalador e cria a Release automaticamente. A tag precisa ser igual a `v` + `APP_VERSION`.
 
 ## ⚖️ Licença
-Este software é distribuído sob a licença **GNU GPL v3**. O nome, o logo e o ícone do iBirder (`assets/marca/`, guia em `docs/marca.md`) não fazem parte da GPL: todos os direitos reservados, com uso livre para se referir ao projeto (ver `assets/marca/LICENCA.md`). Componentes de terceiros: ExifTool (Artistic/GPL), Leaflet (BSD-2), PySide6/Qt (LGPL), modelo BioCLIP da Imageomics (MIT; aviso em `assets/models/LICENCA_BIOCLIP.txt`) e, só na ferramenta de avaliação, modelo Birds V1 do Google (Apache 2.0).
+Este software é distribuído sob a licença **GNU GPL v3**. O nome, o logo e o ícone do iBirder (`assets/marca/`, guia em `docs/marca.md`) não fazem parte da GPL: todos os direitos reservados, com uso livre para se referir ao projeto (ver `assets/marca/LICENCA.md`). Componentes de terceiros: ExifTool (Artistic/GPL), Leaflet (BSD-2), PySide6/Qt (LGPL), modelo BioCLIP da Imageomics (MIT; aviso em `assets/models/LICENCA_BIOCLIP.txt`), ilustrações de famílias do iBirder Stamps em `assets/stamps_familias/` (`alchaincyf/huashu-bird-sticker`, **CC BY 4.0**; exceção `Mohoidae.svg` em CC0/GPL v3 — ver `assets/stamps_familias/LICENCA.md`) e, só na ferramenta de avaliação, modelo Birds V1 do Google (Apache 2.0).
 
 ---
 *Desenvolvido por Kuriakin Toscan | 2026*

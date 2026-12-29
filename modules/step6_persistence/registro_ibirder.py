@@ -56,6 +56,7 @@ ROTULOS = {
     ("Conservacao", "Brasil"): "Lista nacional (MMA)",
     ("Conservacao", "CITES"): "CITES",
     ("Publicacao", "iNaturalist"): "Observação no iNaturalist",
+    ("Publicacao", "iBirderStamps"): "Álbum iBirder Stamps",
 }
 SECOES = {"Taxonomia": "Espécie", "Geografia": "Local", "Conservacao": "Conservação", "Publicacao": "Publicação"}
 

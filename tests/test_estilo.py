@@ -1,6 +1,6 @@
-"""
-Revisão de estilos de 08/12/2026 (itens 3 e 12): nenhum texto abaixo de 12 px e itálico só no
-nome científico. Varre o código de core/ e ui/ (QSS e HTML escritos como texto); sem Qt.
+﻿"""
+RevisÃ£o de estilos de 08/12/2026 (itens 3 e 12): nenhum texto abaixo de 12 px e itÃ¡lico sÃ³ no
+nome cientÃ­fico. Varre o cÃ³digo de core/ e ui/ (QSS e HTML escritos como texto); sem Qt.
 """
 import re
 from pathlib import Path
@@ -8,7 +8,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 RE_TAMANHO = re.compile(r"font-size:\s*(\d+)px")
 RE_ITALICO = re.compile(r"font-style:\s*italic")
-# Seletores em que o itálico marca nome científico (convenção da nomenclatura binomial)
+# Seletores em que o itÃ¡lico marca nome cientÃ­fico (convenÃ§Ã£o da nomenclatura binomial)
 SELETORES_NOME_CIENTIFICO = ("sci-name-input", "QPushButton.chip")
 
 
@@ -28,7 +28,7 @@ def test_sem_fonte_menor_que_12():
 
 
 def _seletor_antes(texto, pos):
-    """Seletor da regra QSS que contém a posição (texto entre o '}' anterior e o '{')."""
+    """Seletor da regra QSS que contÃ©m a posiÃ§Ã£o (texto entre o '}' anterior e o '{')."""
     abre = texto.rfind("{", 0, pos)
     fecha = texto.rfind("}", 0, abre)
     return texto[fecha + 1:abre] if abre >= 0 else ""
@@ -43,15 +43,21 @@ def test_italico_so_em_nome_cientifico():
             if not any(s in seletor for s in SELETORES_NOME_CIENTIFICO):
                 linha = texto.count("\n", 0, m.start()) + 1
                 fora.append(f"{arq.relative_to(RAIZ)}:{linha}")
-    assert not fora, "Itálico fora de nome científico:\n" + "\n".join(fora)
+    assert not fora, "ItÃ¡lico fora de nome cientÃ­fico:\n" + "\n".join(fora)
 
 
-# Item 9 e 12: rótulos em linguagem comum, maiúscula só na primeira palavra (e em nome próprio)
+# Item 9 e 12: rÃ³tulos em linguagem comum, maiÃºscula sÃ³ na primeira palavra (e em nome prÃ³prio)
 RE_TEXTO_WIDGET = re.compile(r"""(?:QPushButton|QLabel|QCheckBox|QRadioButton|QGroupBox|setText|_titulo|_format_nome_ave)\(\s*f?"([^"{}]+)\"""")
 NOMES_PROPRIOS = {"WikiAves", "eBird", "Google", "Lens", "iNaturalist", "iBirder", "Ctrl", "IUCN", "CITES", "IA",
+
                   "OpenStreetMap", "IBGE", "Brasil", "Windows", "Explorer", "Explorador", "EXIF", "XMP", "GPS", "API", "OK",
                   "MMA", "Darwin", "Core", "BioCLIP", "Vision", "Token", "ICMBio", "GitHub", "Lightroom", "IPTC", "Foco", "Trilha"}
-ROTULOS_ANTIGOS = ("Imagem Pesquisada", "Imagem Referência", "Resultados da Análise", "Abrir Fonte",
+
+                  "OpenStreetMap", "IBGE", "Brasil", "Windows", "Explorer", "EXIF", "XMP", "GPS", "API", "OK",
+                  "MMA", "Darwin", "Core", "BioCLIP", "Vision", "Token", "ICMBio", "GitHub", "Lightroom", "IPTC",
+                  "Foco", "Trilha", "Stamps", "Cloudflare", "Workers"}
+
+ROTULOS_ANTIGOS = ("Imagem Pesquisada", "Imagem ReferÃªncia", "Resultados da AnÃ¡lise", "Abrir Fonte",
                    "Gravar Dados na Fotografia", "SEU TRABALHO", "SUA FOTO")
 
 
@@ -75,18 +81,18 @@ def test_rotulos_antigos_sairam():
 def test_sem_title_case_nem_caixa_alta():
     errados = []
     for onde, texto in _textos_de_widget():
-        palavras = re.findall(r"[A-Za-zÀ-ÿ]+", re.sub(r"<[^>]+>", "", texto))
-        # Só rótulos (até 6 palavras, sem frase seguida de outra): frase longa tem maiúscula legítima
+        palavras = re.findall(r"[A-Za-zÃ€-Ã¿]+", re.sub(r"<[^>]+>", "", texto))
+        # SÃ³ rÃ³tulos (atÃ© 6 palavras, sem frase seguida de outra): frase longa tem maiÃºscula legÃ­tima
         if len(palavras) < 2 or len(palavras) > 6 or re.search(r"[.?!]\s", texto):
             continue
         maiusculas = [p for p in palavras[1:] if p[0].isupper() and p not in NOMES_PROPRIOS]
         caixa_alta = [p for p in palavras if len(p) > 3 and p.isupper() and p not in NOMES_PROPRIOS]
         if maiusculas or caixa_alta:
             errados.append(f"{onde}: {texto}")
-    assert not errados, "Maiúscula fora do início ou de nome próprio:\n" + "\n".join(errados)
+    assert not errados, "MaiÃºscula fora do inÃ­cio ou de nome prÃ³prio:\n" + "\n".join(errados)
 
 
-# Item 10: links para sites externos com aparência de link (ícone de "abre fora"), separados das ações
+# Item 10: links para sites externos com aparÃªncia de link (Ã­cone de "abre fora"), separados das aÃ§Ãµes
 BOTOES_EXTERNOS = ("btn_wiki", "btn_ebird", "btn_google", "btn_google_lens", "btn_fonte")
 
 
@@ -108,3 +114,5 @@ def test_link_desabilitado_fica_transparente():
 def test_lens_desabilitado_explica_o_motivo():
     fonte = (RAIZ / "ui" / "janela_principal.py").read_text(encoding="utf-8")
     assert "self.btn_google_lens.setToolTip(" in fonte
+
+
