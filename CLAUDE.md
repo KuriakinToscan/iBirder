@@ -1,7 +1,8 @@
 # iBirder — notas para o Claude Code
 
 Aplicativo desktop (Windows) em Python 3.12 + PySide6 para identificação de aves por foto.
-Pipeline em `core/orchestrator.py`; etapas em `modules/step1..step6` (e publicação em `modules/step7_publicacao`); interface em `ui/`.
+Pipeline em `core/orchestrator.py`; etapas em `modules/step1..step6`, publicação no iNaturalist em `modules/step7_publicacao` e álbum online iBirder Stamps em `modules/step8_stamps` (branch `ibirder-stamps`); interface em `ui/`.
+Especificação técnica consolidada em `SPEC.md` e memória portável de desenvolvimento (agnóstica de IA) em `docs/memoria_desenvolvimento.md`.
 
 ## Ambiente de testes do usuário (Windows / Anaconda)
 
@@ -203,6 +204,43 @@ inclusive com Chrome headless).
   (fotos gravadas pelo iBirder dão a espécie pelo XMP). Cossenos imagem x imagem do BioCLIP são altos (0,6 a 0,9 entre
   fotos diferentes): beta baixo dá bônus a qualquer espécie da memória.
 
+## iBirder Stamps (12/2026 — branch `ibirder-stamps`)
+
+- Álbum estático online de figurinhas hospedado na conta gratuita da Cloudflare (**Workers Static Assets** via Direct Upload REST API em 6 passos; sem Node.js, Wrangler ou Git; limite gratuito de 20.000 arquivos / 25 MB por arquivo). Token criado pela Template URL oficial com permissão mínima `workers_scripts:edit`.
+- Módulos em `modules/step8_stamps/`:
+  - `cloudflare_client.py`: cliente REST sem Qt (`url_criar_token`, `normalizar_slug`, `verificar_token_e_conta`, `garantir_subdominio`, `publicar_ativos_estaticos`, `configurar_espaco_servidor`).
+  - `stamps_album.py`: persistência em `BASE_DIR/stamps/` (`album.json` schema v2, `fotos/t/<id>.webp` ≤440 px q78, `fotos/h/<id>.webp` ≤1920 px q84, `fotos/capa/<id>_t.webp` ≤960 px q82 e `_h.webp` ≤1920 px q86, até 3 fotos próprias), selos especiais, conservação e `gerar_arquivos_album`.
+  - `stamps_web.py`: templates HTML5/CSS3/JS com 5 estilos de capa (`mosaico`/m2 padrão, `caderno`/m1, `vitrine`/m3, `colecionador`/m4, `galeria`/m5), 5 aves padrão em `assets/stamps_capas/`, anti-cache (`?v=<sha256[:8]>` em CSS/JS e `data-versao` para `album.json`), Página 2 **Explorar álbum** (busca autocompletável WAI-ARIA 1.2, 6 cards em modo Limpo P1 ou Fotos P2, drill-downs) e páginas de **Taxonomia** (`#taxonomia`, `#familia`).
+  - `mapa_biomas.py`: polígonos SVG simplificados dos 6 biomas terrestres brasileiros (gerados de `Geo/biomas.geojson`, sem `shapely` em runtime), servidos em `/assets/mapa_brasil.json`.
+  - `familias_catalogo.py`: carregador offline de `assets/stamps_familias/` (`catalogo.json` v1: 45 ordens e 251 famílias no mundo; 32 ordens e 100 famílias no Brasil; 250 `.webp` em 200 px sem EXIF/XMP/GPS de `alchaincyf/huashu-bird-sticker`, **CC BY 4.0**, + `Mohoidae.svg` CC0/GPL v3; ver `assets/stamps_familias/LICENCA.md`). Regenerável por `tools/gerar_catalogo_familias.py`.
+  - `stamps_worker.py`: threads `QThread` (`VerificarContaStampsWorker`, `ProvisionarStampsWorker`, `PublicarStampsWorker`).
+- UI: `ui/widgets/painel_conta_stamps.py` (guia reutilizável de 3 passos) e `ui/dialogs/publicar_stamps_dialog.py` (`DialogoConfigurarStamps`, `DialogoPublicarStamps`).
+- **Política de GPS (Opção 1 — proteção inteligente):** fotos públicas mantêm município e `latitude`/`longitude` exatas no `album.json` e EXIF/GPS (`Orientation=1`) + XMP nos WebPs; fotos protegidas (sugerido para MMA 148/2022 CR/EN/VU, CITES Anexo I ou táxon superior com espécie sensível) ocultam município, ofuscam coordenadas deterministicamente (~20 km em `lat_aprox`/`lon_aprox`) e removem todo EXIF/GPS/XMP dos WebPs. Fotos de capa personalizadas nunca levam EXIF/GPS.
+- Tag XMP gravada e preservada na regravação: `iBirder|Publicacao|iBirderStamps|<id>` (`registro_ibirder.py` exibe `"Álbum iBirder Stamps"`).
+- Testes e diagnóstico: `tests/test_stamps.py`, verificação `_stamps` em `core/autoteste.py` e `tools/testar_stamps.py` (somente leitura por padrão; `--publicar` envia álbum temporário e verifica HTTP 200 e privacidade GPS, mascarando segredos).
+
+## Índice de fotos processadas (12/2026 — branch `feat/indice-fotos-processadas`, pendente de merge)
+
+- Código presente na branch `feat/indice-fotos-processadas` (`8e81d7e0`), ainda **não mesclado** em `origin/main` nem em `ibirder-stamps`.
+- `core/leitor_exif.py`: leitura completa de EXIF (IFD0, ExifIFD, GPSInfo, Interop, tags `XP*`, `UserComment`) + XMP + registro iBirder + status iBirder Stamps/iNaturalist + SHA-256 em uma passagem via Pillow (sem ExifTool, sem Qt).
+- `core/indice_fotos.py`: banco SQLite local (`BASE_DIR/indice_fotos.db`, WAL, schema v1, isolado em `tmp_path` por `tests/conftest.py`), com colunas indexadas + `exif_json` completo, gestão de pastas salvas e exportação CSV.
+- Identificador único para fotos movidas: `EXIFManager._gerar_comandos` gera e preserva `iBirder|Arquivo|Id|<uuid4>` no XMP; `IndiceFotos._localizar_registro_movido` relocaliza por `foto_uid` ou `hash_arquivo` (SHA-256 para fotos antigas) quando o caminho anterior não existe mais no disco (cópias com o original presente criam novo registro). Arquivos deletados ficam com `arquivo_ausente = 1`.
+- `core/varredura_indice.py` e `ui/dialogs/indice_dialog.py`: varredura incremental em `QThread` (ignora ocultas/sistema/symlinks; reconciliação de ausentes em segunda passada) e janela mestre-detalhe não-modal aberta pelo cabeçalho (`btn_indice`, **Ctrl+I**).
+- Detecção do iBirder Stamps em `modules/step6_persistence/registro_ibirder.py` (`extrair_publicacao_stamps`): padrão `iBirder|Publicacao|iBirderStamps|<id>` e variações XMP/EXIF.
+
+## Mapa de branches ativas (12/2026)
+
+Base comum: `origin/main` (`fcadcf12`, 10/12/2026, Merge PR #33 — rebranding e revisão dos layouts).
+
+- **Não mescladas em `origin/main` (6):**
+  - `ibirder-stamps` (local + remota, `4f378da0`, +7 commits): módulo completo **iBirder Stamps**.
+  - `feat/indice-fotos-processadas` (local + remota, `8e81d7e0`, +1 commit): **Índice de fotos processadas** (SQLite, Ctrl+I).
+  - `origin/claude/project-thread-diiepg` (remota, `2c2c28b`, +3 commits): miniaturas de volta na Trilha, botão **Pular** (**Alt+P**) na barra inferior e otimização da fila para pastas grandes.
+  - `origin/claude/project-thread-jqqr52` (remota, `2afb824`, +3 commits): varredor de fotos novas em subpastas (`core/varredura_pastas.py`, `ui/dialogs/varredura_dialog.py`, **Ctrl+Shift+F**).
+  - `origin/claude/project-thread-mste4l` (remota, `9e94759`, +1 commit pós-PR #33): tela de Boas-vindas do instalador com slogan e imagens em 7 escalas DPI.
+  - `origin/claude/project-thread-eh6rao` (remota, `3ef8bd9`, +1 commit): versão antiga do aviso de versão instalada — **superada** por `bdfb5dd` (`q32nt0`, já na `main`). Não mesclar.
+- **Já mescladas em `origin/main` (12 remotas históricas):** `dazzling-galileo-f0cka5`, `project-thread-4mwwys`, `4w9ke3`, `5xkwva`, `e8ppua`, `fmjqig`, `mr8s0e`, `q32nt0`, `y74jlc`, `yok10w`, `yowi2a`, `yz8ijh`.
+
 ## Testes
 
 - Offline: `python -m pytest tests` (sem rede, sem Chrome).
@@ -211,6 +249,8 @@ inclusive com Chrome headless).
 
 ## Documentação
 
+- `SPEC.md`: especificação técnica consolidada (arquitetura, contratos de dados, iBirder Stamps, Índice, mapa oficial de branches, testes e build).
+- `docs/memoria_desenvolvimento.md`: memória técnica portável entre sessões e diferentes IAs (linha do tempo, decisões, pendências e armadilhas).
 - `guia_do_usuario.md` é exibido no app por um conversor próprio (`ui/dialogs/manual_dialog.py`):
   suporta `##`, `###`, `### [ETAPA n] título` (card), listas `-`/`1.`, `> aviso`,
   `> **DICA PRO:** ...`, `---`, links `[texto](https://...)`, `código`, **negrito** e *itálico*.

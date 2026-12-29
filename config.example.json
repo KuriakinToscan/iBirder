@@ -17,6 +17,8 @@
     "stamps_autor": "",
     "stamps_noindex": true,
     "stamps_ocultar_municipio_ameacadas": true,
+    "stamps_capa_estilo": "mosaico",
+    "stamps_capa_legenda": "",
     "mostrar_alerta_boot_api": false,
     "mostrar_alerta_iucn": false,
     "mostrar_alerta_ebird": false,
@@ -27,8 +29,11 @@
     "ia_temperatura": 1.0,
     "inat_limiar_especie": 0.70,
     "inat_limiar_ancestral": 0.80,
+    "ia_memoria": true,
     "ultima_verificacao_versao": "",
     "versao_ignorada": "",
     "tema": "offwhite",
-    "layout": "completo"
+    "modo": "sistema",
+    "animacoes": true,
+    "layout": "trilha"
 }

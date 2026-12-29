@@ -124,6 +124,17 @@ Ao terminar, o número da observação é gravado na foto (*iBirder > Publicacao
 
 > **WikiAves:** os Termos de Uso do WikiAves proíbem envio automatizado. A publicação lá continua sendo feita por você, pelo site.
 
+### [ETAPA 9] Publicar no iBirder Stamps (opcional — branch `ibirder-stamps`)
+O **iBirder Stamps** cria um álbum online de figurinhas das suas aves na **sua própria conta gratuita da Cloudflare** (sem precisar de cartão de crédito, Node.js ou Git).
+
+- **Configuração em 3 passos:** em **Configurações (⚙) > iBirder Stamps**, crie a conta gratuita na Cloudflare, use o botão **Gerar chave na Cloudflare** (já preenchido com a permissão mínima *Workers Scripts: Edit*), cole a chave, confirme o subdomínio `*.workers.dev` e escolha o nome e o título do álbum.
+- **Capa do álbum:** escolha um dos **5 estilos de capa** (*Mosaico de figurinhas*, *Caderno de campo*, *Vitrine fotográfica*, *Capa de colecionador* ou *Galeria limpa*). Cada estilo traz uma ave padrão, e você pode substituir por **1 a 3 fotos próprias** (sempre publicadas sem EXIF/GPS) ou por uma figurinha do álbum.
+- **Publicar figurinhas:** abra uma foto identificada e clique em **Publicar no iBirder Stamps**. Na janela de conferência, você pode escrever uma nota, escolher se a foto vira capa e ajustar a proteção de localização. As imagens são convertidas em WebP otimizado (miniatura e HD) e enviadas de forma incremental.
+- **Proteção inteligente de localização (Opção 1):** para fotos públicas, o município e o GPS exato são mantidos no álbum e nas cópias WebP. Para espécies ameaçadas (Portaria MMA nº 148/2022, Anexo I da CITES ou táxon superior com espécie sensível), o iBirder sugere marcar a proteção: o município fica oculto, as coordenadas viram um ponto aproximado (~20 km) no mapa e todos os metadados EXIF, GPS e XMP são removidos das cópias WebP.
+- **Explorar e Taxonomia:** o álbum traz a página **Explorar álbum** (busca por espécie, família, local ou bioma, modos *Limpo* e *Fotos*, e mapa offline dos 6 biomas do Brasil) e a página de **Taxonomia** com carimbos para as **45 ordens e 251 famílias de aves** (com filtro *Somente Brasil* para 32 ordens e 100 famílias).
+
+Ao publicar, o identificador da figurinha é gravado na foto original (*iBirder > Publicacao > iBirderStamps*) e preservado caso você regrave os metadados depois.
+
 ---
 
 ## 3. Botões do topo
@@ -185,6 +196,19 @@ Nas miniaturas (Mesa de luz e Trilha), cada foto mostra o nome do arquivo e, emb
 
 > A identificação continua sendo feita uma foto por vez, a que está aberta: o iBirder não consulta o WikiAves em lote.
 
+### Índice de fotos processadas (Ctrl+I — branch `feat/indice-fotos-processadas`)
+
+> Este recurso está disponível na branch `feat/indice-fotos-processadas` (ainda pendente de integração à versão principal).
+
+Clique no botão do **Índice de fotos** no topo da janela (ou pressione **Ctrl+I**) para abrir, em paralelo à janela principal, o controle de todas as fotografias já processadas pelo iBirder.
+
+- **Registro automático:** sempre que você grava os dados numa foto, renomeia ou publica no iNaturalist, o índice é atualizado sozinho e guarda todos os metadados **EXIF e XMP** da imagem no seu computador (`indice_fotos.db`).
+- **Links e visualização completa:** clique no nome do arquivo (ou dê duplo clique) para abrir a foto no visualizador padrão; o painel à direita mostra a prévia, os botões **Abrir imagem**, **Mostrar na pasta**, **Abrir no iBirder** e **Re-ler EXIF**, além de todos os campos EXIF e XMP agrupados e pesquisáveis (com botão **Copiar EXIF**).
+- **Status do iBirder Stamps:** o índice identifica automaticamente, pelas tags EXIF/XMP da própria foto, se ela já foi publicada no **iBirder Stamps** (mostrando o selo e o filtro dedicado *Publicadas* / *Pendentes*).
+- **Varrer pastas:** clique em **Varrer pastas...** para indicar uma ou mais pastas de fotos (com subpastas) e atualizar o índice sem enviar nada para a internet. A varredura é incremental (pula arquivos que não mudaram) e pode ser interrompida a qualquer momento com **Parar**.
+- **Fotos movidas ou apagadas:** cada foto gravada pelo iBirder recebe um identificador único (`iBirder|Arquivo|Id`) — e fotos antigas também são reconhecidas pelo hash SHA-256 do arquivo. Se você mover ou renomear uma foto para outra pasta e varrer o destino, o índice atualiza apenas o novo caminho no mesmo registro, sem duplicar. Fotos apagadas ou em HD externo desconectado ficam marcadas como **ausentes** (botão **Verificar arquivos** e **Limpar ausentes**).
+- **Exportação:** clique em **Exportar CSV** para salvar a lista filtrada em planilha.
+
 ### Novas versões
 
 Ao abrir, o iBirder confere no GitHub, no máximo uma vez por dia, se há versão nova. Quando há, aparece uma janela com as novidades e os botões **Baixar instalador**, **Ver no GitHub**, **Lembrar depois** e **Ignorar esta versão**, e um aviso fica na barra inferior. Para atualizar, baixe e execute o instalador: suas configurações e chaves de API são mantidas.
@@ -212,6 +236,7 @@ Para configurar, clique na **engrenagem (⚙)** e depois em **"Como obter essas 
 - **Memória da IA:** as impressões das fotos gravadas ficam só no seu computador (arquivo `memoria_ia.npz` na pasta de dados do iBirder) e nunca são enviadas.
 - **Chaves de API:** ficam só no seu computador e nunca aparecem nos logs nem no diagnóstico.
 - **Publicação no iNaturalist:** só acontece quando você clica em **Publicar** e confirma. São enviados a foto original (com os metadados), a espécie, a data, as coordenadas e a descrição, para a sua conta. A autorização fica guardada só no seu computador.
+- **Publicação no iBirder Stamps (branch `ibirder-stamps`):** só acontece quando você configura o álbum ou publica uma figurinha. As imagens otimizadas em WebP e os dados do álbum vão apenas para a **sua própria conta da Cloudflare**. Fotos públicas mantêm GPS/EXIF; fotos com proteção marcada (sugerido para espécies ameaçadas ou CITES Anexo I) saem sem município, com coordenadas aproximadas (~20 km) e sem EXIF/GPS/XMP. Fotos de capa personalizadas sempre saem sem EXIF/GPS. A chave da Cloudflare fica só no seu `config.json` e é mascarada nos logs.
 - **Novas versões:** a consulta ao GitHub informa só a versão do iBirder em uso (como em qualquer acesso à internet, o GitHub recebe o seu endereço IP). Pode ser desligada na engrenagem (⚙).
 
 ---
@@ -225,4 +250,5 @@ Para configurar, clique na **engrenagem (⚙)** e depois em **"Como obter essas 
 - **Vocalização não toca:** a janela mostra o motivo e o botão **Abrir no navegador**.
 - **Erro ao testar as chaves:** siga a mensagem do botão **Testar chaves** e o passo a passo da engrenagem (⚙).
 - **Publicação no iNaturalist:** "porta 8913 ocupada" significa que outro programa usa a porta do retorno da autorização: feche-o e tente de novo. Se a foto não for enviada, a observação já existe: anexe a foto pela página da observação, sem publicar de novo. Se aparecer "Publicação indisponível", esta versão do iBirder ainda não foi registrada no iNaturalist.
+- **Publicação no iBirder Stamps (branch `ibirder-stamps`):** se a verificação da chave falhar, gere uma nova pelo botão **Gerar chave na Cloudflare** com a permissão *Workers Scripts: Edit* (sem alterar a permissão). Confira também se o subdomínio `*.workers.dev` está válido (3 a 63 letras minúsculas, números ou hífen). Para diagnóstico avançado pela linha de comando, execute `python tools/testar_stamps.py`.
 - **Qualquer outro problema:** use **Ajuda (?) > Copiar diagnóstico** e envie o texto ao suporte.

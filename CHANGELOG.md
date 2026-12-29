@@ -2,6 +2,27 @@
 
 ## Próxima versão (em desenvolvimento)
 
+### iBirder Stamps — álbum online de figurinhas (`branch ibirder-stamps`, `435f99e`..`4f378da`)
+- **Publicação direta na Cloudflare (Workers Static Assets)** (`modules/step8_stamps/cloudflare_client.py`, `stamps_worker.py`): cria e atualiza o álbum online na conta gratuita do usuário via Direct Upload REST API em 6 passos (sem Node.js, Wrangler ou Git; até 20.000 arquivos e 25 MB/arquivo), com Template URL de token com permissão mínima (`workers_scripts:edit`).
+- **Configuração e confirmação no app** (`ui/widgets/painel_conta_stamps.py`, `ui/dialogs/publicar_stamps_dialog.py`): guia em 3 passos (criar conta/chave, conectar conta e subdomínio `*.workers.dev`, escolher capa) e diálogo de conferência antes de colar cada figurinha. A tag `iBirder|Publicacao|iBirderStamps|<id>` é gravada na foto original e preservada em regravações futuras (`registro_ibirder.py` exibe `"Álbum iBirder Stamps"`).
+- **5 estilos de capa e fotos próprias** (`modules/step8_stamps/stamps_web.py`, `stamps_album.py`): estilos `mosaico` (`m2`, padrão), `caderno` (`m1`), `vitrine` (`m3`), `colecionador` (`m4`) e `galeria` (`m5`), reproduzindo fielmente os mockups com 5 aves padrão embarcadas em `assets/stamps_capas/` (`papagaio.webp`, `gralha.webp`, `tucano.webp`, `saira.webp`, `sabia.webp`). Suporte a **1–3 fotos de capa próprias** (sem EXIF/GPS) ou foto de figurinha, e anti-cache por SHA-256 curto (`?v=...` em CSS/JS e `data-versao` para `album.json`).
+- **Página 2 — Explorar álbum e mapa offline de biomas** (`modules/step8_stamps/mapa_biomas.py`): busca autocompletável WAI-ARIA 1.2, 6 cards em modo Limpo (P1) ou Fotos (P2), drill-downs e mapa vetorial SVG simplificado offline dos 6 biomas terrestres brasileiros (`/assets/mapa_brasil.json`, gerado de `Geo/biomas.geojson` sem `shapely` em runtime).
+- **Política de GPS — Opção 1 (proteção inteligente):** figurinhas públicas preservam município e `latitude`/`longitude` exatas no `album.json` e EXIF/GPS (`Orientation=1`) + XMP nos WebPs; figurinhas protegidas (sugerido para espécies ameaçadas MMA 148/2022, CITES Anexo I ou táxons superiores com espécie sensível) ocultam município, ofuscam coordenadas deterministicamente (~20 km em `lat_aprox`/`lon_aprox`) e removem todo EXIF/GPS/XMP dos WebPs.
+- **Página de Taxonomia — ordens e famílias com carimbo** (`modules/step8_stamps/familias_catalogo.py`, `tools/gerar_catalogo_familias.py`, `assets/stamps_familias/`): visões `#taxonomia` e `#familia`, catálogo offline `catalogo.json` v1 com **45 ordens e 251 famílias** (32 ordens e 100 famílias no Brasil, filtro "Somente Brasil"), 250 ícones `.webp` em 200 px sem EXIF/XMP/GPS (`alchaincyf/huashu-bird-sticker`, CC BY 4.0) e `Mohoidae.svg` (CC0/GPL v3).
+- **Testes, autoteste e diagnóstico:** `tests/test_stamps.py`, checagem `_stamps` em `core/autoteste.py` (valida 5 capas, Página 2, Taxonomia, mapa, logos, Figtree e GPS Opção 1) e `tools/testar_stamps.py` (diagnóstico real Cloudflare com mascaramento de segredos).
+
+### Índice de fotos processadas e varredura de pastas (`branch feat/indice-fotos-processadas`, `8e81d7e0` — pendente de merge)
+- **Índice local em SQLite** (`core/indice_fotos.py`, `BASE_DIR/indice_fotos.db`, modo WAL): registra fotos gravadas, renomeadas ou publicadas, acessível pelo botão do cabeçalho ou por **Ctrl+I** (`ui/dialogs/indice_dialog.py`).
+- **Leitura completa de EXIF/XMP** (`core/leitor_exif.py`): tabela ordenável com busca livre (inclusive dentro do EXIF) + painel de detalhes com prévia, árvore agrupada/pesquisável de todos os campos EXIF/XMP e exportação CSV.
+- **Detecção do iBirder Stamps:** `extrair_publicacao_stamps` (`registro_ibirder.py`) reconhece `iBirder|Publicacao|iBirderStamps|<id>` e variações XMP/EXIF.
+- **Varredura incremental e rastreamento de movidas** (`core/varredura_indice.py`): varredura recursiva em `QThread` (ignora ocultas/sistema/symlinks), identificador estável `iBirder|Arquivo|Id|<uuid4>` + fallback SHA-256 para relocalizar fotos movidas (cópias criam novo registro) e marcação `arquivo_ausente = 1` para apagadas.
+
+### Outras frentes em branches paralelas (pendentes de merge na `main`)
+- **Fila de fotos na Trilha** (`origin/claude/project-thread-diiepg`, `2c2c28b`): miniaturas de volta na Trilha, botão **Pular** (**Alt+P**) na barra inferior, moldura na foto aberta e verificador em duas passadas mais leve para pastas grandes.
+- **Varredor de fotos novas em subpastas** (`origin/claude/project-thread-jqqr52`, `2afb824`): *Ajuda → Procurar fotos novas em pastas...* (**Ctrl+Shift+F**, `core/varredura_pastas.py`, `ui/dialogs/varredura_dialog.py`) lista subpastas com fotos sem registro do iBirder.
+- **Instalador — Boas-vindas em 7 escalas DPI** (`origin/claude/project-thread-mste4l`, `9e94759`, pós-PR #33): `DisableWelcomePage=no`, textos com o slogan e imagens do assistente de 100% a 250%.
+- **Nota:** `origin/claude/project-thread-eh6rao` (`3ef8bd9`) é versão antiga do aviso de versão instalada, **superada** por `bdfb5dd` (`q32nt0`, já na `main`).
+
 ### Marca nova e revisão dos layouts (rebranding de 12/2026)
 - **Logo novo**: a ave do logo original, agora pousada num galho com folha, ao lado do nome. Ícone do Windows
   (quadrado teal com a ave em branco, 16 a 256 px), pino do mapa e imagens do instalador com a marca. O logo segue
