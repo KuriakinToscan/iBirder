@@ -3,32 +3,37 @@
 #  Licença GNU GPL v3 (veja main.py)
 
 """
-Layouts da janela principal (v1.4; redesenho na v1.6). Tema (cores) e layout (arrumação) são
-escolhas independentes em Configurações > Aparência; a escolha fica em config.json ("layout").
+Layouts da janela principal (v2.0): os 6 layouts legados foram substituídos por
+3 experiências modernas em harmonia com a Tela Inicial A2:
+- Estúdio Fotográfico (M1, padrão)
+- Trilha Fluida (M2)
+- Mesa de Luz Unificada (M3)
+
+Tema (cores), modo (escuro/claro) e layout são escolhas independentes salvas em
+config.json ("tema", "modo", "layout").
 """
 
 from core.config import LAYOUTS_RENOMEADOS
 from ui.layouts.base import PAINEIS_EXTRAS, Layout, Paineis
-from ui.layouts.cartoes import LayoutCartoes
-from ui.layouts.completo import LayoutCompleto
-from ui.layouts.ficha import LayoutFicha
-from ui.layouts.foco import LayoutFoco
-from ui.layouts.mesa_luz import LayoutMesaLuz
-from ui.layouts.trilha import LayoutTrilha
+from ui.layouts.estudio import LayoutEstudio
+from ui.layouts.mesa_luz_unificada import LayoutMesaLuzUnificada
+from ui.layouts.trilha_fluida import LayoutTrilhaFluida
 
-# Padrão de quem instala agora (v1.6). Quem atualiza mantém o layout salvo; um config.json
-# antigo sem a chave "layout" usava o Painel completo (ver core/config.py).
-LAYOUT_PADRAO = "trilha"
+# Padrão da v2.0 (M1 — Estúdio Fotográfico)
+LAYOUT_PADRAO = "estudio"
 
-# Ordem das Configurações: os da v1.6 primeiro, depois os que continuam da v1.4
-LAYOUTS = {layout.id: layout for layout in (LayoutTrilha(), LayoutCartoes(), LayoutMesaLuz(),
-                                         LayoutFoco(), LayoutCompleto(), LayoutFicha())}
+# Ordem exibida nas Configurações
+LAYOUTS = {
+    layout.id: layout
+    for layout in (LayoutEstudio(), LayoutTrilhaFluida(), LayoutMesaLuzUnificada())
+}
 
 
 def obter_layout(id_layout):
     """
-    Layout pelo identificador. Os ids que saíram ("guiado", "mesa", "quadro") levam ao
-    sucessor; desconhecido ou vazio cai no padrão.
+    Layout pelo identificador. Os ids legados (guiado, trilha, cartoes, foco,
+    completo, compacto, ficha, mesa, quadro, mesa_luz) levam ao sucessor;
+    desconhecido ou vazio cai no padrão (estudio).
     """
     id_layout = LAYOUTS_RENOMEADOS.get(id_layout, id_layout)
     return LAYOUTS.get(id_layout or LAYOUT_PADRAO, LAYOUTS[LAYOUT_PADRAO])

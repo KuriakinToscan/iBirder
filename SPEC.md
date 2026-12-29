@@ -1,6 +1,6 @@
 # SPEC.md — Especificação Técnica de Desenvolvimento do iBirder
 
-> **Versão do aplicativo:** `APP_VERSION = "1.6"` (`core/config.py`)  
+> **Versão do aplicativo:** `APP_VERSION = "2.0"` (`core/config.py`)  
 > **Repositório:** `https://github.com/KuriakinToscan/iBirder.git`  
 > **Branch de referência deste documento:** `ibirder-stamps` (`4f378da0`, 27/12/2026), com menção explícita a `origin/main` (`fcadcf12`, 10/12/2026) e a todas as branches paralelas abertas.  
 > **Última revisão:** 29/12/2026

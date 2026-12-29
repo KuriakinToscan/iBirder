@@ -46,10 +46,11 @@ from ui.dialogs.location_dialog import LocationDialog
 from ui.dialogs.vocal_detail_dialog import VocalDetailDialog
 from ui.dialogs.manual_dialog import ManualUsuarioDialog
 from core.session_logger import SessionLogger
-from core.config import carregar_config
+from core.config import carregar_config, salvar_config
 from ui.estado_identificacao import EstadoIdentificacao
 from ui.layouts import PAINEIS_EXTRAS, Paineis, obter_layout
 from ui.layouts.base import encadear_tab
+from ui.telas import TelaInicial
 from ui.widgets.busca_especies import BuscaEspecies
 from ui.widgets.layout_fluxo import LayoutFluxo
 from ui.widgets.cartao_candidata import PainelCartoes
@@ -505,13 +506,18 @@ class JanelaPrincipal(QMainWindow):
 
         # --- CABEÇALHO (marca, slogan e botões; ui/widgets/cabecalho.py) ---
         cabecalho = Cabecalho()
+        self._cabecalho = cabecalho
         self.lbl_logo = cabecalho.lbl_logo
         self.lbl_slogan = cabecalho.lbl_slogan
+        self.btn_inicio = cabecalho.btn_inicio
+        self.btn_tema = cabecalho.btn_tema
         self.btn_indice = cabecalho.btn_indice
         self.btn_reload = cabecalho.btn_reload
         self.btn_ajuda = cabecalho.btn_ajuda
         self.btn_config = cabecalho.btn_config
         self._dialogo_indice = None
+        self.btn_inicio.clicked.connect(self._ir_para_inicio)
+        self.btn_tema.clicked.connect(self._alternar_tema_rapido)
         self.btn_indice.clicked.connect(self._abrir_indice_fotos)
         self.btn_reload.clicked.connect(self._ao_clicar_recomecar)
         self.btn_ajuda.clicked.connect(self._abrir_menu_ajuda)
@@ -727,9 +733,10 @@ class JanelaPrincipal(QMainWindow):
         self.btn_publicar_inat.setToolTip("Publica a foto como observação na sua conta do iNaturalist")
         self.btn_publicar_inat.setCursor(Qt.PointingHandCursor)
         self.btn_publicar_inat.setEnabled(False)
+        self.btn_publicar_inat.setVisible(False)  # suprimido na v2.0 até registro do INAT_APP_ID
         self.btn_publicar_inat.clicked.connect(self._publicar_inaturalist)
         self.worker_publicacao = None
-        self.btn_publicar_stamps = QPushButton("Publicar no iBirder Stamps")
+        self.btn_publicar_stamps = QPushButton("Publicar iBirder Stamps")
         self.btn_publicar_stamps.setToolTip("Publica a foto no seu álbum online iBirder Stamps")
         self.btn_publicar_stamps.setCursor(Qt.PointingHandCursor)
         self.btn_publicar_stamps.setEnabled(False)
@@ -820,9 +827,29 @@ class JanelaPrincipal(QMainWindow):
             cartoes=self.painel_cartoes,
         )
         self.layout_atual = None
+        self._widget_identificacao = None
+        self._pilha_raiz = QStackedWidget()
+        self.tela_inicial = TelaInicial(self)
+        self.tela_inicial.abrir_identificacao.connect(self._ir_para_identificacao)
+        self.tela_inicial.arquivo_arrastado.connect(self._abrir_foto_da_tela_inicial)
+        self.tela_inicial.abrir_indice.connect(self._abrir_indice_fotos)
+        self.tela_inicial.abrir_publicar.connect(self._publicar_stamps_da_inicio)
+        self.tela_inicial.abrir_ajuda.connect(self._abrir_manual)
+        self.tela_inicial.abrir_config.connect(self._abrir_configuracoes)
+
+        self._container_identificacao = QWidget()
+        self._layout_container_id = QVBoxLayout(self._container_identificacao)
+        self._layout_container_id.setContentsMargins(0, 0, 0, 0)
+        self._layout_container_id.setSpacing(0)
+
+        self._pilha_raiz.addWidget(self.tela_inicial)             # índice 0: Hub A2
+        self._pilha_raiz.addWidget(self._container_identificacao)  # índice 1: Identificação
+        self.setCentralWidget(self._pilha_raiz)
+
         config_inicial = carregar_config()
         definir_animacoes(config_inicial.get("animacoes", True))
         self._aplicar_layout(config_inicial.get("layout"))
+        self._pilha_raiz.setCurrentIndex(0)
 
         self.status_bar = QStatusBar()
         self.setStatusBar(self.status_bar)
@@ -874,6 +901,38 @@ class JanelaPrincipal(QMainWindow):
         if self.btn_gravar_exif.isVisible():
             self._gravar_metadados_exif()
 
+    def _ir_para_inicio(self):
+        """Retorna à Tela Inicial (Hub A2)."""
+        self._pilha_raiz.setCurrentWidget(self.tela_inicial)
+
+    def _ir_para_identificacao(self):
+        """Exibe o módulo de identificação (M1, M2 ou M3)."""
+        self._pilha_raiz.setCurrentWidget(self._container_identificacao)
+
+    def _abrir_foto_da_tela_inicial(self, caminho):
+        """Abre uma foto arrastada sobre a Tela Inicial diretamente na identificação."""
+        self._ir_para_identificacao()
+        self._carregar_imagem(caminho)
+
+    def _publicar_stamps_da_inicio(self):
+        """Acesso direto à publicação iBirder Stamps a partir da Tela Inicial."""
+        if self.caminho_imagem_atual and self.btn_publicar_stamps.isEnabled():
+            self._ir_para_identificacao()
+            self._publicar_stamps()
+        else:
+            self._abrir_configuracoes(aba_inicial=0)
+
+    def _alternar_tema_rapido(self):
+        """Alterna imediatamente entre modo escuro suavizado e claro suavizado."""
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance()
+        cfg = carregar_config()
+        novo_modo = "claro" if StyleManager.tema_atual().escuro else "escuro"
+        cfg["modo"] = novo_modo
+        salvar_config(cfg)
+        if app is not None:
+            StyleManager.apply_theme(app, tema=cfg.get("tema", "clean"), modo=novo_modo)
+
     def _aplicar_layout(self, id_layout):
         """
         Arruma os painéis no layout pedido (ui/layouts/). Pode ser chamado com a janela
@@ -882,7 +941,7 @@ class JanelaPrincipal(QMainWindow):
         layout = obter_layout(id_layout)
         if self.layout_atual is layout:
             return
-        self._desligar_controles(self.centralWidget())
+        self._desligar_controles(self._widget_identificacao)
         # Lugares de foto fora de layout (PortaFoto, ColunaFotos) tiram o mínimo dos cards;
         # o layout novo recebe os cards com o mínimo de sempre
         for card in (self.card_user, self.card_ref):
@@ -895,7 +954,12 @@ class JanelaPrincipal(QMainWindow):
             painel = getattr(self.paineis, nome)
             if painel is not None and nome not in layout.paineis_extras:
                 painel.setParent(self)
-        self.setCentralWidget(central)
+        antigo = self._widget_identificacao
+        if antigo is not None:
+            self._layout_container_id.removeWidget(antigo)
+            antigo.deleteLater()
+        self._layout_container_id.addWidget(central)
+        self._widget_identificacao = central
         self.layout_atual = layout
         encadear_tab(self.paineis)
         if hasattr(self, "barra_candidatas"):

@@ -38,11 +38,18 @@ def test_registro():
     assert obter_layout("inexistente").id == LAYOUT_PADRAO
     for id_layout, layout in LAYOUTS.items():
         assert layout.id == id_layout and layout.nome and layout.descricao
-    # Ids que saíram na v1.6 levam ao sucessor
-    assert obter_layout("guiado").id == "trilha"
-    assert obter_layout("mesa").id == "mesa_luz"
-    assert obter_layout("quadro").id == "mesa_luz"  # Quadro da sessão saiu depois da v1.6
-    assert "guiado" not in LAYOUTS and "mesa" not in LAYOUTS
+    # Ids legados (v1.4/v1.6) levam aos 3 novos layouts da v2.0
+    assert obter_layout("guiado").id == "trilha_fluida"
+    assert obter_layout("trilha").id == "trilha_fluida"
+    assert obter_layout("cartoes").id == "estudio"
+    assert obter_layout("foco").id == "estudio"
+    assert obter_layout("completo").id == "estudio"
+    assert obter_layout("compacto").id == "estudio"
+    assert obter_layout("mesa").id == "mesa_luz_unificada"
+    assert obter_layout("quadro").id == "mesa_luz_unificada"
+    assert obter_layout("mesa_luz").id == "mesa_luz_unificada"
+    assert set(LAYOUTS) == {"estudio", "trilha_fluida", "mesa_luz_unificada"}
+    assert LAYOUT_PADRAO == "estudio"
 
 
 @pytest.mark.parametrize("layout", LAYOUTS.values(), ids=list(LAYOUTS))
@@ -76,93 +83,72 @@ def test_trocar_layout_reaproveita_paineis(layout):
     assert paineis.identificacao.text() == "Turdus rufiventris"
 
 
-def test_trilha_segue_a_etapa_e_volta_sem_perder_dados():
+def test_trilha_fluida_segue_a_etapa_e_volta_sem_perder_dados():
     from ui import estado_identificacao as ei
-    from ui.layouts import trilha as tr
+    from ui.layouts import trilha_fluida as tf
 
     paineis = _paineis()
     estado = ei.EstadoIdentificacao()
-    central = tr.LayoutTrilha().montar(paineis, estado)
-    central.resize(1366, 700)
+    central = tf.LayoutTrilhaFluida().montar(paineis, estado)
+    central.resize(1280, 720)
     central.show()
     controle = central.controle_trilha
-    lateral = controle.lateral
 
-    # Sem foto: etapa 1, só ela liberada, Continuar bloqueado e a foto ao lado da fila
-    assert controle.pagina == tr.ESCOLHER and not controle.btn_continuar.isEnabled()
-    assert not controle.btn_voltar.isVisible()
-    assert [b.isEnabled() for b in lateral.botoes] == [True, False, False, False, False]
+    # Sem foto: abre no passo 1 (Foto)
+    assert controle._atual == tf.PASSO_FOTO
     assert paineis.foto.isVisibleTo(central) and paineis.fila.isVisibleTo(central)
 
-    # Foto aberta: vai sozinha para Identificar, e a foto acompanha
+    # Resultado: avança para Conferir
     estado.foto_aberta("C:/fotos/IMG_4520.JPG")
-    assert controle.pagina == tr.IDENTIFICAR and paineis.foto.isVisibleTo(central)
-    assert "IMG_4520.JPG" in controle.lbl_sobretitulo.text()
-    assert not controle.btn_continuar.isEnabled()
-
-    # Resultado: Conferir, com o nome no título
     estado.identificacao_concluida({"nome_cientifico": "Turdus rufiventris", "status_msg": "ok"})
-    assert controle.pagina == tr.CONFERIR
-    assert "Turdus rufiventris" in controle.lbl_titulo.text()
-    assert paineis.foto.isVisibleTo(central) and paineis.identificacao.isVisibleTo(central)
-    assert lateral.botoes[0].text().startswith("✓") and lateral.botoes[1].text().startswith("✓")
-    assert lateral.botoes[2].property("situacao") == "atual"
+    assert controle._atual == tf.PASSO_CONFERIR
+    assert "Turdus rufiventris" in controle._lbl_status.text()
 
-    # Só com Continuar até Gravar; o botão de gravar fica na última página
-    controle.btn_continuar.click()
-    assert controle.pagina == tr.CONHECER and paineis.descricao.isVisibleTo(central)
-    controle.btn_continuar.click()
-    assert controle.pagina == tr.GRAVAR and paineis.btn_gravar.isVisibleTo(central)
-    assert not controle.btn_continuar.isVisible()
+    # Avançar até Conhecer e Gravar
+    controle.avancar()
+    assert controle._atual == tf.PASSO_CONHECER and paineis.descricao.isVisibleTo(central)
+    controle.avancar()
+    assert controle._atual == tf.PASSO_GRAVAR and paineis.btn_gravar.isVisibleTo(central)
+    # Botão iNaturalist fica suprimido temporariamente na v2.0
+    assert not paineis.btn_publicar.isVisibleTo(central)
 
-    # Voltar só troca de página
-    controle.btn_voltar.click()
-    controle.btn_voltar.click()
-    assert controle.pagina == tr.CONFERIR and estado.nome_cientifico == "Turdus rufiventris"
-    lateral.botoes[4].click()  # passo liberado pela trilha lateral
-    assert controle.pagina == tr.GRAVAR
-
-    # Gravada: fica em Gravar e oferece outra foto; depois volta à etapa 1
-    estado.gravada()
-    assert controle.pagina == tr.GRAVAR and controle.btn_continuar.isEnabled()
-    controle.btn_continuar.click()
-    assert controle.pagina == tr.ESCOLHER and paineis.foto.isVisibleTo(central)
+    # Voltar preserva espécie
+    controle.voltar()
+    assert controle._atual == tf.PASSO_CONHECER and estado.nome_cientifico == "Turdus rufiventris"
     central.close()
 
 
-def test_trilha_inconclusiva_e_nome_digitado():
+def test_trilha_fluida_gravada_vai_para_etapa_gravar():
     from ui import estado_identificacao as ei
-    from ui.layouts import trilha as tr
+    from ui.layouts import trilha_fluida as tf
 
     paineis = _paineis()
     estado = ei.EstadoIdentificacao()
-    central = tr.LayoutTrilha().montar(paineis, estado)
+    central = tf.LayoutTrilhaFluida().montar(paineis, estado)
     controle = central.controle_trilha
     estado.foto_aberta("ave.jpg")
-    estado.identificacao_concluida({"nome_cientifico": "", "status_msg": "Inconclusiva"})
-    assert controle.pagina == tr.CONFERIR and "certeza" in controle.lbl_titulo.text()
-    assert not controle.btn_continuar.isEnabled()  # falta a pessoa indicar a espécie
-    estado.especie_digitada("Pitangus sulphuratus")
-    assert controle.pagina == tr.CONFERIR and controle.btn_continuar.isEnabled()
-    assert "Você indicou" in controle.lbl_titulo.text()
+    estado.identificacao_concluida({"nome_cientifico": "Cyanocorax caeruleus", "status_msg": "ok"})
+    estado.gravada()
+    assert controle._atual == tf.PASSO_GRAVAR
 
 
-def test_config_antiga_sem_layout_mantem_painel_completo(tmp_path, monkeypatch):
+def test_config_antiga_sem_layout_cai_no_estudio(tmp_path, monkeypatch):
     import json
 
     from core import config as cfg
 
     caminho = tmp_path / "config.json"
     monkeypatch.setattr(cfg, "obter_caminho_config", lambda: caminho)
-    assert cfg.carregar_config()["layout"] == "trilha"  # instalação nova
+    assert cfg.carregar_config()["layout"] == "estudio"  # instalação nova v2.0
+    assert cfg.carregar_config()["modo"] == "escuro"
+    assert cfg.carregar_config()["tema"] == "clean"
     caminho.write_text(json.dumps({"tema": "clean"}), encoding="utf-8")
-    assert cfg.carregar_config()["layout"] == "completo"  # quem atualiza
+    assert cfg.carregar_config()["layout"] == "estudio"
     caminho.write_text(json.dumps({"layout": "foco"}), encoding="utf-8")
-    assert cfg.carregar_config()["layout"] == "foco"
-    # Layouts que saíram (v1.6 e, depois dela, o Quadro da sessão)
+    assert cfg.carregar_config()["layout"] == "estudio"
     caminho.write_text(json.dumps({"layout": "quadro"}), encoding="utf-8")
-    assert cfg.carregar_config()["layout"] == "mesa_luz"
+    assert cfg.carregar_config()["layout"] == "mesa_luz_unificada"
     caminho.write_text(json.dumps({"layout": "mesa"}), encoding="utf-8")
-    assert cfg.carregar_config()["layout"] == "mesa_luz"
+    assert cfg.carregar_config()["layout"] == "mesa_luz_unificada"
     caminho.write_text(json.dumps({"layout": "guiado"}), encoding="utf-8")
-    assert cfg.carregar_config()["layout"] == "trilha"
+    assert cfg.carregar_config()["layout"] == "trilha_fluida"

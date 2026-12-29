@@ -853,4 +853,68 @@ QSS_GLOBAL = """
     QPushButton[class="icon-btn"]:focus { border: 2px solid var(--foco); border-radius: 4px; padding: 2px; }
     QPushButton#trilha_passo:focus { border: 2px solid var(--foco); padding: 8px 10px; }
     QPushButton#secao_cabecalho:focus { border: 2px solid var(--foco); padding: 8px 10px; }
+
+    /* ===== Componentes v2.0 (Estúdio, Trilha Fluida, Mesa de Luz Unificada) ===== */
+    QPushButton#btn_inicio,
+    QPushButton#btn_tema_rapido {
+        background-color: var(--superficie_alt);
+        color: var(--texto);
+        border: 1px solid var(--borda_controle);
+        border-radius: 18px;
+        padding: 0 14px;
+        font-family: 'var(--fonte)';
+        font-size: 13px;
+        font-weight: 600;
+    }
+    QPushButton#btn_inicio:hover,
+    QPushButton#btn_tema_rapido:hover {
+        background-color: var(--hover);
+        border-color: var(--destaque);
+    }
+    QPushButton#btn_inicio:focus,
+    QPushButton#btn_tema_rapido:focus {
+        border: 2px solid var(--foco);
+    }
+    QPushButton.tab-pill {
+        background-color: var(--superficie_alt);
+        color: var(--texto_secundario);
+        border: 1px solid var(--borda_controle);
+        border-radius: 16px;
+        padding: 5px 14px;
+        font-family: 'var(--fonte)';
+        font-size: 13px;
+        font-weight: 500;
+    }
+    QPushButton.tab-pill:hover {
+        background-color: var(--hover);
+        color: var(--texto);
+        border-color: var(--destaque);
+    }
+    QPushButton.tab-pill:checked {
+        background-color: var(--selecao);
+        color: var(--link);
+        border-color: var(--destaque);
+        font-weight: 600;
+    }
+    QPushButton.tab-pill:focus {
+        border: 2px solid var(--foco);
+    }
+    QFrame#palco_estudio,
+    QFrame#palco_mesaluz,
+    QFrame#inspetor_mesaluz {
+        background-color: var(--superficie);
+        border: 1px solid var(--borda);
+        border-radius: var(--raio);
+    }
+    QLabel#titulo_secao_grande {
+        font-family: 'var(--fonte_titulo)';
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--texto);
+    }
+    QLabel#lbl_status_trilha {
+        color: var(--texto_secundario);
+        font-size: 13px;
+        padding-left: 8px;
+    }
 """

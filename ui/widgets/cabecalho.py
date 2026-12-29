@@ -29,6 +29,14 @@ class Cabecalho(QWidget):
         layout.setContentsMargins(4, 0, 0, 0)
         layout.setSpacing(StyleManager.SPACING_MD * 2)
 
+        self.btn_inicio = QPushButton("← Início")
+        self.btn_inicio.setObjectName("btn_inicio")
+        self.btn_inicio.setFixedHeight(36)
+        self.btn_inicio.setCursor(Qt.PointingHandCursor)
+        self.btn_inicio.setToolTip("Voltar à tela inicial do iBirder")
+        self.btn_inicio.setAccessibleName("Voltar à tela inicial")
+        layout.addWidget(self.btn_inicio, 0, Qt.AlignVCenter)
+
         self.lbl_logo = QLabel()
         self.lbl_logo.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.lbl_logo.setAccessibleName("iBirder")
@@ -39,6 +47,13 @@ class Cabecalho(QWidget):
         layout.addWidget(self.lbl_slogan, 0, Qt.AlignVCenter)
         layout.addStretch()
 
+        self.btn_tema = QPushButton()
+        self.btn_tema.setObjectName("btn_tema_rapido")
+        self.btn_tema.setFixedHeight(36)
+        self.btn_tema.setCursor(Qt.PointingHandCursor)
+        self.btn_tema.setToolTip("Alternar entre modo escuro e claro")
+        self._atualizar_rotulo_tema()
+
         self.btn_indice = self._botao("icon_indice.svg", "☰", "Índice de fotos",
                                       "Índice de fotos processadas (Ctrl+I)")
         self.btn_reload = self._botao("icon_reload.svg", "⟳", "Recomeçar",
@@ -46,7 +61,7 @@ class Cabecalho(QWidget):
         self.btn_ajuda = self._botao("icon_help.svg", "?", "Ajuda", "Ajuda: manual, procurar fotos novas e diagnóstico")
         self.btn_config = self._botao("icon_config.svg", "⚙", "Configurações",
                                       "Configurações: aparência e integrações")
-        for botao in (self.btn_indice, self.btn_reload, self.btn_ajuda, self.btn_config):
+        for botao in (self.btn_tema, self.btn_indice, self.btn_reload, self.btn_ajuda, self.btn_config):
             layout.addWidget(botao, 0, Qt.AlignVCenter)
 
         self.atualizar_logo()
@@ -69,6 +84,16 @@ class Cabecalho(QWidget):
 
     def _ao_mudar_tema(self, _id_tema=None):
         self.atualizar_logo()
+        self._atualizar_rotulo_tema()
+
+    def _atualizar_rotulo_tema(self):
+        tema = StyleManager.tema_atual()
+        if tema.escuro:
+            self.btn_tema.setText("Claro")
+            self.btn_tema.setAccessibleName("Alternar para modo claro")
+        else:
+            self.btn_tema.setText("Escuro")
+            self.btn_tema.setAccessibleName("Alternar para modo escuro")
 
     def atualizar_logo(self):
         """Logo horizontal do tema ativo, na altura em que atinge a largura mínima do kit."""

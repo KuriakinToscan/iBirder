@@ -111,10 +111,11 @@ def test_obter_tema_cai_no_padrao():
 
 
 def test_paletas_da_v14_continuam_iguais_no_claro():
-    """As três paletas da v1.4 não mudaram no modo claro (quem atualiza não vê diferença)."""
+    """Off-white mantém destaque clássico; Clean adota a paleta off-white mineral (v2.0)."""
     assert TEMAS["offwhite"]["destaque"] == "#374151"
-    assert TEMAS["clean"]["selecao"] == "#E3F2EF"
+    assert TEMAS["clean"]["selecao"] == "#D3EAE6"
     assert TEMAS["classico"]["fonte_titulo"] == "Georgia"
+    assert TEMA_PADRAO == "clean"
 
 
 def test_modo_efetivo_e_preferencia():
@@ -122,8 +123,8 @@ def test_modo_efetivo_e_preferencia():
     assert temas.modo_efetivo("sistema", sistema_escuro=False) == "claro"
     assert temas.modo_efetivo("claro", sistema_escuro=True) == "claro"
     assert temas.modo_efetivo("escuro", sistema_escuro=False) == "escuro"
-    assert temas.normalizar_preferencia_modo(None) == "sistema"
-    assert temas.normalizar_preferencia_modo("roxo") == "sistema"
+    assert temas.normalizar_preferencia_modo(None) == "escuro"
+    assert temas.normalizar_preferencia_modo("roxo") == "escuro"
 
 
 def test_derivar_tokens_completa_e_respeita_o_declarado():
@@ -147,7 +148,7 @@ def test_misturar():
 def test_renderizar():
     tema = TEMAS["clean"]
     saida = temas.renderizar("color: var(--texto); border-radius: var(--raio); x: var(--nao_existe);", tema)
-    assert saida == "color: #111827; border-radius: 12px; x: var(--nao_existe);"
+    assert saida == "color: #1C2624; border-radius: 12px; x: var(--nao_existe);"
 
 
 def test_contraste_e_cores_dwm():
@@ -202,7 +203,7 @@ def test_troca_de_tema_reestiliza_widgets():
         rotulo.setText("outro")
         StyleManager.apply_theme(app, tema="clean")
         assert rotulo.text() == "outro"
-        assert rotulo.styleSheet() == "color: #111827;"
+        assert rotulo.styleSheet() == "color: #1C2624;"
 
         # Modo escuro fixo: mesma paleta, tokens escuros, e o sinal sai de novo
         StyleManager.apply_theme(app, tema="clean", modo="escuro")

@@ -715,7 +715,7 @@ def test_album_corrompido_escape_html_e_exif_manager(tmp_path):
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_out
     assert "&lt;b&gt;Ana&lt;/b&gt;" in html_out
 
-    assert registro_ibirder.ROTULOS[("Publicacao", "iBirderStamps")] == "Álbum iBirder Stamps"
+    assert registro_ibirder.ROTULOS[("Publicacao", "iBirderStamps")] == "Publicado no iBirder Stamps"
     manager = EXIFManager()
     cmd = manager._gerar_comandos(
         {"nome_cientifico": "Turdus rufiventris"},
@@ -1072,8 +1072,8 @@ def test_janela_principal_publicar_stamps_fluxo(tmp_path):
     assert avisos[-1] == ("Publicação não concluída", "Erro simulado")
 
 
-@pytest.mark.parametrize("id_layout", ("completo", "ficha", "mesa_luz", "cartoes", "trilha", "foco"))
-@pytest.mark.parametrize("largura,altura", ((1920, 1020), (1366, 705), (1000, 680)))
+@pytest.mark.parametrize("id_layout", ("estudio", "trilha_fluida", "mesa_luz_unificada"))
+@pytest.mark.parametrize("largura,altura", ((1920, 1020), (1366, 705), (1280, 720)))
 def test_todos_layouts_com_tema_e_rotulos_reais(id_layout, largura, altura):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6.QtWidgets")
@@ -1083,10 +1083,9 @@ def test_todos_layouts_com_tema_e_rotulos_reais(id_layout, largura, altura):
     from ui import estado_identificacao as ei
     from ui.custom_widgets import ImageCardWidget
     from ui.layouts import LAYOUTS, Paineis
-    from ui.layouts import cartoes as mod_cartoes
 
     app = QApplication.instance() or QApplication([])
-    StyleManager.apply_theme(app, tema="offwhite", modo="claro")
+    StyleManager.apply_theme(app, tema="clean", modo="escuro")
 
     p = Paineis(**{f.name: QLabel(f.name) for f in fields(Paineis)})
     p.foto = ImageCardWidget()
@@ -1095,7 +1094,7 @@ def test_todos_layouts_com_tema_e_rotulos_reais(id_layout, largura, altura):
     p.btn_fonte = QPushButton("Ver origem da foto")
     p.btn_nova = QPushButton("Nova identificação")
     p.btn_publicar = QPushButton("Publicar no iNaturalist")
-    p.btn_stamps = QPushButton("Publicar no iBirder Stamps")
+    p.btn_stamps = QPushButton("Publicar iBirder Stamps")
     p.btn_gravar = QPushButton("Gravar na foto")
     p.btn_gravar.setProperty("class", "primario")
     buscas = QWidget()
@@ -1113,15 +1112,12 @@ def test_todos_layouts_com_tema_e_rotulos_reais(id_layout, largura, altura):
     raiz = LAYOUTS[id_layout].montar(p, estado)
     raiz.resize(largura, altura)
     raiz.show()
-    if id_layout == "cartoes":
-        raiz.controle_cartoes.ir_para(mod_cartoes.FICHA)
-    elif id_layout == "trilha":
-        raiz.controle_trilha.pilha.setCurrentIndex(4)
-    elif id_layout == "foco":
-        estado.foto_aberta("ave.jpg")
+    if id_layout == "trilha_fluida":
+        raiz.controle_trilha.ir_para(3)
     QApplication.processEvents()
     try:
-        for nome in ("btn_nova", "btn_publicar", "btn_stamps", "btn_gravar"):
+        assert not p.btn_publicar.isVisible(), f"{id_layout} deveria manter iNaturalist oculto na v2.0"
+        for nome in ("btn_nova", "btn_stamps", "btn_gravar"):
             b = getattr(p, nome)
             if not b.isVisible():
                 continue
@@ -1129,12 +1125,6 @@ def test_todos_layouts_com_tema_e_rotulos_reais(id_layout, largura, altura):
             assert b.width() >= b.sizeHint().width() - 2, (id_layout, largura, nome, b.width(), b.sizeHint().width())
             assert pos.x() + b.width() <= largura + 1, (id_layout, largura, nome, pos.x() + b.width())
             assert pos.y() + b.height() <= altura + 1, (id_layout, largura, nome, pos.y() + b.height())
-        if id_layout in ("completo", "ficha"):
-            nova_dir = p.btn_nova.mapTo(raiz, QPoint(p.btn_nova.width(), 0)).x()
-            pub_esq = p.btn_publicar.mapTo(raiz, QPoint(0, 0)).x()
-            stamps_esq = p.btn_stamps.mapTo(raiz, QPoint(0, 0)).x()
-            assert pub_esq - nova_dir >= 24, (id_layout, largura, pub_esq - nova_dir)
-            assert stamps_esq >= p.btn_publicar.mapTo(raiz, QPoint(p.btn_publicar.width(), 0)).x()
     finally:
         raiz.close()
 

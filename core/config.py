@@ -20,15 +20,27 @@ import os
 from core.paths import BASE_DIR
 
 CONFIG_FILE = "config.json"
-APP_VERSION = "1.6"  # fonte única da versão (instalador, CI, interface, logs)
+APP_VERSION = "2.0"  # fonte única da versão (instalador, CI, interface, logs)
 
 def obter_caminho_config():
     """Retorna o caminho absoluto para o arquivo de configuração."""
     return BASE_DIR / CONFIG_FILE
 
 # Layouts que saíram e o sucessor de cada um (config.json antigo continua abrindo).
-# "quadro" (Quadro da sessão) saiu depois da v1.6: a Mesa de luz também trabalha a pasta inteira.
-LAYOUTS_RENOMEADOS = {"guiado": "trilha", "mesa": "mesa_luz", "quadro": "mesa_luz"}
+# Na v2.0 os 6 layouts legados foram substituídos por: estudio (padrão), trilha_fluida e
+# mesa_luz_unificada.
+LAYOUTS_RENOMEADOS = {
+    "guiado": "trilha_fluida",
+    "trilha": "trilha_fluida",
+    "cartoes": "estudio",
+    "foco": "estudio",
+    "completo": "estudio",
+    "compacto": "estudio",
+    "ficha": "estudio",
+    "mesa": "mesa_luz_unificada",
+    "quadro": "mesa_luz_unificada",
+    "mesa_luz": "mesa_luz_unificada",
+}
 
 
 def carregar_config():
@@ -65,15 +77,14 @@ def carregar_config():
         # Memória das fotos conferidas (core/memoria_ia.py): a IA local favorece espécies parecidas
         # com as fotos já gravadas. alfa/beta do bônus são PROVISÓRIOS (tools/avaliar_memoria.py).
         "ia_memoria": True,
-        # Paleta de cores (core/temas.py, PALETAS): "offwhite", "clean", "classico", "gralha",
-        # "sabia" ou "contraste". A chave continua "tema" para abrir configs da v1.4/v1.5.
-        "tema": "offwhite",
-        # Modo claro/escuro (v1.6): "sistema" (segue o Windows), "claro" ou "escuro"
-        "modo": "sistema",
+        # Paleta de cores (core/temas.py, PALETAS): padrão v2.0 é "clean" (ardósia-mata / mineral).
+        "tema": "clean",
+        # Modo claro/escuro: padrão v2.0 é "escuro" (harmonia com a Tela Inicial A2).
+        "modo": "escuro",
         # Animação da gaveta da ficha (Foco); desligar ajuda em PC lento (v1.6)
         "animacoes": True,
-        # Arrumação da janela principal (ui/layouts/). Instalação nova: Trilha (v1.6).
-        "layout": "trilha"
+        # Arrumação da janela principal (ui/layouts/). Instalação nova v2.0: Estúdio (M1).
+        "layout": "estudio"
     }
     
     if config_path.exists():
@@ -83,8 +94,8 @@ def carregar_config():
                 user_config = json.load(f)
             if not isinstance(user_config, dict):
                 raise ValueError("o conteúdo não é um objeto JSON")
-            # Config de antes da v1.6 sem a chave "layout": o padrão era o Painel completo
-            user_config.setdefault("layout", "completo")
+            # Config antigo sem a chave "layout": cai no Estúdio (v2.0)
+            user_config.setdefault("layout", "estudio")
             antigo = user_config["layout"]
             if antigo in LAYOUTS_RENOMEADOS:
                 user_config["layout"] = LAYOUTS_RENOMEADOS[antigo]

@@ -56,7 +56,6 @@ ROTULOS = {
     ("Conservacao", "Brasil"): "Lista nacional (MMA)",
     ("Conservacao", "CITES"): "CITES",
     ("Publicacao", "iNaturalist"): "Observação no iNaturalist",
-    ("Publicacao", "iBirderStamps"): "Álbum iBirder Stamps",
     ("Publicacao", "iBirderStamps"): "Publicado no iBirder Stamps",
     ("Publicacao", "Stamps"): "Publicado no iBirder Stamps",
     ("Arquivo", "Id"): "Identificador único",

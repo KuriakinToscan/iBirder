@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## v2.0 (29/12/2026)
+
+### Nova interface — Tela Inicial A2 + 3 novos layouts de identificação
+- **Tela Inicial A2 — Coluna Lateral Editorial** (`ui/telas/tela_inicial.py`): fotografia `gralha.webp` ancorada à direita via `QPainter` com 3 camadas de *scrim*, lockup branco oficial + `v2.0`, botão *Configurações*, título *"Bem-vindo ao iBirder"* em destaque, 4 cards compactos só com título em repouso (*Identificar espécie* com *drag-and-drop*, *Indexar imagens*, *Publicar imagens*, *Ajuda*) + linha fixa de descrição no hover/foco (vazia em repouso, `0 px` de *layout shift*), rodapé centralizado com repositório/licença/autor/ano e pílula da espécie no canto inferior direito.
+- **3 novos layouts substituindo os 6 legados** (`ui/layouts/`, selecionáveis em *Configurações*):
+  - **Estúdio Fotográfico (`estudio`, M1 — padrão):** palco amplo com toggle *Foto única* ↔ *Comparar com referência*, inspetor em 3 abas (*Identificação*, *Ficha*, *Local e Sons*) e tira inferior da fila + ações.
+  - **Trilha Fluida (`trilha_fluida`, M2):** assistente moderno em 4 passos no topo (*Foto*, *Conferir*, *Conhecer*, *Gravar*).
+  - **Mesa de Luz Unificada (`mesa_luz_unificada`, M3):** estação contínua em 3 colunas via `QSplitter` com fila vertical retrátil, comparação lado a lado e inspetor fixo.
+- **Migração segura de configuração** (`core/config.py`): todos os IDs legados (`guiado`, `trilha`, `cartoes`, `foco`, `completo`, `compacto`, `ficha`, `mesa`, `quadro`, `mesa_luz`) são migrados automaticamente para seus sucessores.
+- **Paletas suavizadas (WCAG 2.2 AA verificado):** **Escuro *ardósia-mata*** (`#161F1E` / `#1E2A28` / `#263633`, padrão) e **Claro *off-white mineral*** (`#E6EAE8` / `#F2F5F3` / `#E1E7E4`) em `core/temas.py`; tokens da Tela Inicial centralizados em `CORES_TELA_INICIAL`.
+- **Cabeçalho e ações:** botão **`← Início`** e alternador rápido **Claro/Escuro** em `ui/widgets/cabecalho.py`; botão de publicação renomeado para **`Publicar iBirder Stamps`**; botão **iNaturalist** suprimido temporariamente (aguardando registro do `INAT_APP_ID`).
+- **Correção de lint e teste:** removida chave duplicada `("Publicacao", "iBirderStamps")` em `modules/step6_persistence/registro_ibirder.py`.
+
 ## Próxima versão (em desenvolvimento)
 
 ### iBirder Stamps — álbum online de figurinhas (`branch ibirder-stamps`, `435f99e`..`4f378da`)
