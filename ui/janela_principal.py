@@ -854,6 +854,7 @@ class JanelaPrincipal(QMainWindow):
         self.status_bar = QStatusBar()
         self.setStatusBar(self.status_bar)
         self.status_bar.showMessage("Pronto para uso (Local)")
+        self.status_bar.setVisible(False)
 
         # Atalhos (valem em todos os layouts)
         QShortcut(QKeySequence.Open, self, activated=self._abrir_seletor_arquivo)
@@ -904,10 +905,12 @@ class JanelaPrincipal(QMainWindow):
     def _ir_para_inicio(self):
         """Retorna à Tela Inicial (Hub A2)."""
         self._pilha_raiz.setCurrentWidget(self.tela_inicial)
+        self.status_bar.setVisible(False)
 
     def _ir_para_identificacao(self):
         """Exibe o módulo de identificação (M1, M2 ou M3)."""
         self._pilha_raiz.setCurrentWidget(self._container_identificacao)
+        self.status_bar.setVisible(True)
 
     def _abrir_foto_da_tela_inicial(self, caminho):
         """Abre uma foto arrastada sobre a Tela Inicial diretamente na identificação."""

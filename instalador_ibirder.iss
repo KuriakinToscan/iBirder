@@ -83,8 +83,12 @@ const
 
 var
   TemInstalacaoAnterior: Boolean;
+  ConfirmouAnterior: Boolean;
   VersaoInstalada: String;
   PastaInstalada: String;
+  CasoAnterior: String;
+  TextoAvisoAnterior: String;
+  BotoesAvisoAnterior: Integer;
 
 function LerInstalacao(RootKey: Integer): Boolean;
 begin
@@ -99,7 +103,23 @@ begin
   end;
 end;
 
-// Instalação por máquina (padrão, 64 bits), por máquina em 32 bits ou só do usuário.
+function TentarExecutavelDisco(const CaminhoExe: String): Boolean;
+var
+  VerStr: String;
+begin
+  Result := FileExists(CaminhoExe);
+  if Result then
+  begin
+    PastaInstalada := ExtractFileDir(CaminhoExe);
+    VerStr := '';
+    if GetVersionNumbersString(CaminhoExe, VerStr) then
+      VersaoInstalada := Trim(VerStr)
+    else
+      VersaoInstalada := '';
+  end;
+end;
+
+// Instalação por máquina (64/32 bits), por usuário (64/32 bits) ou executável já presente em disco.
 function ProcurarInstalacaoAnterior(): Boolean;
 begin
   Result := False;
@@ -107,8 +127,16 @@ begin
     Result := LerInstalacao(HKLM64);
   if not Result then
     Result := LerInstalacao(HKLM32);
+  if (not Result) and IsWin64 then
+    Result := LerInstalacao(HKCU64);
   if not Result then
     Result := LerInstalacao(HKCU);
+  if not Result then
+    Result := TentarExecutavelDisco(ExpandConstant('{pf64}\iBirder\iBirder.exe'));
+  if not Result then
+    Result := TentarExecutavelDisco(ExpandConstant('{pf32}\iBirder\iBirder.exe'));
+  if not Result then
+    Result := TentarExecutavelDisco(ExpandConstant('{localappdata}\Programs\iBirder\iBirder.exe'));
 end;
 
 // Tira o próximo número de uma versão "1.4.2" (o que não for número conta como 0).
@@ -151,10 +179,12 @@ end;
 function InitializeSetup(): Boolean;
 var
   Comparacao: Integer;
-  Caso, Texto: String;
-  Botoes: Integer;
 begin
   Result := True;
+  ConfirmouAnterior := False;
+  CasoAnterior := '';
+  TextoAvisoAnterior := '';
+  BotoesAvisoAnterior := MB_YESNO;
   TemInstalacaoAnterior := ProcurarInstalacaoAnterior();
   if not TemInstalacaoAnterior then
   begin
@@ -162,42 +192,67 @@ begin
     Exit;
   end;
 
-  Botoes := MB_YESNO;
   if VersaoInstalada = '' then
   begin
-    Caso := 'desconhecida';
-    Texto := FmtMessage(CustomMessage('AvisoVersaoDesconhecida'), [VersaoNova]);
+    CasoAnterior := 'desconhecida';
+    TextoAvisoAnterior := FmtMessage(CustomMessage('AvisoVersaoDesconhecida'), [VersaoNova]);
   end
   else
   begin
     Comparacao := CompararVersoes(VersaoInstalada, VersaoNova);
     if Comparacao < 0 then
     begin
-      Caso := 'atualizar';
-      Texto := FmtMessage(CustomMessage('AvisoAtualizar'), [VersaoInstalada, VersaoNova]);
+      CasoAnterior := 'atualizar';
+      TextoAvisoAnterior := FmtMessage(CustomMessage('AvisoAtualizar'), [VersaoInstalada, VersaoNova]);
     end
     else if Comparacao = 0 then
     begin
-      Caso := 'reinstalar';
-      Texto := FmtMessage(CustomMessage('AvisoReinstalar'), [VersaoInstalada]);
+      CasoAnterior := 'reinstalar';
+      TextoAvisoAnterior := FmtMessage(CustomMessage('AvisoReinstalar'), [VersaoInstalada]);
     end
     else
     begin
       // Voltar para uma versão antiga raramente é o que a pessoa quer: o padrão é "Não".
-      Caso := 'rebaixar';
-      Texto := FmtMessage(CustomMessage('AvisoRebaixar'), [VersaoInstalada, VersaoNova]);
-      Botoes := MB_YESNO or MB_DEFBUTTON2;
+      CasoAnterior := 'rebaixar';
+      TextoAvisoAnterior := FmtMessage(CustomMessage('AvisoRebaixar'), [VersaoInstalada, VersaoNova]);
+      BotoesAvisoAnterior := MB_YESNO or MB_DEFBUTTON2;
     end;
   end;
-  Log('[iBirder] anterior=' + VersaoInstalada + ' nova=' + VersaoNova + ' caso=' + Caso +
+  Log('[iBirder] anterior=' + VersaoInstalada + ' nova=' + VersaoNova + ' caso=' + CasoAnterior +
       ' pasta=' + PastaInstalada);
 
   if WizardSilent then
     Exit;
-  if MsgBox(Texto, mbConfirmation, Botoes) <> IDYES then
+end;
+
+procedure InitializeWizard();
+var
+  RotuloVersao: String;
+begin
+  if TemInstalacaoAnterior then
   begin
-    Log('[iBirder] instalação cancelada no aviso de versão anterior');
-    Result := False;
+    RotuloVersao := VersaoInstalada;
+    if RotuloVersao = '' then
+      RotuloVersao := CustomMessage('MemoVersaoDesconhecida');
+    WizardForm.WelcomeLabel2.Caption :=
+      'Atenção: uma versão anterior do iBirder (' + RotuloVersao + ') foi detectada neste computador ' +
+      'e será atualizada/substituída pela versão ' + VersaoNova + ' na mesma pasta.' + #13#10 + #13#10 +
+      WizardForm.WelcomeLabel2.Caption;
+  end;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if (CurPageID = wpWelcome) and TemInstalacaoAnterior and (not ConfirmouAnterior) and (not WizardSilent) then
+  begin
+    if MsgBox(TextoAvisoAnterior, mbConfirmation, BotoesAvisoAnterior) <> IDYES then
+    begin
+      Log('[iBirder] instalação cancelada no aviso de versão anterior');
+      Result := False;
+    end
+    else
+      ConfirmouAnterior := True;
   end;
 end;
 

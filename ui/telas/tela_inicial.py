@@ -27,7 +27,6 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import (
     QColor,
     QDesktopServices,
-    QFont,
     QIcon,
     QLinearGradient,
     QPainter,
@@ -123,6 +122,40 @@ def _desenhar_icone_acao(tipo, cor_hex, tamanho=18):
     return px
 
 
+def _desenhar_icone_github(cor_hex, tamanho=15):
+    """Renderiza o logo vetorial oficial do GitHub (Octocat) em QPixmap 2x DPI."""
+    escala = 2
+    lado = tamanho * escala
+    px = QPixmap(lado, lado)
+    px.fill(Qt.transparent)
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="{cor_hex}">'
+        '<path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 '
+        '0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13'
+        '-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66'
+        '.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15'
+        '-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27'
+        '.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12'
+        '.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 '
+        '0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8'
+        'c0-4.42-3.58-8-8-8z"/></svg>'
+    ).encode("utf-8")
+    p = QPainter(px)
+    p.setRenderHint(QPainter.Antialiasing)
+    try:
+        from PySide6.QtSvg import QSvgRenderer
+
+        renderer = QSvgRenderer(svg)
+        renderer.render(p, QRectF(0, 0, lado, lado))
+    except Exception:
+        p.setBrush(QColor(cor_hex))
+        p.setPen(Qt.NoPen)
+        p.drawEllipse(QRectF(2, 2, lado - 4, lado - 4))
+    p.end()
+    px.setDevicePixelRatio(escala)
+    return px
+
+
 class _CardAcaoInicio(QPushButton):
     """Card compacto da coluna lateral (apenas ícone, título e chevron em repouso)."""
 
@@ -138,8 +171,8 @@ class _CardAcaoInicio(QPushButton):
         self._hover = False
         self._arrasto = False
 
-        self.setMinimumHeight(52)
-        self.setMaximumHeight(54)
+        self.setObjectName(f"card_inicio_{chave}")
+        self.setFixedHeight(58)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setCursor(Qt.PointingHandCursor)
         self.setAccessibleName(f"{titulo}. {descricao}")
@@ -149,65 +182,86 @@ class _CardAcaoInicio(QPushButton):
             self.setAcceptDrops(True)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(14, 8, 14, 8)
+        layout.setContentsMargins(14, 0, 16, 0)
         layout.setSpacing(12)
 
         cor_icone = CORES_TELA_INICIAL["teal_hi"] if principal else CORES_TELA_INICIAL["texto_suave"]
         self._lbl_icone = QLabel()
-        self._lbl_icone.setFixedSize(32, 32)
+        self._lbl_icone.setObjectName(f"card_inicio_icone_{chave}")
+        self._lbl_icone.setFixedSize(34, 34)
         self._lbl_icone.setAlignment(Qt.AlignCenter)
         self._lbl_icone.setPixmap(_desenhar_icone_acao(chave, cor_icone, 18))
         self._lbl_icone.setAttribute(Qt.WA_TransparentForMouseEvents)
-        layout.addWidget(self._lbl_icone)
+        layout.addWidget(self._lbl_icone, 0, Qt.AlignVCenter)
 
         lbl_titulo = QLabel(titulo)
-        fonte = QFont("Figtree", 11)
-        fonte.setWeight(QFont.DemiBold)
-        lbl_titulo.setFont(fonte)
-        lbl_titulo.setStyleSheet("background: transparent; border: none;")
+        lbl_titulo.setObjectName(f"card_inicio_titulo_{chave}")
+        lbl_titulo.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         lbl_titulo.setAttribute(Qt.WA_TransparentForMouseEvents)
-        layout.addWidget(lbl_titulo, 1)
+        layout.addWidget(lbl_titulo, 1, Qt.AlignVCenter)
 
-        cor_seta = CORES_TELA_INICIAL["teal_hi"] if principal else CORES_TELA_INICIAL["texto_suave"]
+        self._cor_seta = CORES_TELA_INICIAL["teal_hi"] if principal else CORES_TELA_INICIAL["texto_suave"]
         self._lbl_seta = QLabel("›")
-        fonte_seta = QFont("Figtree", 16)
-        self._lbl_seta.setFont(fonte_seta)
+        self._lbl_seta.setObjectName(f"card_inicio_seta_{chave}")
+        self._lbl_seta.setAlignment(Qt.AlignCenter)
         self._lbl_seta.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self._lbl_seta.setStyleSheet(f"background: transparent; border: none; color: {cor_seta};")
-        layout.addWidget(self._lbl_seta)
+        layout.addWidget(self._lbl_seta, 0, Qt.AlignVCenter)
 
         self._lbl_titulo = lbl_titulo
         self._aplicar_estilo()
 
     def _aplicar_estilo(self):
         c = CORES_TELA_INICIAL
+        oid = self.objectName()
         if self.principal:
             r, g, b, a = c["card_principal_fundo_hover"] if (self._hover or self._arrasto) else c["card_principal_fundo"]
             br, bg, bb, ba = c["card_principal_borda_hover"] if (self._hover or self._arrasto) else c["card_principal_borda"]
-            borda_esq = f"3px solid {c['teal_hi'] if self._arrasto else c['teal']}"
-            badge_bg = f"rgba({int(QColor(c['teal']).red())}, {int(QColor(c['teal']).green())}, {int(QColor(c['teal']).blue())}, 52)"
+            borda_px = "2px" if self._arrasto else "1.5px"
+            cor_borda = c["teal_hi"] if self._arrasto else f"rgba({br}, {bg}, {bb}, {ba})"
+            cor_teal = QColor(c["teal"])
+            badge_bg = f"rgba({cor_teal.red()}, {cor_teal.green()}, {cor_teal.blue()}, 58)"
         else:
             r, g, b, a = c["card_fundo_hover"] if self._hover else c["card_fundo"]
             br, bg, bb, ba = c["card_borda_hover"] if self._hover else c["card_borda"]
-            borda_esq = f"1px solid rgba({br}, {bg}, {bb}, {ba})"
-            badge_bg = "rgba(255, 255, 255, 18)"
+            borda_px = "1px"
+            cor_borda = f"rgba({br}, {bg}, {bb}, {ba})"
+            badge_bg = "rgba(255, 255, 255, 20)"
 
+        # min/max-height, padding e seletor por objectName vencem QPushButton/QLabel globais do StyleManager
         self.setStyleSheet(
-            f"QPushButton {{"
+            f"QPushButton#{oid} {{"
             f" background-color: rgba({r}, {g}, {b}, {a});"
-            f" border: 1px solid rgba({br}, {bg}, {bb}, {ba});"
-            f" border-left: {borda_esq};"
+            f" border: {borda_px} solid {cor_borda};"
             f" border-radius: 12px;"
+            f" min-height: 56px; max-height: 56px;"
+            f" padding: 0px;"
             f" text-align: left;"
             f"}}"
-            f"QPushButton:focus {{"
+            f"QPushButton#{oid}:focus {{"
             f" outline: none;"
             f" border: 2px solid {c['teal_hi']};"
-            f" border-left: 4px solid {c['teal_hi']};"
+            f" border-radius: 12px;"
+            f" min-height: 54px; max-height: 54px;"
+            f" padding: 0px;"
             f"}}"
         )
-        self._lbl_titulo.setStyleSheet(f"background: transparent; border: none; color: {c['texto']};")
-        self._lbl_icone.setStyleSheet(f"background-color: {badge_bg}; border-radius: 8px; border: none;")
+        self._lbl_titulo.setStyleSheet(
+            f"QLabel#{self._lbl_titulo.objectName()} {{"
+            f" background: transparent; border: none; color: {c['texto']};"
+            f" font-family: 'Segoe UI', Figtree, sans-serif; font-size: 15px; font-weight: 600;"
+            f"}}"
+        )
+        self._lbl_seta.setStyleSheet(
+            f"QLabel#{self._lbl_seta.objectName()} {{"
+            f" background: transparent; border: none; color: {self._cor_seta};"
+            f" font-family: 'Segoe UI', Figtree, sans-serif; font-size: 20px; font-weight: 500;"
+            f"}}"
+        )
+        self._lbl_icone.setStyleSheet(
+            f"QLabel#{self._lbl_icone.objectName()} {{"
+            f" background-color: {badge_bg}; border-radius: 8px; border: none;"
+            f"}}"
+        )
 
     def enterEvent(self, evento):
         self._hover = True
@@ -313,32 +367,46 @@ class TelaInicial(QWidget):
         topo.addWidget(divisor, 0, Qt.AlignVCenter)
 
         lbl_versao = QLabel(f"v{APP_VERSION}")
-        f_ver = QFont("Figtree", 10)
-        f_ver.setWeight(QFont.DemiBold)
-        lbl_versao.setFont(f_ver)
-        lbl_versao.setStyleSheet(f"color: {c['teal_hi']}; background: transparent;")
+        lbl_versao.setObjectName("versao_inicio")
+        lbl_versao.setStyleSheet(
+            f"QLabel#versao_inicio {{"
+            f" color: {c['teal_hi']}; background: transparent;"
+            f" font-family: 'Segoe UI', Figtree, sans-serif; font-size: 13px; font-weight: 600;"
+            f"}}"
+        )
         topo.addWidget(lbl_versao, 0, Qt.AlignVCenter)
 
         topo.addStretch()
 
         self.btn_config = QPushButton("  Configurações")
+        self.btn_config.setObjectName("btn_config_inicio")
         self.btn_config.setIcon(QIcon(_desenhar_icone_acao("config", c["texto_suave"], 16)))
         self.btn_config.setIconSize(QSize(16, 16))
         self.btn_config.setFixedHeight(40)
         self.btn_config.setCursor(Qt.PointingHandCursor)
         self.btn_config.setAccessibleName("Configurações")
         self.btn_config.setStyleSheet(
-            f"QPushButton {{"
+            f"QPushButton#btn_config_inicio {{"
             f" background-color: rgba(11, 18, 17, 132);"
             f" border: 1px solid rgba(255, 255, 255, 88);"
             f" border-radius: 20px;"
-            f" padding: 0 16px;"
+            f" min-height: 38px; max-height: 38px;"
+            f" padding: 0px 18px;"
             f" color: {c['texto']};"
-            f" font-family: Figtree, 'Segoe UI';"
+            f" font-family: 'Segoe UI', Figtree, sans-serif;"
             f" font-size: 13px; font-weight: 600;"
             f"}}"
-            f"QPushButton:hover {{ background-color: rgba(18, 30, 28, 192); border-color: rgba(255, 255, 255, 160); }}"
-            f"QPushButton:focus {{ border: 2px solid {c['teal_hi']}; outline: none; }}"
+            f"QPushButton#btn_config_inicio:hover {{"
+            f" background-color: rgba(18, 30, 28, 192);"
+            f" border-color: rgba(255, 255, 255, 160);"
+            f" border-radius: 20px;"
+            f"}}"
+            f"QPushButton#btn_config_inicio:focus {{"
+            f" border: 2px solid {c['teal_hi']};"
+            f" border-radius: 20px;"
+            f" padding: 0px 17px;"
+            f" outline: none;"
+            f"}}"
         )
         self.btn_config.clicked.connect(self.abrir_config.emit)
         topo.addWidget(self.btn_config, 0, Qt.AlignVCenter)
@@ -353,18 +421,24 @@ class TelaInicial(QWidget):
         coluna.setSpacing(0)
 
         lbl_titulo = QLabel("Bem-vindo\nao iBirder")
-        f_titulo = QFont("Figtree", 34)
-        f_titulo.setWeight(QFont.Bold)
-        lbl_titulo.setFont(f_titulo)
-        lbl_titulo.setStyleSheet(f"color: {c['texto']}; background: transparent;")
+        lbl_titulo.setObjectName("titulo_inicio")
+        lbl_titulo.setStyleSheet(
+            f"QLabel#titulo_inicio {{"
+            f" color: {c['texto']}; background: transparent;"
+            f" font-family: 'Segoe UI', Figtree, sans-serif; font-size: 44px; font-weight: 800;"
+            f"}}"
+        )
         coluna.addWidget(lbl_titulo)
         coluna.addSpacing(12)
 
         lbl_slogan = QLabel("Identifique e organize suas fotos de aves")
-        f_slogan = QFont("Figtree", 12)
-        f_slogan.setWeight(QFont.Medium)
-        lbl_slogan.setFont(f_slogan)
-        lbl_slogan.setStyleSheet(f"color: {c['texto_suave']}; background: transparent;")
+        lbl_slogan.setObjectName("slogan_inicio")
+        lbl_slogan.setStyleSheet(
+            f"QLabel#slogan_inicio {{"
+            f" color: {c['texto_suave']}; background: transparent;"
+            f" font-family: 'Segoe UI', Figtree, sans-serif; font-size: 16px; font-weight: 500;"
+            f"}}"
+        )
         coluna.addWidget(lbl_slogan)
         coluna.addSpacing(26)
 
@@ -389,23 +463,27 @@ class TelaInicial(QWidget):
             card.foco_ou_hover.connect(self._mostrar_descricao)
             card.saiu.connect(self._limpar_descricao)
             coluna.addWidget(card)
-            coluna.addSpacing(8)
+            coluna.addSpacing(10)
             self.cards[chave] = card
 
         coluna.addSpacing(6)
         self.lbl_descricao = QLabel("")
+        self.lbl_descricao.setObjectName("descricao_inicio")
         self.lbl_descricao.setMinimumHeight(40)
-        self.lbl_descricao.setMaximumWidth(388)
+        self.lbl_descricao.setMaximumWidth(404)
         self.lbl_descricao.setWordWrap(True)
         self.lbl_descricao.setAlignment(Qt.AlignLeft | Qt.AlignTop)
-        f_desc = QFont("Figtree", 10)
-        self.lbl_descricao.setFont(f_desc)
-        self.lbl_descricao.setStyleSheet(f"color: {c['texto_suave']}; background: transparent;")
+        self.lbl_descricao.setStyleSheet(
+            f"QLabel#descricao_inicio {{"
+            f" color: {c['texto_suave']}; background: transparent;"
+            f" font-family: 'Segoe UI', Figtree, sans-serif; font-size: 13px;"
+            f"}}"
+        )
         coluna.addWidget(self.lbl_descricao)
 
         wrap_col = QWidget()
-        wrap_col.setMaximumWidth(388)
-        wrap_col.setMinimumWidth(340)
+        wrap_col.setMaximumWidth(404)
+        wrap_col.setMinimumWidth(360)
         wrap_col.setStyleSheet("background: transparent;")
         wrap_col.setLayout(coluna)
         linha_centro.addWidget(wrap_col, 0, Qt.AlignLeft)
@@ -414,50 +492,80 @@ class TelaInicial(QWidget):
 
         raiz.addStretch(3)
 
-        # ---- Rodapé: créditos centralizados + pílula da gralha-azul à direita ----
+        # ---- Rodapé: créditos empilhados e centralizados + pílula da gralha-azul à direita ----
         rodape = QHBoxLayout()
         rodape.setContentsMargins(0, 0, 0, 0)
         rodape.setSpacing(16)
 
+        pr, pg, pb, pa = c["pilula_fundo"]
+        pbr, pbg, pbb, pba = c["pilula_borda"]
+        pilula = QLabel("<b>Gralha-azul</b> · <i>Cyanocorax caeruleus</i> · Mata Atlântica")
+        pilula.setObjectName("pilula_especie_inicio")
+        pilula.setStyleSheet(
+            f"QLabel#pilula_especie_inicio {{"
+            f" color: {c['texto_suave']};"
+            f" background-color: rgba({pr}, {pg}, {pb}, {pa});"
+            f" border: 1px solid rgba({pbr}, {pbg}, {pbb}, {pba});"
+            f" border-radius: 10px; padding: 6px 12px;"
+            f" font-family: 'Segoe UI', Figtree, sans-serif; font-size: 12px;"
+            f"}}"
+        )
+        largura_pilula = pilula.sizeHint().width()
+
         espacador_esq = QWidget()
-        espacador_esq.setFixedWidth(250)
+        espacador_esq.setFixedWidth(largura_pilula)
         espacador_esq.setStyleSheet("background: transparent;")
         rodape.addWidget(espacador_esq, 0, Qt.AlignBottom)
 
         rodape.addStretch(1)
 
-        btn_repo = QPushButton("Repositório")
+        btn_repo = QPushButton("  Repositório")
+        btn_repo.setObjectName("btn_repo_inicio")
+        btn_repo.setIcon(QIcon(_desenhar_icone_github(c["texto_suave"], 15)))
+        btn_repo.setIconSize(QSize(15, 15))
         btn_repo.setCursor(Qt.PointingHandCursor)
+        btn_repo.setAccessibleName("Repositório no GitHub")
         btn_repo.setStyleSheet(
-            f"QPushButton {{ background: transparent; border: none; color: {c['texto_suave']};"
-            f" font-family: Figtree, 'Segoe UI'; font-size: 12px; font-weight: 500; padding: 4px 6px; }}"
-            f"QPushButton:hover {{ color: {c['teal_hi']}; text-decoration: underline; }}"
-            f"QPushButton:focus {{ border: 2px solid {c['teal_hi']}; border-radius: 4px; outline: none; }}"
+            f"QPushButton#btn_repo_inicio {{"
+            f" background: transparent; border: none; color: {c['texto_suave']};"
+            f" font-family: 'Segoe UI', Figtree, sans-serif; font-size: 12px; font-weight: 600;"
+            f" min-height: 22px; max-height: 24px;"
+            f" padding: 2px 6px;"
+            f"}}"
+            f"QPushButton#btn_repo_inicio:hover {{ color: {c['teal_hi']}; text-decoration: underline; }}"
+            f"QPushButton#btn_repo_inicio:focus {{ border: 2px solid {c['teal_hi']}; border-radius: 4px; outline: none; }}"
         )
         btn_repo.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(URL_REPOSITORIO)))
 
-        lbl_creditos = QLabel("  ·  GNU GPL v3  ·  Kuriakin Humberto Toscan · 2026")
-        lbl_creditos.setStyleSheet(
-            f"color: {c['texto_suave']}; background: transparent; font-family: Figtree, 'Segoe UI'; font-size: 12px;"
+        lbl_autor = QLabel("Kuriakin Humberto Toscan · 2026")
+        lbl_autor.setObjectName("creditos_autor_inicio")
+        lbl_autor.setAlignment(Qt.AlignCenter)
+        lbl_autor.setStyleSheet(
+            f"QLabel#creditos_autor_inicio {{"
+            f" color: {c['texto_suave']}; background: transparent;"
+            f" font-family: 'Segoe UI', Figtree, sans-serif; font-size: 12px;"
+            f"}}"
         )
-        bloco_centro = QHBoxLayout()
+
+        lbl_licenca = QLabel("GNU GPL v3")
+        lbl_licenca.setObjectName("creditos_licenca_inicio")
+        lbl_licenca.setAlignment(Qt.AlignCenter)
+        lbl_licenca.setStyleSheet(
+            f"QLabel#creditos_licenca_inicio {{"
+            f" color: {c['texto_suave']}; background: transparent;"
+            f" font-family: 'Segoe UI', Figtree, sans-serif; font-size: 12px;"
+            f"}}"
+        )
+
+        bloco_centro = QVBoxLayout()
+        bloco_centro.setContentsMargins(0, 0, 0, 0)
         bloco_centro.setSpacing(2)
-        bloco_centro.addWidget(btn_repo)
-        bloco_centro.addWidget(lbl_creditos)
+        bloco_centro.addWidget(btn_repo, 0, Qt.AlignHCenter)
+        bloco_centro.addWidget(lbl_autor, 0, Qt.AlignHCenter)
+        bloco_centro.addWidget(lbl_licenca, 0, Qt.AlignHCenter)
         rodape.addLayout(bloco_centro)
 
         rodape.addStretch(1)
-
-        pr, pg, pb, pa = c["pilula_fundo"]
-        pbr, pbg, pbb, pba = c["pilula_borda"]
-        pilula = QLabel("<b>Gralha-azul</b> · <i>Cyanocorax caeruleus</i> · Mata Atlântica")
-        pilula.setStyleSheet(
-            f"color: {c['texto_suave']};"
-            f" background-color: rgba({pr}, {pg}, {pb}, {pa});"
-            f" border: 1px solid rgba({pbr}, {pbg}, {pbb}, {pba});"
-            f" border-radius: 10px; padding: 6px 12px;"
-            f" font-family: Figtree, 'Segoe UI'; font-size: 12px;"
-        )
         rodape.addWidget(pilula, 0, Qt.AlignRight | Qt.AlignBottom)
 
         raiz.addLayout(rodape)
