@@ -1,0 +1,1158 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Protótipo visual da janela de Configurações do iBirder v2.0 — Aparência, Identificação, Nuvem e iBirder Stamps.">
+  <title>iBirder — Configurações (Mockup v2.0)</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/marca/ibirder_simbolo.svg">
+  <style>
+    @font-face {
+      font-family: "Figtree";
+      src: url("../../assets/Figtree-VariableFont_wght.ttf") format("truetype");
+      font-weight: 300 900;
+      font-display: swap;
+    }
+
+    :root,
+    [data-tema="escuro"] {
+      color-scheme: dark;
+      --bg: #161F1E;
+      --surface: #1E2A28;
+      --surface-alt: #263633;
+      --surface-hover: #2E403C;
+      --border: #344945;
+      --border-soft: #2B3D39;
+      --border-ctrl: #6E8883;
+      --text: #E6EEEC;
+      --text-sec: #B8CBC7;
+      --text-muted: #9DB5B0;
+      --heading: #C9DAD6;
+      --teal: #3BB8A8;
+      --teal-hover: #49C8B8;
+      --teal-hi: #6EE7D8;
+      --teal-soft: #1F3D39;
+      --on-teal: #071412;
+      --warn-bg: #3A2C10;
+      --warn-text: #FCD34D;
+      --warn-border: #D99A2B;
+      --ok-bg: #1A3A30;
+      --ok-text: #6EE7B7;
+      --ok-border: #369C77;
+      --err-bg: #3A2022;
+      --err-text: #F6A9A9;
+      --err-border: #C25E62;
+      --toast-bg: #263633;
+    }
+
+    [data-tema="claro"] {
+      color-scheme: light;
+      --bg: #E6EAE8;
+      --surface: #F2F5F3;
+      --surface-alt: #E1E7E4;
+      --surface-hover: #D6DFDB;
+      --border: #B8C5BE;
+      --border-soft: #CBD5D0;
+      --border-ctrl: #687A72;
+      --text: #1C2624;
+      --text-sec: #42524E;
+      --text-muted: #4D5E59;
+      --heading: #344440;
+      --teal: #0F766E;
+      --teal-hover: #0B5E58;
+      --teal-hi: #0B5E58;
+      --teal-soft: #D3EAE6;
+      --on-teal: #FFFFFF;
+      --warn-bg: #F5E6C4;
+      --warn-text: #713F12;
+      --warn-border: #B45309;
+      --ok-bg: #D4EEDF;
+      --ok-text: #14532D;
+      --ok-border: #1E7E4E;
+      --err-bg: #F6DADA;
+      --err-text: #8B1F1F;
+      --err-border: #B91C1C;
+      --toast-bg: #1C2624;
+    }
+
+    :root {
+      --font: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-pill: 999px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: var(--font);
+      background-color: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    button, input, select { font-family: inherit; }
+
+    :focus-visible {
+      outline: 3px solid var(--teal-hi);
+      outline-offset: 2px;
+    }
+
+    .shell {
+      height: 100vh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg);
+    }
+
+    /* Cabeçalho */
+    .topbar {
+      height: 60px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 22px;
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand img { height: 26px; width: auto; display: block; }
+    .brand .logo-claro { display: none; }
+    [data-tema="claro"] .brand .logo-escuro { display: none; }
+    [data-tema="claro"] .brand .logo-claro { display: block; }
+
+    .topbar-divider { width: 1px; height: 24px; background-color: var(--border); }
+
+    .topbar-heading h1 {
+      font-size: 15.5px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--text);
+      line-height: 1.2;
+    }
+    .topbar-heading span {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .topbar-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .preview-pill {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--teal-hi);
+      background-color: var(--teal-soft);
+      border: 1px solid var(--teal);
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+    }
+    [data-tema="claro"] .preview-pill { color: var(--teal); }
+
+    .btn-ghost {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-ctrl);
+      background-color: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms var(--ease-out);
+    }
+    .btn-ghost:hover { background-color: var(--surface-alt); }
+    .btn-ghost svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+    .btn-secondary {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-ctrl);
+      background-color: var(--surface-alt);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms var(--ease-out);
+    }
+    .btn-secondary:hover { background-color: var(--surface-hover); }
+
+    .btn-primary {
+      height: 36px;
+      padding: 0 20px;
+      border-radius: var(--radius-md);
+      border: none;
+      background-color: var(--teal);
+      color: var(--on-teal);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms var(--ease-out);
+    }
+    .btn-primary:hover { background-color: var(--teal-hover); }
+
+    /* Corpo: sidebar + painel */
+    .body-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 226px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      background-color: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 4px 12px 6px;
+    }
+
+    .nav-item {
+      width: 100%;
+      border: 1px solid transparent;
+      background-color: transparent;
+      color: var(--text-sec);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      position: relative;
+      transition: background-color 130ms var(--ease-out), color 130ms var(--ease-out);
+    }
+
+    .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; opacity: 0.85; }
+    .nav-item:hover { background-color: var(--surface-alt); color: var(--text); }
+    .nav-item[aria-current="true"] {
+      background-color: var(--teal-soft);
+      color: var(--text);
+      font-weight: 600;
+      border-color: rgba(110, 231, 216, 0.18);
+    }
+    [data-tema="claro"] .nav-item[aria-current="true"] { border-color: rgba(15, 118, 110, 0.22); }
+    .nav-item[aria-current="true"]::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 7px;
+      bottom: 7px;
+      width: 3px;
+      border-radius: 2px;
+      background-color: var(--teal);
+    }
+    .nav-item[aria-current="true"] svg { color: var(--teal-hi); opacity: 1; }
+    [data-tema="claro"] .nav-item[aria-current="true"] svg { color: var(--teal); }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding: 11px 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--surface-alt);
+      border: 1px solid var(--border-soft);
+      font-size: 11.8px;
+      color: var(--text-sec);
+      line-height: 1.45;
+    }
+
+    .content-scroll {
+      overflow-y: auto;
+      padding: 18px 32px 22px;
+    }
+
+    .content-inner {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .panel { display: none; animation: fadeSlide 160ms var(--ease-out); }
+    .panel.ativo { display: block; }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .panel-header { margin-bottom: 12px; }
+    .panel-header h2 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0 0 3px;
+      color: var(--text);
+    }
+    .panel-header p {
+      font-size: 13.5px;
+      color: var(--text-sec);
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    /* Cards */
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 13px 16px;
+      margin-bottom: 11px;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 9px;
+    }
+
+    .card-top h3 {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--heading);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-desc {
+      font-size: 12.8px;
+      color: var(--text-sec);
+      line-height: 1.48;
+      margin: 0 0 12px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background-color: var(--teal-soft);
+      color: var(--teal-hi);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    [data-tema="claro"] .step-num { color: var(--teal); }
+
+    /* Controle segmentado de Modo */
+    .segmented {
+      display: inline-flex;
+      background-color: var(--surface-alt);
+      border: 1px solid var(--border-ctrl);
+      border-radius: var(--radius-md);
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      height: 32px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 7px;
+      background-color: transparent;
+      color: var(--text-sec);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--teal);
+      color: var(--on-teal);
+    }
+
+    /* Grade dos 3 layouts v2.0 */
+    .layouts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .layout-card {
+      text-align: left;
+      background-color: var(--surface-alt);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+    }
+
+    .layout-card:hover { border-color: var(--border-ctrl); }
+    .layout-card[aria-pressed="true"] {
+      border-color: var(--teal);
+      background-color: var(--teal-soft);
+    }
+
+    .layout-thumb {
+      width: 100%;
+      height: 104px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background-color: var(--bg);
+    }
+
+    .layout-thumb svg { width: 100%; height: 100%; display: block; }
+
+    .layout-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .layout-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .badge-padrao {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: var(--radius-pill);
+      background-color: var(--teal);
+      color: var(--on-teal);
+    }
+
+    .layout-desc {
+      font-size: 11.8px;
+      color: var(--text-sec);
+      line-height: 1.4;
+    }
+
+    /* Checkbox / toggle limpo */
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      cursor: pointer;
+      font-size: 13.5px;
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .check-row input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      margin: 2px 0 0;
+      accent-color: var(--teal);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .check-hint {
+      display: block;
+      font-size: 12.2px;
+      color: var(--text-sec);
+      margin-top: 2px;
+    }
+
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .stat-line {
+      font-size: 13px;
+      color: var(--text-sec);
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-line strong { color: var(--text); }
+
+    /* Formulários */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 168px minmax(0, 1fr);
+      gap: 11px 14px;
+      align-items: center;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 16px;
+    }
+
+    .field-stack { display: flex; flex-direction: column; gap: 5px; }
+    .field-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-sec);
+    }
+
+    .input-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .input, .select {
+      width: 100%;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-ctrl);
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .input::placeholder { color: var(--text-muted); }
+    .input:focus, .select:focus { border-color: var(--teal-hi); }
+
+    .link-inline {
+      color: var(--teal-hi);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+    }
+    [data-tema="claro"] .link-inline { color: var(--teal); }
+
+    /* Banner inline de diagnóstico (sem emojis) */
+    .status-banner {
+      display: none;
+      align-items: flex-start;
+      gap: 11px;
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .status-banner.visivel { display: flex; }
+    .status-banner.ok {
+      background-color: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+    .status-banner.warn {
+      background-color: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+    .status-banner svg { width: 17px; height: 17px; flex-shrink: 0; margin-top: 1px; }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background-color: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      color: var(--ok-text);
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background-color: currentColor; }
+
+    .capa-preview-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .capa-thumb {
+      width: 92px;
+      height: 58px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      flex-shrink: 0;
+      background-color: var(--surface-alt);
+    }
+    .capa-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: 65% 30%; display: block; }
+
+    .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    /* Rodapé fixo */
+    .footer {
+      height: 62px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 22px;
+      background-color: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+
+    .footer-note {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .footer-actions { display: flex; align-items: center; gap: 10px; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 78px;
+      transform: translate(-50%, 10px);
+      background-color: var(--toast-bg);
+      color: #FFFFFF;
+      border: 1px solid var(--teal);
+      padding: 9px 16px;
+      border-radius: var(--radius-pill);
+      font-size: 12.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+      z-index: 50;
+    }
+    .toast.visivel { opacity: 1; transform: translate(-50%, 0); }
+
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background-color: var(--border); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
+    ::-webkit-scrollbar-thumb:hover { background-color: var(--border-ctrl); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Cabeçalho -->
+    <header class="topbar">
+      <div class="brand">
+        <img class="logo-escuro" src="../../assets/marca/ibirder_lockup_horizontal_1cor_branco.svg" alt="iBirder">
+        <img class="logo-claro" src="../../assets/marca/ibirder_lockup_horizontal_sem_slogan_claro.svg" alt="iBirder">
+      </div>
+      <div class="topbar-divider" aria-hidden="true"></div>
+      <div class="topbar-heading">
+        <h1>Configurações</h1>
+        <span>Preferências locais, aparência, nuvem e álbum iBirder Stamps</span>
+      </div>
+
+      <div class="topbar-right">
+        <span class="preview-pill">Prévia em tempo real</span>
+        <button id="btn-tema" class="btn-ghost" type="button" aria-label="Alternar modo claro e escuro">
+          <svg id="ico-tema" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <span id="txt-tema">Claro</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Corpo -->
+    <div class="body-grid">
+      <nav class="sidebar" aria-label="Seções de configurações">
+        <div class="nav-label">Preferências</div>
+        <button class="nav-item" type="button" data-secao="aparencia" aria-current="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 0 0 18 2 2 0 0 0 2-2c0-1.1-.9-2-2-2h-1a3 3 0 0 1 0-6h3"></path></svg>
+          Aparência
+        </button>
+        <button class="nav-item" type="button" data-secao="identificacao">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 16 0"></path><circle cx="12" cy="12" r="3"></circle><path d="M12 15v5M8 20h8"></path></svg>
+          Identificação
+        </button>
+        <button class="nav-item" type="button" data-secao="nuvem">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 0 0 .5-8.97 6 6 0 0 0-11.67 1A4 4 0 0 0 7 19h10.5Z"></path></svg>
+          Integrações em nuvem
+        </button>
+        <button class="nav-item" type="button" data-secao="stamps">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 9h10M7 13h6M7 17h4"></path><circle cx="16.5" cy="15.5" r="2"></circle></svg>
+          iBirder Stamps
+        </button>
+
+        <div class="sidebar-foot">
+          Alterações de modo e layout aparecem na hora. Clique em <strong>Cancelar</strong> para desfazer tudo.
+        </div>
+      </nav>
+
+      <main class="content-scroll">
+        <div class="content-inner">
+          <!-- 1. Aparência -->
+          <section class="panel ativo" id="sec-aparencia">
+            <div class="panel-header">
+              <h2>Aparência</h2>
+              <p>Escolha o modo de cor e o layout da tela de identificação.</p>
+            </div>
+
+            <!-- Modo -->
+            <div class="card">
+              <div class="card-top" style="margin-bottom:0;">
+                <div>
+                  <h3 style="margin-bottom:4px;">Modo de cor</h3>
+                  <span style="font-size:12.8px;color:var(--text-sec);">O modo escuro suavizado (ardósia-mata) é o padrão da v2.0.</span>
+                </div>
+                <div class="segmented" role="group" aria-label="Modo de cor">
+                  <button class="seg-btn" type="button" data-modo="escuro" aria-pressed="true">Escuro</button>
+                  <button class="seg-btn" type="button" data-modo="claro" aria-pressed="false">Claro</button>
+                  <button class="seg-btn" type="button" data-modo="sistema" aria-pressed="false">Igual ao Windows</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3 Layouts v2.0 -->
+            <div class="card">
+              <div class="card-top">
+                <h3>Layout da tela de identificação</h3>
+                <span style="font-size:12px;color:var(--text-muted);">3 opções v2.0</span>
+              </div>
+              <div class="layouts-grid">
+                <!-- M1 Estúdio Fotográfico -->
+                <button class="layout-card" type="button" data-layout="estudio" aria-pressed="true">
+                  <div class="layout-thumb" aria-hidden="true">
+                    <svg viewBox="0 0 160 90">
+                      <rect width="160" height="90" fill="var(--bg)"/>
+                      <rect x="0" y="0" width="160" height="12" fill="var(--surface)" stroke="var(--border)" stroke-width="0.6"/>
+                      <rect x="6" y="18" width="90" height="54" rx="4" fill="var(--surface-alt)" stroke="var(--teal)" stroke-width="1.4"/>
+                      <circle cx="51" cy="43" r="11" fill="var(--teal)" fill-opacity="0.28"/>
+                      <rect x="102" y="18" width="52" height="11" rx="3" fill="var(--surface)" stroke="var(--border)" stroke-width="0.7"/>
+                      <rect x="102" y="33" width="52" height="39" rx="4" fill="var(--surface)" stroke="var(--border)" stroke-width="0.7"/>
+                      <rect x="107" y="39" width="32" height="4" rx="2" fill="var(--teal)" fill-opacity="0.8"/>
+                      <rect x="107" y="47" width="42" height="3" rx="1.5" fill="var(--text-muted)" fill-opacity="0.4"/>
+                      <rect x="107" y="54" width="36" height="3" rx="1.5" fill="var(--text-muted)" fill-opacity="0.3"/>
+                      <rect x="0" y="77" width="160" height="13" fill="var(--surface)" stroke="var(--border)" stroke-width="0.6"/>
+                      <rect x="116" y="80" width="38" height="7" rx="3" fill="var(--teal)"/>
+                    </svg>
+                  </div>
+                  <div class="layout-name-row">
+                    <span class="layout-name">Estúdio Fotográfico</span>
+                    <span class="badge-padrao">Padrão</span>
+                  </div>
+                  <span class="layout-desc">Foto grande à esquerda com comparação e abas à direita.</span>
+                </button>
+
+                <!-- M2 Trilha Fluida -->
+                <button class="layout-card" type="button" data-layout="trilha_fluida" aria-pressed="false">
+                  <div class="layout-thumb" aria-hidden="true">
+                    <svg viewBox="0 0 160 90">
+                      <rect width="160" height="90" fill="var(--bg)"/>
+                      <rect x="0" y="0" width="160" height="12" fill="var(--surface)" stroke="var(--border)" stroke-width="0.6"/>
+                      <rect x="26" y="18" width="24" height="7" rx="3.5" fill="var(--surface-alt)"/>
+                      <rect x="54" y="18" width="24" height="7" rx="3.5" fill="var(--teal)"/>
+                      <rect x="82" y="18" width="24" height="7" rx="3.5" fill="var(--surface-alt)"/>
+                      <rect x="110" y="18" width="24" height="7" rx="3.5" fill="var(--surface-alt)"/>
+                      <rect x="14" y="31" width="63" height="42" rx="4" fill="var(--surface-alt)" stroke="var(--border)" stroke-width="0.8"/>
+                      <rect x="83" y="31" width="63" height="42" rx="4" fill="var(--surface)" stroke="var(--border)" stroke-width="0.8"/>
+                      <rect x="89" y="38" width="51" height="8" rx="3" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="0.7"/>
+                      <rect x="89" y="50" width="51" height="7" rx="3" fill="var(--surface-alt)"/>
+                      <rect x="89" y="61" width="51" height="7" rx="3" fill="var(--surface-alt)"/>
+                      <rect x="0" y="77" width="160" height="13" fill="var(--surface)" stroke="var(--border)" stroke-width="0.6"/>
+                      <rect x="116" y="80" width="38" height="7" rx="3" fill="var(--teal)"/>
+                    </svg>
+                  </div>
+                  <div class="layout-name-row">
+                    <span class="layout-name">Trilha Fluida</span>
+                  </div>
+                  <span class="layout-desc">Quatro passos no topo: Foto, Conferir, Conhecer e Gravar.</span>
+                </button>
+
+                <!-- M3 Mesa de Luz Unificada -->
+                <button class="layout-card" type="button" data-layout="mesa_luz_unificada" aria-pressed="false">
+                  <div class="layout-thumb" aria-hidden="true">
+                    <svg viewBox="0 0 160 90">
+                      <rect width="160" height="90" fill="var(--bg)"/>
+                      <rect x="0" y="0" width="160" height="12" fill="var(--surface)" stroke="var(--border)" stroke-width="0.6"/>
+                      <rect x="5" y="17" width="26" height="58" rx="3" fill="var(--surface)" stroke="var(--border)" stroke-width="0.7"/>
+                      <rect x="9" y="21" width="18" height="11" rx="2" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="0.8"/>
+                      <rect x="9" y="35" width="18" height="11" rx="2" fill="var(--surface-alt)"/>
+                      <rect x="9" y="49" width="18" height="11" rx="2" fill="var(--surface-alt)"/>
+                      <rect x="36" y="17" width="36" height="58" rx="3" fill="var(--surface-alt)" stroke="var(--border)" stroke-width="0.7"/>
+                      <rect x="76" y="17" width="34" height="58" rx="3" fill="var(--surface-alt)" stroke="var(--border)" stroke-width="0.7"/>
+                      <rect x="115" y="17" width="40" height="58" rx="3" fill="var(--surface)" stroke="var(--border)" stroke-width="0.7"/>
+                      <rect x="120" y="23" width="30" height="4" rx="2" fill="var(--teal)" fill-opacity="0.8"/>
+                      <rect x="120" y="32" width="24" height="3" rx="1.5" fill="var(--text-muted)" fill-opacity="0.4"/>
+                      <rect x="120" y="64" width="30" height="7" rx="3" fill="var(--teal)"/>
+                      <rect x="0" y="79" width="160" height="11" fill="var(--surface)" stroke="var(--border)" stroke-width="0.6"/>
+                    </svg>
+                  </div>
+                  <div class="layout-name-row">
+                    <span class="layout-name">Mesa de Luz Unificada</span>
+                  </div>
+                  <span class="layout-desc">Três colunas fixas com fila filtrável e comparação lado a lado.</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Movimento -->
+            <div class="card">
+              <label class="check-row">
+                <input type="checkbox" checked>
+                <span>
+                  <strong>Animações nas transições</strong>
+                  <span class="check-hint">Desmarque se o app ficar lento no seu computador ou se preferir menos movimento na tela.</span>
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <!-- 2. Identificação -->
+          <section class="panel" id="sec-identificacao">
+            <div class="panel-header">
+              <h2>Identificação</h2>
+              <p>Ajuste como a IA local escolhe as espécies e aprende com as fotos que você confirma.</p>
+            </div>
+
+            <div class="card">
+              <div class="card-top"><h3>IA local e abrangência geográfica</h3></div>
+              <label class="check-row">
+                <input type="checkbox" checked>
+                <span>
+                  <strong>Fotos sem GPS: considerar só aves do Brasil</strong>
+                  <span class="check-hint">Considera as cerca de 1.759 aves registradas no país, o que melhora os acertos. Desmarque se você fotografa fora do Brasil sem GPS (passa a usar as 11.168 espécies). Fotos com GPS seguem a localização da imagem.</span>
+                </span>
+              </label>
+            </div>
+
+            <div class="card">
+              <div class="card-top"><h3>Memória da IA local</h3></div>
+              <label class="check-row">
+                <input type="checkbox" checked>
+                <span>
+                  <strong>Aprender com as fotos que eu gravar</strong>
+                  <span class="check-hint">Salva só neste computador uma referência das espécies confirmadas para ajudar em fotos parecidas depois. Nada vai para a internet.</span>
+                </span>
+              </label>
+              <div class="row-between">
+                <span class="stat-line" id="txt-memoria">A memória tem <strong>142 fotos</strong> de <strong>38 espécies</strong> (exemplo ilustrativo).</span>
+                <button class="btn-secondary" type="button" id="btn-zerar-memoria">Zerar memória</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-top"><h3>Atualizações do aplicativo</h3></div>
+              <label class="check-row">
+                <input type="checkbox" checked>
+                <span>
+                  <strong>Avisar quando houver nova versão do iBirder</strong>
+                  <span class="check-hint">Verifica uma vez por dia no GitHub, enviando apenas o número da versão em uso.</span>
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <!-- 3. Integrações em nuvem -->
+          <section class="panel" id="sec-nuvem">
+            <div class="panel-header">
+              <h2>Integrações em nuvem</h2>
+              <p>Opcional. Com uma chave configurada, o iBirder confirma toda identificação usando uma cópia reduzida da foto (até 1024 px, sem metadados).</p>
+            </div>
+
+            <div class="card">
+              <div class="card-top">
+                <h3>Chaves pessoais de confirmação</h3>
+                <button class="link-inline" type="button" data-toast="Abre o Guia do usuário diretamente na seção Nuvem (chaves).">Como obter essas chaves? (abrir na Ajuda)</button>
+              </div>
+
+              <div class="form-grid">
+                <label class="field-label" for="inp-inat">Token iNaturalist</label>
+                <div class="input-group">
+                  <input id="inp-inat" class="input" type="password" value="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" placeholder="Cole seu token JWT do iNaturalist (opcional)">
+                  <button class="btn-ghost" type="button" data-toggle-pass="inp-inat">Mostrar</button>
+                </div>
+
+                <label class="field-label" for="inp-google">Chave Google Vision</label>
+                <div class="input-group">
+                  <input id="inp-google" class="input" type="password" placeholder="Cole sua chave da Google Cloud Vision API (opcional)">
+                  <button class="btn-ghost" type="button" data-toggle-pass="inp-google">Mostrar</button>
+                </div>
+              </div>
+
+              <div class="row-between">
+                <span class="stat-line">Suas chaves ficam apenas no <code>config.json</code> local e são mascaradas nos logs.</span>
+                <button class="btn-secondary" type="button" id="btn-testar-chaves">Testar chaves</button>
+              </div>
+
+              <div id="banner-chaves" class="status-banner ok visivel" role="status">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.5 2.5 2.5 4.5-5"></path></svg>
+                <div><strong>Resultado do teste:</strong> Token iNaturalist válido (expira em cerca de 24 h). Chave Google Vision não informada — opcional.</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4. iBirder Stamps -->
+          <section class="panel" id="sec-stamps">
+            <div class="panel-header">
+              <h2>iBirder Stamps</h2>
+              <p>Publique seu álbum online de fotos na sua própria conta gratuita da Cloudflare (sem cartão de crédito).</p>
+            </div>
+
+            <!-- Passo 1 -->
+            <div class="card">
+              <div class="card-top">
+                <h3><span class="step-num">1</span> Criar conta e chave</h3>
+                <span class="status-chip"><span class="status-dot"></span>Conta conectada</span>
+              </div>
+              <p class="card-desc">Crie a conta gratuita na Cloudflare e gere uma chave com permissão mínima para publicar o álbum (Workers Scripts: Edit).</p>
+              <div class="btn-row">
+                <button class="btn-secondary" type="button" data-toast="Abre o cadastro gratuito da Cloudflare no navegador.">Criar conta na Cloudflare</button>
+                <button class="btn-secondary" type="button" data-toast="Abre a criação de chave já preenchida na Cloudflare.">Gerar chave na Cloudflare</button>
+              </div>
+            </div>
+
+            <!-- Passo 2 -->
+            <div class="card">
+              <div class="card-top"><h3><span class="step-num">2</span> Conectar conta e endereço do álbum</h3></div>
+              <div class="form-grid" style="margin-bottom:12px;">
+                <label class="field-label" for="inp-cf">Chave da Cloudflare</label>
+                <div class="input-group">
+                  <input id="inp-cf" class="input" type="password" value="cf_tok_exemplo_9832ab12" placeholder="Cole sua chave da Cloudflare aqui">
+                  <button class="btn-secondary" type="button" data-toast="Conexão verificada: conta aves-exemplo.workers.dev.">Testar conexão</button>
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field-stack">
+                  <label class="field-label" for="inp-sub">Subdomínio (*.workers.dev)</label>
+                  <input id="inp-sub" class="input" type="text" value="aves-sul" placeholder="ex.: aves-joao">
+                </div>
+                <div class="field-stack">
+                  <label class="field-label" for="inp-slug">Nome do álbum</label>
+                  <input id="inp-slug" class="input" type="text" value="ibirder-stamps" placeholder="ex.: ibirder-stamps">
+                </div>
+                <div class="field-stack">
+                  <label class="field-label" for="inp-titulo">Título do álbum</label>
+                  <input id="inp-titulo" class="input" type="text" value="Meu álbum de aves" placeholder="Título exibido no topo">
+                </div>
+                <div class="field-stack">
+                  <label class="field-label" for="inp-autor">Autor (opcional)</label>
+                  <input id="inp-autor" class="input" type="text" value="Kuriakin Toscan" placeholder="Seu nome no álbum">
+                </div>
+              </div>
+              <p class="stat-line" style="margin:10px 0 0;">Endereço público: <a href="#stamps" class="link-inline" data-toast="URL do álbum (exemplo ilustrativo).">https://ibirder-stamps.aves-sul.workers.dev</a></p>
+            </div>
+
+            <!-- Passo 3 -->
+            <div class="card">
+              <div class="card-top"><h3><span class="step-num">3</span> Capa e privacidade</h3></div>
+              <div class="form-grid-2">
+                <div class="field-stack">
+                  <label class="field-label" for="sel-capa">Estilo da capa</label>
+                  <select id="sel-capa" class="select">
+                    <option value="mosaico">Mosaico de fotos</option>
+                    <option value="caderno">Caderno de campo</option>
+                    <option value="vitrine" selected>Vitrine fotográfica</option>
+                    <option value="colecionador">Capa de colecionador</option>
+                    <option value="galeria">Galeria limpa</option>
+                  </select>
+                </div>
+                <div class="field-stack">
+                  <label class="field-label" for="inp-legenda">Legenda da capa (opcional)</label>
+                  <input id="inp-legenda" class="input" type="text" value="Gralha-azul · Mata Atlântica" placeholder="Título ou nome da ave na capa">
+                </div>
+              </div>
+
+              <div class="capa-preview-row">
+                <div class="capa-thumb"><img src="../../assets/stamps_capas/gralha.webp" alt="Prévia da capa"></div>
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:12.5px;color:var(--text-sec);margin-bottom:7px;" id="txt-desc-capa">Foto em tela cheia com logo branco monocromático.</div>
+                  <div class="btn-row">
+                    <button class="btn-ghost" type="button" style="height:30px;font-size:12px;" data-toast="Seleciona de 1 a 3 fotos próprias (sem GPS).">Escolher fotos...</button>
+                    <button class="btn-ghost" type="button" style="height:30px;font-size:12px;" data-toast="Seleciona uma foto já publicada no álbum.">Escolher do álbum...</button>
+                    <button class="btn-ghost" type="button" style="height:30px;font-size:12px;" data-toast="Restaurando imagem padrão do estilo.">Restaurar padrão</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row-between" style="flex-wrap:wrap;">
+                <div style="display:flex;flex-wrap:wrap;gap:18px;">
+                  <label class="check-row" style="font-size:13px;">
+                    <input type="checkbox" checked>
+                    <span>Proteger localização de espécies ameaçadas</span>
+                  </label>
+                  <label class="check-row" style="font-size:13px;">
+                    <input type="checkbox" checked>
+                    <span>Não aparecer em buscadores</span>
+                  </label>
+                </div>
+                <button class="btn-secondary" type="button" data-toast="Atualizando estrutura do álbum na Cloudflare (simulação).">Criar / atualizar álbum no servidor</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <!-- Rodapé fixo -->
+    <footer class="footer">
+      <div class="footer-note">
+        <span>Modo e layout são aplicados na hora, sem reiniciar o iBirder.</span>
+      </div>
+      <div class="footer-actions">
+        <button class="btn-ghost" type="button" data-toast="Alterações descartadas; prévia revertida (simulação).">Cancelar</button>
+        <button class="btn-primary" type="button" data-toast="Configurações salvas em config.json (simulação).">Salvar configurações</button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const raiz = document.documentElement;
+      const params = new URLSearchParams(window.location.search);
+      const navBotoes = Array.from(document.querySelectorAll(".nav-item[data-secao]"));
+      const paineis = Array.from(document.querySelectorAll(".panel"));
+      const modoBotoes = Array.from(document.querySelectorAll(".seg-btn[data-modo]"));
+      const layoutCards = Array.from(document.querySelectorAll(".layout-card[data-layout]"));
+      const btnTema = document.getElementById("btn-tema");
+      const txtTema = document.getElementById("txt-tema");
+      const icoTema = document.getElementById("ico-tema");
+      const toast = document.getElementById("toast");
+      let timerToast = null;
+
+      const DESC_CAPAS = {
+        mosaico: "Cabeçalho leve com barra de progresso e grade 2×2 de fotos em destaque.",
+        caderno: "Lombada verde, título e foto emoldurada com legenda fora da imagem.",
+        vitrine: "Foto em tela cheia com logo branco monocromático.",
+        colecionador: "Cartão estilo livro de mesa com logo vertical e três fotos em destaque.",
+        galeria: "Faixa compacta no topo com filtros e acesso direto à grade de fotos."
+      };
+
+      function aplicarTema(tema, origemModo) {
+        const valido = tema === "claro" ? "claro" : "escuro";
+        raiz.setAttribute("data-tema", valido);
+        txtTema.textContent = valido === "claro" ? "Escuro" : "Claro";
+        icoTema.innerHTML = valido === "claro"
+          ? '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>'
+          : '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>';
+        const modoAtivo = origemModo || valido;
+        modoBotoes.forEach((b) => b.setAttribute("aria-pressed", b.dataset.modo === modoAtivo ? "true" : "false"));
+      }
+
+      function abrirSecao(id) {
+        const alvo = "sec-" + id;
+        const finalId = paineis.some((p) => p.id === alvo) ? id : "aparencia";
+        navBotoes.forEach((b) => b.setAttribute("aria-current", b.dataset.secao === finalId ? "true" : "false"));
+        paineis.forEach((p) => p.classList.toggle("ativo", p.id === "sec-" + finalId));
+      }
+
+      function mostrarToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add("visivel");
+        clearTimeout(timerToast);
+        timerToast = setTimeout(() => toast.classList.remove("visivel"), 2400);
+      }
+
+      navBotoes.forEach((b) => b.addEventListener("click", () => abrirSecao(b.dataset.secao)));
+      btnTema.addEventListener("click", () => aplicarTema(raiz.getAttribute("data-tema") === "claro" ? "escuro" : "claro"));
+      modoBotoes.forEach((b) => b.addEventListener("click", () => {
+        if (b.dataset.modo === "sistema") {
+          const prefEscuro = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          aplicarTema(prefEscuro ? "escuro" : "claro", "sistema");
+        } else {
+          aplicarTema(b.dataset.modo, b.dataset.modo);
+        }
+      }));
+      layoutCards.forEach((c) => c.addEventListener("click", () => {
+        layoutCards.forEach((x) => x.setAttribute("aria-pressed", x === c ? "true" : "false"));
+        mostrarToast(`Layout alterado em prévia para ${c.querySelector(".layout-name").textContent}.`);
+      }));
+
+      document.querySelectorAll("[data-toggle-pass]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const inp = document.getElementById(btn.dataset.togglePass);
+          const vis = inp.type === "text";
+          inp.type = vis ? "password" : "text";
+          btn.textContent = vis ? "Mostrar" : "Ocultar";
+        });
+      });
+
+      document.getElementById("btn-testar-chaves").addEventListener("click", () => {
+        const banner = document.getElementById("banner-chaves");
+        const inat = document.getElementById("inp-inat").value.trim();
+        const g = document.getElementById("inp-google").value.trim();
+        banner.classList.add("visivel");
+        if (!inat && !g) {
+          banner.className = "status-banner warn visivel";
+          banner.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01"></path><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path></svg><div><strong>Nenhuma chave informada:</strong> cole ao menos o token do iNaturalist ou a chave do Google Vision para testar.</div>';
+        } else {
+          banner.className = "status-banner ok visivel";
+          banner.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.5 2.5 2.5 4.5-5"></path></svg><div><strong>Resultado do teste:</strong> ${inat ? "Token iNaturalist válido (expira em ~24 h)." : "iNaturalist não informado."} ${g ? "Google Vision acessível." : "Chave Google Vision não informada — opcional."}</div>`;
+        }
+      });
+
+      document.getElementById("btn-zerar-memoria").addEventListener("click", () => {
+        document.getElementById("txt-memoria").innerHTML = "A memória está vazia: ela cresce a cada foto gravada com espécie.";
+        mostrarToast("Memória da IA zerada (simulação de mockup).");
+      });
+
+      document.getElementById("sel-capa").addEventListener("change", (e) => {
+        document.getElementById("txt-desc-capa").textContent = DESC_CAPAS[e.target.value] || "";
+      });
+
+      document.querySelectorAll("[data-toast]").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          e.preventDefault();
+          mostrarToast(el.dataset.toast);
+        });
+      });
+
+      aplicarTema(params.get("tema") || "escuro");
+      abrirSecao(params.get("secao") || "aparencia");
+    })();
+  </script>
+</body>
+</html>

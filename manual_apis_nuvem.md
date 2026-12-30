@@ -1,101 +1,49 @@
-# Identificação na nuvem (opcional)
+# Identificação em nuvem (opcional)
 
-O iBirder identifica a ave **no seu computador**, sem internet. Com **uma chave sua** configurada, o app confirma toda identificação num serviço na nuvem (nada é enviado sem uma chave configurada). Sem chave, o resultado local aparece como sugestão para você conferir.
+O iBirder identifica a ave **no seu computador** com o modelo BioCLIP embarcado, cobrindo **11.168 espécies do mundo** (cerca de **1.759 com registro no Brasil**). Com **uma chave sua** configurada, o app confirma toda identificação em um serviço na nuvem. Sem chave, o resultado local aparece como sugestão para você conferir.
 
-- **O que é enviado:** só uma cópia reduzida da foto (até 1024 pixels, sem os metadados). A foto original nunca sai do computador.
-- **Quando é usado:** em toda identificação, quando há chave configurada. Em testes com 300 fotos de aves do Brasil, a IA local sozinha acertou poucas espécies, porque conhece só parte das aves do país.
-- **É obrigatório?** Não. Sem chaves, o iBirder funciona normalmente; nas fotos difíceis, você pode usar a **Busca Manual** ou o **Google Lens**.
-
-> **Por que vale a pena no Brasil:** a IA local reconhece 965 espécies de aves do mundo todo, mas só cerca de 230 delas ocorrem no Brasil. Para as demais, a consulta ao iNaturalist faz muita diferença.
+- **O que é enviado:** só uma cópia reduzida da foto (até 1024 pixels, sem metadados). A foto original nunca sai do computador.
+- **É obrigatório?** Não. Sem chaves, o iBirder funciona normalmente; nas fotos difíceis, você pode usar a **Busca Manual (`Ctrl+K`)** ou o **Google Lens**.
 
 ## Qual serviço escolher?
 
-| | **iNaturalist** (recomendado) | **Google Cloud Vision** |
+| Critério | **iNaturalist** (recomendado) | **Google Cloud Vision** |
 |---|---|---|
-| Custo | Grátis | Grátis até 1.000 consultas por mês |
-| Precisa de cartão de crédito? | Não | **Sim** (o Google exige, mesmo no uso gratuito) |
-| Qualidade para aves | Excelente (especialista em biodiversidade) | Genérica (reconhece "ave", "gavião"...) |
-| Tempo para configurar | 2 minutos | 15 minutos |
-| Validade da chave | Cerca de 24 horas (precisa renovar) | Não expira |
-
-**Resumo:** comece pelo **iNaturalist**. Configure o Google apenas se já usa o Google Cloud ou quer um segundo recurso.
+| Custo | Grátis | Cota gratuita até 1.000 consultas por mês |
+| Precisa de cartão de crédito? | Não | Sim (o Google exige para ativar) |
+| Qualidade para aves | Especialista em biodiversidade | Genérica (serve como reforço) |
+| Validade da chave | Cerca de 24 horas (pode renovar) | Não expira |
 
 ---
 
-## 1. iNaturalist (2 minutos, grátis)
+## 1. Token do iNaturalist (2 minutos)
 
-1. Entre na sua conta em [inaturalist.org](https://www.inaturalist.org). Se não tiver conta, crie uma (é grátis).
-2. Com a conta aberta, acesse [inaturalist.org/users/api_token](https://www.inaturalist.org/users/api_token).
-3. Aparece uma página quase em branco com um texto longo, começando com `{"api_token":"eyJ...`. Selecione **tudo** (Ctrl+A) e copie (Ctrl+C). O iBirder separa o código sozinho.
-4. No iBirder, clique na **engrenagem (⚙)**, cole o código em **"Token iNaturalist"** e clique em **Testar chaves**.
-5. Se aparecer ✅, clique em **Salvar**.
+1. Entre na sua conta em [inaturalist.org](https://www.inaturalist.org).
+2. Depois do login, abra [inaturalist.org/users/api_token](https://www.inaturalist.org/users/api_token).
+3. Selecione todo o texto (`Ctrl+A`) e copie (`Ctrl+C`). O iBirder pega só o código automaticamente.
+4. Em **Configurações > Integrações em nuvem**, cole em **Token iNaturalist**, clique em **Testar chaves** e salve.
 
-> **Atenção:** esse código **vale por cerca de 24 horas**. Quando expirar, o teste mostra "Token inválido ou expirado": basta repetir os passos 2 a 5.
-
----
-
-## 2. Google Cloud Vision (15 minutos, exige cartão)
-
-**Antes de começar, saiba que:**
-
-- O Google pede um **cartão de crédito** para ativar o serviço, mesmo que você fique dentro da cota gratuita. É a parte que mais confunde: sem o cartão (faturamento), a chave é criada mas **não funciona**.
-- A cota gratuita é de **1.000 consultas por mês**. O iBirder só consulta o Google quando a IA local e o iNaturalist não resolvem, então o uso pessoal normal fica muito abaixo disso.
-- Para não ter surpresas, o passo 6 mostra como criar um **alerta de gastos**.
-
-Use uma conta Google (Gmail). Os links abaixo abrem direto na tela certa.
-
-### Passo 1: criar um projeto
-1. Acesse [console.cloud.google.com/projectcreate](https://console.cloud.google.com/projectcreate).
-2. Em **Nome do projeto**, digite `iBirder` e clique em **Criar**.
-3. Aguarde alguns segundos e confira, no topo da página, se o projeto **iBirder** está selecionado.
-
-### Passo 2: ativar o faturamento (cartão)
-1. Acesse [console.cloud.google.com/billing](https://console.cloud.google.com/billing).
-2. Se ainda não tiver uma conta de faturamento, clique em **Criar conta** (ou **Adicionar conta de faturamento**) e informe o cartão. O Google pode oferecer um **teste gratuito com créditos**: pode aceitar.
-3. Confira se o projeto **iBirder** está vinculado a essa conta de faturamento (em **Gerenciar contas de faturamento** > **Meus projetos**).
-
-### Passo 3: ativar a Cloud Vision API
-1. Acesse [console.cloud.google.com/apis/library/vision.googleapis.com](https://console.cloud.google.com/apis/library/vision.googleapis.com).
-2. Com o projeto **iBirder** selecionado no topo, clique em **Ativar**.
-
-### Passo 4: criar a chave
-1. Acesse [console.cloud.google.com/apis/credentials](https://console.cloud.google.com/apis/credentials).
-2. Clique em **+ Criar credenciais** > **Chave de API**.
-3. Aparece a chave, um código que começa com `AIza`. Clique no botão de **copiar**.
-
-### Passo 5 (recomendado): proteger a chave
-1. Na mesma tela, clique no nome da chave criada.
-2. Em **Restrições de API**, escolha **Restringir chave** e marque apenas **Cloud Vision API**.
-3. Em **Restrições de aplicativo**, deixe **Nenhuma**.
-4. Clique em **Salvar**.
-
-Assim, se a chave vazar, ela só serve para a Cloud Vision.
-
-### Passo 6 (recomendado): alerta de gastos
-1. Acesse [console.cloud.google.com/billing](https://console.cloud.google.com/billing), abra sua conta de faturamento e clique em **Orçamentos e alertas**.
-2. Clique em **Criar orçamento**, defina um valor baixo (por exemplo, R$ 5) e conclua.
-
-Você recebe um e-mail se houver qualquer cobrança perto desse valor.
-
-### Passo 7: colar no iBirder
-1. No iBirder, clique na **engrenagem (⚙)** e cole a chave em **"Chave Google Vision"**.
-2. Clique em **Testar chaves**. Se aparecer ✅, clique em **Salvar**.
+> **Validade:** esse código dura cerca de 24 horas. Quando expirar, o teste informa "Token inválido ou expirado"; basta repetir os passos acima.
 
 ---
 
-## Se o teste mostrar ❌
+## 2. Chave do Google Cloud Vision (opcional)
 
-O botão **Testar chaves** diz exatamente o que falta:
+1. Crie o projeto `iBirder` em [console.cloud.google.com/projectcreate](https://console.cloud.google.com/projectcreate).
+2. Vincule uma conta de faturamento em [console.cloud.google.com/billing](https://console.cloud.google.com/billing). Vale criar um alerta de gastos baixo (por exemplo, R$ 5).
+3. Ative a **Cloud Vision API** em [console.cloud.google.com/apis/library/vision.googleapis.com](https://console.cloud.google.com/apis/library/vision.googleapis.com).
+4. Em **Credenciais**, crie uma **Chave de API** e restrinja o uso só à **Cloud Vision API**.
+5. Cole a chave em **Configurações > Integrações em nuvem**, clique em **Testar chaves** e salve.
+
+---
+
+## Se o teste apontar erro
 
 | Mensagem | O que fazer |
 |---|---|
-| **Chave inválida** | A chave foi copiada pela metade ou apagada. Copie de novo (passo 4). |
-| **O faturamento não está ativado** | Faça o passo 2 e confira se o projeto está vinculado à conta de faturamento. |
-| **A Cloud Vision API não está ativada** | Faça o passo 3. Se acabou de ativar, aguarde 2 a 5 minutos. |
-| **A chave está restrita** | Revise o passo 5: permita a Cloud Vision API e deixe "Restrições de aplicativo" como "Nenhuma". |
-| **Token inválido ou expirado** (iNaturalist) | Gere um novo token (passos 2 a 5 da seção do iNaturalist). |
-| **Sem conexão** | Verifique a internet ou o firewall da rede (redes corporativas podem bloquear). |
-
-## Como saber se está funcionando no dia a dia?
-
-Ao identificar uma foto difícil, observe a barra de status, na parte de baixo da janela. Aparecem mensagens como **"Confirmando a espécie. Consultando iNaturalist (Nuvem)..."**. Quando a nuvem resolve, a linha **Certeza** mostra a fonte, por exemplo: `iNaturalist API (Nuvem)`.
+| **Chave inválida** | A chave foi copiada pela metade ou apagada. Copie de novo em Credenciais. |
+| **O faturamento não está ativado** | Vincule o projeto a uma conta de faturamento no Google Cloud. |
+| **A Cloud Vision API não está ativada** | Ative a API e aguarde alguns minutos. |
+| **A chave está restrita** | Permita a Cloud Vision API e deixe "Restrições de aplicativo" como "Nenhuma". |
+| **Token inválido ou expirado** (iNaturalist) | Gere um novo token em `inaturalist.org/users/api_token`. |
+| **Sem conexão** | Verifique a internet ou o firewall da rede. |

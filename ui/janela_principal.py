@@ -1063,9 +1063,15 @@ class JanelaPrincipal(QMainWindow):
                 
         super().changeEvent(event)
 
-    def _abrir_manual(self):
-        """Abre o Guia do Usuário detalhado."""
-        dialog = ManualUsuarioDialog(self)
+    def _abrir_manual(self, secao_inicial="inicio"):
+        """Abre o Guia do Usuário v2.0 com atalhos de suporte."""
+        dialog = ManualUsuarioDialog(
+            self,
+            secao_inicial=secao_inicial,
+            on_verificar_atualizacoes=self._verificar_atualizacoes,
+            on_copiar_diagnostico=self._copiar_diagnostico,
+            on_abrir_logs=self._abrir_pasta_logs,
+        )
         dialog.exec()
 
     def _abrir_menu_ajuda(self):

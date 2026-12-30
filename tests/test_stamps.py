@@ -439,14 +439,14 @@ def test_api_settings_dialog_aba_stamps_e_persistencia(tmp_path):
     ):
         dlg = APISettingsDialog(aba_inicial="stamps")
         try:
-            assert dlg.abas.count() == 3
-            assert dlg.abas.currentIndex() == 2
-            assert dlg.abas.tabText(2) == "iBirder Stamps"
+            assert dlg.abas.count() == 4
+            assert dlg.abas.currentIndex() == 3
+            assert dlg.abas.tabText(3) == "iBirder Stamps"
             assert dlg.btn_test.isHidden()
 
-            dlg.abas.setCurrentIndex(1)
-            assert not dlg.btn_test.isHidden()
             dlg.abas.setCurrentIndex(2)
+            assert not dlg.btn_test.isHidden()
+            dlg.abas.setCurrentIndex(3)
             assert dlg.btn_test.isHidden()
 
             dlg.painel_stamps.input_token.setText("tok_ui_123456")
