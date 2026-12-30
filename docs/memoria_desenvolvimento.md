@@ -1,7 +1,7 @@
 # Memória Técnica de Desenvolvimento — iBirder
 
 > **Objetivo:** servir como memória técnica portável entre sessões e entre diferentes IAs (Antigravity, Claude Code, Codex, Gemini, ChatGPT etc.), mesmo quando o servidor MCP `ai-memory` não estiver disponível.  
-> **Última consolidação:** 29/12/2026 (`origin/main` = `fcadcf12`, `ibirder-stamps` = `4f378da0`, `feat/indice-fotos-processadas` = `8e81d7e0`).
+> **Última consolidação:** 29/12/2026 (`main` local = `3308ca3`, `origin/main` = `fcadcf12`, `ibirder-stamps` = `962b512`).
 
 ---
 
@@ -39,6 +39,11 @@ Antes de propor alterações ou responder sobre o estado do projeto, leia nesta 
   - `feat/indice-fotos-processadas` (`8e81d7e0`, 27/12/2026, 1 commit): índice SQLite local (`indice_fotos.db`), `leitor_exif.py`, varredura incremental, `indice_dialog.py` (Ctrl+I), rastreamento de movidas via `iBirder|Arquivo|Id|<uuid4>` + SHA-256, detecção do iBirder Stamps.
   - **Tela inicial / Hub (29/12/2026 — mockup aprovado):** especificação e mockup HTML oficial **A2 — Coluna Lateral Editorial** (`docs/mockups/SPEC_TELA_INICIAL.md`, `docs/mockups/mockup_a2_lateral.html`, prévias em `docs/mockups/previews/a2_lateral*.png`), aprovado após painel comparativo unânime **10×0** (5 especialistas + 5 leigos, média geral `9,25`).
   - **Módulo de identificação repaginado (29/12/2026 — 3 mockups aprovados):** `docs/mockups/SPEC_MODULO_IDENTIFICACAO.md` (`status: aprovado`), `mockup_id_m1_estudio.html` (**M1 Estúdio — padrão**, `8,40`), `mockup_id_m2_trilha.html` (**M2 Trilha Fluida**, `7,45`) e `mockup_id_m3_mesaluz.html` (**M3 Mesa de Luz**, `7,81`, líder entre especialistas com `8,38`), substituindo os 6 layouts legados com paletas calibradas *ardósia-mata* (escuro padrão) e *off-white mineral* (claro), botão iNaturalist suprimido temporariamente e rótulo **`Publicar iBirder Stamps`**.
+- **v2.0 na `main` local (29/12/2026, commits `46f5e0c`..`3308ca3`):**
+  - `46f5e0c`: Tela Inicial A2 (`ui/telas/tela_inicial.py`), 3 layouts novos (`estudio`, `trilha_fluida`, `mesa_luz_unificada`) e paletas suavizadas em `core/temas.py`.
+  - `12136d5`: miniaturas reais em `assets/layouts/` (`estudio.png`, `trilha_fluida.png`, `mesa_luz_unificada.png`), remoção das 6 miniaturas legadas e ajuste de `tests/test_componentes_layout.py`.
+  - `30e3cb0`: correções finais da Tela Inicial A2 (tipografia, cards, rodapé, `statusBar`) e aviso de versão prévia no instalador (`instalador_ibirder.iss`).
+  - `3308ca3`: telas de **Ajuda** (`ui/dialogs/manual_dialog.py`) e **Configurações** (`ui/dialogs/api_settings_dialog.py`) no visual v2.0, mockups e SPEC aprovados (`docs/mockups/SPEC_AJUDA_CONFIGURACOES.md`, `mockup_ajuda.html`, `mockup_configuracoes.html` + 10 PNGs em `previews/`), revisão editorial de `guia_do_usuario.md` e `manual_apis_nuvem.md` (*álbum de fotos*, *exif da imagem*, identificador único `iBirder > Arquivo > Id`, 11.168 / ~1.759 espécies do BioCLIP, zero emojis), remoção do seletor de 6 paletas nas Configurações e `tests/test_ajuda_config_v2.py`.
 
 ---
 
@@ -57,7 +62,11 @@ Antes de propor alterações ou responder sobre o estado do projeto, leia nesta 
 8. **Convergência Stamps ↔ Índice:** tag XMP única `iBirder|Publicacao|iBirderStamps|<id>`, gravada pelo `ibirder-stamps`, preservada por `EXIFManager._gerar_comandos` e lida por `extrair_publicacao_stamps` na branch `feat/indice-fotos-processadas`.
 9. **Mapa OSM no modo escuro:** não inverter cores dos tiles (preferência do mantenedor em 18/11/2026); escurecer apenas controles e legenda. Pinos de vocalização visíveis por padrão.
 10. **Nova Tela Inicial (A2 — Coluna Lateral Editorial, aprovada em 29/12/2026):** estilo *Vitrine fotográfica* (`m3`) com `assets/stamps_capas/gralha.webp` 100% visível à direita, título em destaque à esquerda, 4 cards compactos só com título em repouso (*Identificar espécie*, *Indexar imagens*, *Publicar imagens*, *Ajuda*) + linha fixa de descrição no hover/foco (vazia em repouso, `0 px` de *layout shift*), rodapé centralizado (`[GitHub] Repositório · GNU GPL v3 · Kuriakin Humberto Toscan · 2026`) e pílula da espécie no canto inferior direito. Contrato completo em `docs/mockups/SPEC_TELA_INICIAL.md`.
-11. **Módulo de Identificação unificado (M1/M2/M3, aprovado em 29/12/2026):** os 6 layouts legados serão substituídos por **M1 — Estúdio Fotográfico (padrão)**, **M2 — Trilha Fluida** e **M3 — Mesa de Luz Unificada**, alternáveis nas *Configurações*. Paletas recalibradas com contraste WCAG 2.2 AA: **Escuro suavizado (*ardósia-mata*)** `#161F1E`/`#1E2A28`/`#263633` (padrão) e **Claro suavizado (*off-white mineral*)** `#E6EAE8`/`#F2F5F3`/`#E1E7E4`. Botão iNaturalist suprimido temporariamente; rótulo **`Publicar iBirder Stamps`**. Contrato completo em `docs/mockups/SPEC_MODULO_IDENTIFICACAO.md`.
+11. **Módulo de Identificação unificado (M1/M2/M3, aprovado em 29/12/2026):** os 6 layouts legados foram substituídos por **M1 — Estúdio Fotográfico (padrão)**, **M2 — Trilha Fluida** e **M3 — Mesa de Luz Unificada**, alternáveis nas *Configurações*. Paletas recalibradas com contraste WCAG 2.2 AA: **Escuro suavizado (*ardósia-mata*)** `#161F1E`/`#1E2A28`/`#263633` (padrão) e **Claro suavizado (*off-white mineral*)** `#E6EAE8`/`#F2F5F3`/`#E1E7E4`. Botão iNaturalist suprimido temporariamente; rótulo **`Publicar iBirder Stamps`**. Contrato completo em `docs/mockups/SPEC_MODULO_IDENTIFICACAO.md`.
+12. **Ajuda e Configurações v2.0 (`3308ca3`, 29/12/2026):**
+    - `ManualUsuarioDialog`: 8 seções na sidebar, busca instantânea (`/` e `Esc`), suporte a tabelas Markdown e `secao_inicial`, ações de suporte no rodapé à esquerda e créditos centralizados empilhados (`GitHub · Repositório` / `Kuriakin H. Toscan - 2026` / `Licença GNU GPL v3`).
+    - `APISettingsDialog`: 4 seções laterais (`Aparência`, `Identificação`, `Integrações em nuvem`, `iBirder Stamps`) sobre `_PilhaSecoes` (compatível com `QTabWidget`), **sem seletor de 6 paletas na UI** (mantidas em `core/temas.py` apenas para compatibilidade), modo segmentado, 3 cartões de layout v2.0 com miniaturas reais da `main`, banner inline de teste de chaves (zero emojis) e rollback de modo/layout no `reject()`.
+    - Contrato e mockups oficiais em `docs/mockups/SPEC_AJUDA_CONFIGURACOES.md`, `mockup_ajuda.html` e `mockup_configuracoes.html`.
 
 ---
 
@@ -85,14 +94,18 @@ Todas as branches não mescladas partem diretamente de `origin/main` (`fcadcf12`
 - **Integração de branches:** decidir ordem de PR/merge para `ibirder-stamps`, `feat/indice-fotos-processadas`, `diiepg`, `jqqr52` e `mste4l` (e avaliar eventual limpeza das 12 branches já mescladas e da `eh6rao`).
 - **Teste real Cloudflare do Stamps:** rodar `python tools/testar_stamps.py --publicar` no `ibirder-teste` quando houver alterações no `cloudflare_client.py` ou no `stamps_web.py`.
 - **Ambiente `ibirder-teste`:** manter até o usuário pedir remoção (`conda env remove -n ibirder-teste`).
-- **Implementação PySide6 da nova interface (Tela Inicial A2 + M1/M2/M3) e novo instalador:** traduzir `mockup_a2_lateral.html` e `mockup_id_m{1,2,3}_*.html` para `ui/` + `core/temas.py` (paletas *ardósia-mata* e *off-white mineral*), suprimir botão iNaturalist temporariamente, renomear `Publicar iBirder Stamps`, validar com `ruff`, `pytest` e `--smoke-test`, e gerar nova versão do instalador (`build.ps1` / Inno Setup / Release).
+- **Implementação PySide6 da nova interface (A2 + M1/M2/M3 + Ajuda + Configurações):** **concluída na `main` local (`46f5e0c`..`3308ca3`)** em 29/12/2026. Falta validar a suíte completa no ambiente `ibirder-teste` (incluindo os testes dependentes de `PySide6.QtMultimedia`, plugin WebP e `lxml`), fazer `git push` da `main` quando desejado e gerar nova versão do instalador (`build.ps1` / Inno Setup / Release).
+- **Stamps — visibilidade de localização e opção "apenas amigos" para ameaçadas:** manter localização pública por padrão para espécies não ameaçadas; para espécies ameaçadas de extinção, omitir a localização por padrão, permitindo ao usuário habilitar visualização restrita **apenas para amigos** (definir mecanismo de compartilhamento com amigos no Stamps).
+- **Stamps — ajuste de copy no card `Publicar iBirder Stamps`** (ref. `docs/mockups/mockup_id_m2_trilha.html` e futura implementação PySide6): alterar a primeira frase de *"Adiciona esta fotografia à sua coleção de selos."* para algo como **"Adiciona esta fotografia ao seu álbum de fotos."**, **mantendo** a segunda frase (*"A localização exata de espécies sensíveis é protegida."*).
+- **Avaliação de 0 a 5 estrelas nas imagens (EXIF + Stamps):** adicionar suporte a nota de **0 a 5 estrelas** tanto na gravação de metadados EXIF/XMP (ExifTool) quanto na etapa de publicação no iBirder Stamps.
+- **Publicação em lote no iBirder Stamps:** permitir que o usuário identifique várias espécies em diversas fotos e publique todas de uma vez só.
 
 ---
 
 ## 6. Armadilhas críticas (não quebrar)
 
 1. `XMP-dwc:ScientificName` **não existe** no ExifTool e falha em silêncio — usar sempre `XMP-dwc:TaxonScientificName`, `TaxonFamily`, `TaxonRank`, `IdentificationQualifier`.
-2. `guia_do_usuario.md` é exibido por `ui/dialogs/manual_dialog.py`, que **não suporta tabelas Markdown**.
+2. `guia_do_usuario.md` é exibido por `ui/dialogs/manual_dialog.py`, que **agora suporta** seções `## `, busca instantânea e tabelas Markdown (renderização em `QTextBrowser` com `var(--token)`).
 3. `tests/test_temas.py` falha se houver cor `#RRGGBB` fixa em `ui/` (exceto cores de dados do mapa) ou contraste abaixo de 4,5:1 (7:1 em Alto contraste).
 4. `POST /observation_photos` do iNaturalist exige **id numérico** (UUID retorna HTTP 422). `place_id` do Brasil é **6878** (6857 é Reino Unido).
 5. `tests/conftest.py` redireciona `QSettings` e `memoria_ia` (e `indice_fotos.db` na branch `feat/indice-fotos-processadas`) para pastas temporárias; novos recursos persistentes devem seguir o mesmo padrão.

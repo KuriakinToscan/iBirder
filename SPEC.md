@@ -1,8 +1,8 @@
 # SPEC.md — Especificação Técnica de Desenvolvimento do iBirder
 
-> **Versão do aplicativo:** `APP_VERSION = "2.0"` (`core/config.py`)  
+> **Versão do aplicativo:** `APP_VERSION = "2.0"` (`core/config.py` na `main`)  
 > **Repositório:** `https://github.com/KuriakinToscan/iBirder.git`  
-> **Branch de referência deste documento:** `ibirder-stamps` (`4f378da0`, 27/12/2026), com menção explícita a `origin/main` (`fcadcf12`, 10/12/2026) e a todas as branches paralelas abertas.  
+> **Branch de referência deste documento:** `main` local em `3308ca3` (29/12/2026 — iBirder v2.0 implementado), com histórico da `ibirder-stamps` (`962b512`) e menção a `origin/main` (`fcadcf12`, 10/12/2026).  
 > **Última revisão:** 29/12/2026
 
 Este documento é a especificação técnica consolidada e agnóstica de IA do projeto **iBirder**. Qualquer agente de IA (Antigravity, Claude Code, Codex, Gemini, ChatGPT etc.) ou desenvolvedor humano deve respeitar rigorosamente os contratos de dados, restrições de arquitetura e convenções definidos aqui.
@@ -108,20 +108,27 @@ main.py
 - **Controles de layout (`_Controle*`):** sempre conectar sinais de estado/fila a métodos, nunca a lambdas (`_desligar_controles` apaga os controles antes de montar outro layout).
 
 ### 2.3 Tela inicial aprovada (Hub — Coluna Lateral Editorial)
-- **Status:** mockup e especificação **aprovados** em 29/12/2026 (`status: aprovado`), aguardando implementação em PySide6 (`ui/`).
+- **Status:** **implementada na `main`** (`46f5e0c`, 29/12/2026; ajustes finais em `30e3cb0`).
 - **Referências oficiais:** [`docs/mockups/SPEC_TELA_INICIAL.md`](docs/mockups/SPEC_TELA_INICIAL.md), [`docs/mockups/mockup_a2_lateral.html`](docs/mockups/mockup_a2_lateral.html) e prévias `1280×720` em `docs/mockups/previews/a2_lateral.png` (repouso) e `a2_lateral_hover.png` (hover).
-- **Diretriz visual:** estilo *Vitrine fotográfica* (`m3`) do iBirder Stamps com `assets/stamps_capas/gralha.webp` ocupando a tela inteira e a ave totalmente livre à direita (`object-position: 72% 30%`); logo branco oficial (`176px`) + `v1.6` à esquerda; botão *Configurações* no topo direito; `<h1>` *"Bem-vindo ao iBirder"* + slogan oficial; **4 cards compactos** na coluna esquerda (apenas ícone + título + chevron `>` em repouso, com linha fixa de descrição abaixo da lista que surge no hover/foco com `0 px` de *layout shift*): **Identificar espécie** (`1`, principal com borda esquerda `#3BB8A8` e *drag-and-drop*), **Indexar imagens** (`Ctrl+I`/`2`), **Publicar imagens** (`3`) e **Ajuda** (`F1`/`4`); rodapé centralizado (`[GitHub] Repositório · GNU GPL v3 · Kuriakin Humberto Toscan · 2026`) e pílula `Gralha-azul · Cyanocorax caeruleus · Mata Atlântica` no canto inferior direito.
-- **Tradução PySide6:** usar `QPainter` com gradiente lateral e recorte da foto ancorado à direita; declarar tokens sobre foto em `core/temas.py` ou `core/style_manager.py` (sem literais `#RRGGBB` em `ui/`, preservando `tests/test_temas.py`).
+- **Diretriz visual:** estilo *Vitrine fotográfica* (`m3`) do iBirder Stamps com `assets/stamps_capas/gralha.webp` ocupando a tela inteira e a ave totalmente livre à direita (`object-position: 72% 30%`); logo branco oficial (`176px`) + `v2.0` à esquerda; botão *Configurações* no topo direito; `<h1>` *"Bem-vindo ao iBirder"* + slogan oficial; **4 cards compactos** na coluna esquerda (apenas ícone + título + chevron `>` em repouso, com linha fixa de descrição abaixo da lista que surge no hover/foco com `0 px` de *layout shift*): **Identificar espécie** (`1`, principal com borda esquerda `#3BB8A8` e *drag-and-drop*), **Indexar imagens** (`Ctrl+I`/`2`), **Publicar imagens** (`3`) e **Ajuda** (`F1`/`4`); rodapé centralizado (`[GitHub] Repositório · GNU GPL v3 · Kuriakin Humberto Toscan · 2026`) e pílula `Gralha-azul · Cyanocorax caeruleus · Mata Atlântica` no canto inferior direito.
+- **Tradução PySide6:** `ui/telas/tela_inicial.py` usa `QPainter` com gradiente lateral e recorte da foto ancorado à direita; tokens centralizados em `core/temas.py` (sem literais `#RRGGBB` em `ui/`, preservando `tests/test_temas.py`).
 
-### 2.4 Módulo de identificação repaginado (M1, M2 e M3 — aprovado)
-- **Status:** mockups e especificação **aprovados** em 29/12/2026 (`status: aprovado`), aguardando implementação em PySide6 (`ui/`) e geração de novo instalador.
+### 2.4 Módulo de identificação repaginado (M1, M2 e M3)
+- **Status:** **implementado na `main`** (`46f5e0c`, 29/12/2026; miniaturas reais em `assets/layouts/` no commit `12136d5`).
 - **Referências oficiais:** [`docs/mockups/SPEC_MODULO_IDENTIFICACAO.md`](docs/mockups/SPEC_MODULO_IDENTIFICACAO.md), [`docs/mockups/mockup_id_m1_estudio.html`](docs/mockups/mockup_id_m1_estudio.html) (**M1 — padrão**), [`docs/mockups/mockup_id_m2_trilha.html`](docs/mockups/mockup_id_m2_trilha.html) (**M2**) e [`docs/mockups/mockup_id_m3_mesaluz.html`](docs/mockups/mockup_id_m3_mesaluz.html) (**M3**).
-- **Decisão de layouts:** os 6 layouts legados serão substituídos pelos **3 novos layouts**, selecionáveis pelo usuário em *Configurações*:
+- **Decisão de layouts:** os 6 layouts legados foram substituídos pelos **3 novos layouts**, selecionáveis pelo usuário em *Configurações*:
   - **M1 — Estúdio Fotográfico (`estudio`, padrão):** palco amplo à esquerda + toggle *Foto única* ↔ *Comparar com referência*, painel direito em abas (*Identificação*, *Ficha*, *Local e Sons*), busca `Ctrl+K` única no topo e barra inferior de fila + ações.
   - **M2 — Trilha Fluida (`trilha_fluida`):** assistente limpo em 4 passos no topo (*Foto*, *Conferir*, *Conhecer*, *Gravar*).
   - **M3 — Mesa de Luz Unificada (`mesa_luz_unificada`):** estação contínua em 3 colunas (fila vertical filtrável + comparação lado a lado + painel direito com abas e ações fixas).
 - **Paletas calibradas (WCAG 2.2 AA verificado):** **Escuro suavizado (*ardósia-mata*, padrão)** (`#161F1E` / `#1E2A28` / `#263633`, `#3BB8A8` / `#6EE7D8`) e **Claro suavizado (*off-white mineral*)** (`#E6EAE8` / `#F2F5F3` / `#E1E7E4`, `#0F766E` / `#0B5E58`).
 - **Ações de conclusão:** botão **iNaturalist** suprimido temporariamente (aguardando registro do `INAT_APP_ID`); botão de publicação renomeado para **`Publicar iBirder Stamps`**.
+
+### 2.5 Telas de Ajuda e Configurações repaginadas (v2.0)
+- **Status:** **implementadas na `main`** (`3308ca3`, 29/12/2026).
+- **Referências oficiais:** [`docs/mockups/SPEC_AJUDA_CONFIGURACOES.md`](docs/mockups/SPEC_AJUDA_CONFIGURACOES.md), [`docs/mockups/mockup_ajuda.html`](docs/mockups/mockup_ajuda.html), [`docs/mockups/mockup_configuracoes.html`](docs/mockups/mockup_configuracoes.html) e as 10 prévias `1280×720` em `docs/mockups/previews/` (`ajuda_*.png` e `config_*.png`).
+- **Ajuda (`ui/dialogs/manual_dialog.py`):** cabeçalho v2.0 (lockup + `v2.0` + busca instantânea `/` + alternador Claro/Escuro), sidebar com 8 seções, renderização de `guia_do_usuario.md` em `QTextBrowser` com suporte a tabelas Markdown e CSS 100% em `var(--token)`, e rodapé em 3 colunas com ações de suporte à esquerda (*Verificar atualizações*, *Copiar diagnóstico*, *Abrir pasta de logs*), créditos centralizados empilhados (`GitHub · Repositório` / `Kuriakin H. Toscan - 2026` / `Licença GNU GPL v3`) e *Entendido* à direita.
+- **Configurações (`ui/dialogs/api_settings_dialog.py`):** navegação lateral em 4 seções (*Aparência*, *Identificação*, *Integrações em nuvem*, *iBirder Stamps*) sobre `_PilhaSecoes` (compatível com `QTabWidget`), **seletor de 6 paletas suprimido na UI** (paleta unificada `clean`; `core/temas.py` mantém as legadas por compatibilidade), modo segmentado, 3 cartões de layout v2.0 (`estudio`, `trilha_fluida`, `mesa_luz_unificada`), banner inline de teste de chaves (sem emojis), link direto para a seção `nuvem` da Ajuda e prévia/rollback no `reject()`.
+- **Textos e testes:** `guia_do_usuario.md` e `manual_apis_nuvem.md` revisados sem emojis, sem menção a branches, com alcance corrigido do BioCLIP (11.168 / ~1.759 no Brasil), *álbum de fotos*, leitura no *exif da imagem*, identificador único `iBirder > Arquivo > Id`, e cobertura em `tests/test_ajuda_config_v2.py`.
 
 ---
 
