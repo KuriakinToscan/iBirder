@@ -13,7 +13,10 @@ e Sons); barra inferior fixa com a fila horizontal da pasta e ações de conclui
 suprimido temporariamente (oculto) preservando o contrato de `Paineis`.
 """
 
-from PySide6.QtCore import QObject, Qt
+import weakref
+
+import shiboken6
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -29,17 +32,51 @@ from ui.layouts.base import Layout, Paineis, coluna_rolavel, encadear_tab
 
 
 class _ControleEstudio(QObject):
-    """Gerencia o toggle Foto única ↔ Comparar com referência sem lambdas soltos."""
+    """Gerencia o toggle Foto única ↔ Comparar com referência e o tamanho da tira da fila."""
 
-    def __init__(self, btn_unica, btn_comparar, ref_wrap, btn_fonte, parent=None):
+    def __init__(self, btn_unica, btn_comparar, ref_wrap, btn_fonte, raiz=None, fila=None, parent=None):
         super().__init__(parent)
         self._btn_unica = btn_unica
         self._btn_comparar = btn_comparar
         self._ref_wrap = ref_wrap
         self._btn_fonte = btn_fonte
+        self._fila_ref = weakref.ref(fila) if fila is not None else None
         self._btn_unica.clicked.connect(self.mostrar_unica)
         self._btn_comparar.clicked.connect(self.mostrar_comparacao)
         self.mostrar_unica()
+        if raiz is not None and fila is not None and hasattr(fila, "definir_lado_tira"):
+            raiz.installEventFilter(self)
+        lista = getattr(fila, "lista", None) if fila is not None else None
+        if lista is not None:
+            modelo = lista.model()
+            modelo.rowsInserted.connect(self.ajustar_tira)
+            modelo.rowsRemoved.connect(self.ajustar_tira)
+            modelo.modelReset.connect(self.ajustar_tira)
+            self.ajustar_tira()
+
+    def eventFilter(self, objeto, evento):
+        if evento.type() == QEvent.Resize and objeto is self.parent():
+            self.ajustar_lado_tira()
+        return False
+
+    def ajustar_lado_tira(self):
+        raiz = self.parent()
+        fila = self._fila_ref() if self._fila_ref is not None else None
+        if (
+            raiz is not None
+            and shiboken6.isValid(raiz)
+            and fila is not None
+            and shiboken6.isValid(fila)
+            and hasattr(fila, "definir_lado_tira")
+        ):
+            from ui.widgets.painel_fila import lado_tira_para
+            fila.definir_lado_tira(lado_tira_para(raiz.height()))
+
+    def ajustar_tira(self, *_args):
+        """Sem fotos na fila, a tira fica só com a barra (PainelFila.ajustar_tira_vazia)."""
+        fila = self._fila_ref() if self._fila_ref is not None else None
+        if fila is not None and shiboken6.isValid(fila) and hasattr(fila, "ajustar_tira_vazia"):
+            fila.ajustar_tira_vazia()
 
     def mostrar_unica(self):
         self._btn_unica.setChecked(True)
@@ -142,18 +179,14 @@ class LayoutEstudio(Layout):
         divisor.setSizes([840, 420])
         layout.addWidget(divisor, 1)
 
-        # ---- Rodapé fixo: fila horizontal + ações de concluir ----
+        # ---- Rodapé fixo: barra de ações de concluir ----
         rodape = QFrame()
         rodape.setObjectName("rodape_acoes")
         l_rodape = QHBoxLayout(rodape)
         l_rodape.setContentsMargins(StyleManager.SPACING_SM, StyleManager.SPACING_XS,
                                     StyleManager.SPACING_SM, StyleManager.SPACING_XS)
         l_rodape.setSpacing(StyleManager.SPACING_SM)
-
-        p.fila.setMaximumHeight(110)
-        if hasattr(p.fila, "definir_vista"):
-            p.fila.definir_vista("tira")
-        l_rodape.addWidget(p.fila, 1)
+        l_rodape.addStretch()
 
         # iNaturalist suprimido temporariamente (mantido no contêiner para preservar contrato)
         p.btn_publicar.setVisible(False)
@@ -163,7 +196,15 @@ class LayoutEstudio(Layout):
         l_rodape.addWidget(p.btn_gravar)
         layout.addWidget(rodape)
 
-        raiz.controle_estudio = _ControleEstudio(btn_unica, btn_comparar, ref_wrap, p.btn_fonte, parent=raiz)
+        # ---- Tira horizontal da fila em largura total ----
+        if hasattr(p.fila, "definir_vista"):
+            p.fila.definir_vista("tira")
+        layout.addWidget(p.fila)
+
+        raiz.controle_estudio = _ControleEstudio(
+            btn_unica, btn_comparar, ref_wrap, p.btn_fonte,
+            raiz=raiz, fila=p.fila, parent=raiz,
+        )
         raiz.abas_estudio = abas
         encadear_tab(p)
         return raiz

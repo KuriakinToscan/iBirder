@@ -159,7 +159,7 @@ def test_miniaturas_dos_layouts_existem():
 
 
 def test_tira_cresce_com_a_altura_da_janela(app, tmp_path):
-    """Mesa de luz: miniaturas de 88 px em janela baixa e maiores em monitor grande (até 136 px)."""
+    """Estúdio Fotográfico: miniaturas de 88 px em janela baixa e maiores em monitor grande (até 136 px)."""
     from dataclasses import fields
 
     from PIL import Image
@@ -175,7 +175,7 @@ def test_tira_cresce_com_a_altura_da_janela(app, tmp_path):
     paineis.fila = PainelFila()
     paineis.fila.carregar_pasta(tmp_path)
     paineis.fila._parar_verificacao()
-    raiz = LAYOUTS["mesa_luz"].montar(paineis)
+    raiz = LAYOUTS["estudio"].montar(paineis)
     raiz.resize(1366, 690)
     raiz.show()
     QApplication.processEvents()
@@ -187,11 +187,12 @@ def test_tira_cresce_com_a_altura_da_janela(app, tmp_path):
     assert paineis.fila.height() > baixa
     assert paineis.fila.lista.height() >= paineis.fila.lista.gridSize().height()
     raiz.close()
+    raiz.deleteLater()
     paineis.fila.encerrar()
 
 
 def test_tira_vazia_mostra_a_dica_inteira(app):
-    """Mesa de luz sem pasta: a dica da fila cabe na barra (em uma linha), sem ser cortada."""
+    """Estúdio Fotográfico sem pasta: a dica da fila cabe na barra (em uma linha), sem ser cortada."""
     from dataclasses import fields
 
     from PySide6.QtWidgets import QApplication, QLabel
@@ -200,7 +201,7 @@ def test_tira_vazia_mostra_a_dica_inteira(app):
 
     paineis = Paineis(**{f.name: QLabel(f.name) for f in fields(Paineis)})
     paineis.fila = PainelFila()
-    raiz = LAYOUTS["mesa_luz"].montar(paineis)
+    raiz = LAYOUTS["estudio"].montar(paineis)
     raiz.resize(1366, 690)
     raiz.show()
     try:
@@ -215,7 +216,7 @@ def test_tira_vazia_mostra_a_dica_inteira(app):
 
 
 def test_dica_da_tira_nao_impoe_largura_minima(app):
-    """A dica em uma linha não pode exigir a largura do texto todo (no Windows a Mesa de luz passava de 1366 px)."""
+    """A dica em uma linha não pode exigir a largura do texto todo (no Windows o Estúdio Fotográfico passava de 1366 px)."""
     from dataclasses import fields
 
     from PySide6.QtWidgets import QLabel
@@ -224,7 +225,7 @@ def test_dica_da_tira_nao_impoe_largura_minima(app):
 
     paineis = Paineis(**{f.name: QLabel(f.name) for f in fields(Paineis)})
     paineis.fila = PainelFila()
-    raiz = LAYOUTS["mesa_luz"].montar(paineis)
+    raiz = LAYOUTS["estudio"].montar(paineis)
     try:
         dica = paineis.fila.lbl_pasta
         dica.setText("Abra uma pasta " * 30)
